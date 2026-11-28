@@ -785,7 +785,15 @@ export class CompanyScene extends Phaser.Scene {
     return this.nearestStand({ x: c.x, y: c.y + 8 }) ?? { x: c.x, y: c.y + 8 };
   }
   propSpot(kind: string, from: Pt): { stand: Pt; prop: Pt } | null {
-    const prop = nearestProp([...(this.plan.props ?? []), ...(this.plan.ground_props ?? [])], kind, from, T);
+    const all = [...(this.plan.props ?? []), ...(this.plan.ground_props ?? [])] as any[];
+    // a prop with its own place to stand (the coffee machine, the aquarium) is used from there, looking at it
+    let best: any = null, bestD = Infinity;
+    for (const p of all) if (p.t === kind && p.stand) { const d = Math.hypot(p.stand.x * T - from.x, p.stand.y * T - from.y); if (d < bestD) { bestD = d; best = p; } }
+    if (best) {
+      const stand = { x: best.stand.x * T, y: best.stand.y * T };
+      if (this.walkable(stand.x, stand.y)) return { stand, prop: { x: best.look.x * T, y: best.look.y * T } };
+    }
+    const prop = nearestProp(all, kind, from, T);
     if (!prop) return null;
     const stand = standSpots(prop, T).find((p) => this.walkable(p.x, p.y)) ?? { x: prop.x, y: prop.y + T };
     return { stand, prop };
@@ -873,20 +881,26 @@ export class CompanyScene extends Phaser.Scene {
   /** The nearest point someone can stand on, searching outward from `p` (below it first: in front of a desk or a sofa). */
   nearestStand(p: Pt, ok = (x: number, y: number) => this.walkable(x, y), reach = T * 4): Pt | null {
     if (ok(p.x, p.y)) return p;
-    for (let r = 4; r <= reach; r += 4) for (const [dx, dy] of [[0, 1], [-1, 0], [1, 0], [0, -1], [-1, 1], [1, 1], [-1, -1], [1, -1]]) {
-      const x = p.x + dx * r, y = p.y + dy * r;
-      if (ok(x, y)) return { x, y };
+    for (let r = 4; r <= reach; r += 4) {
+      // every point on the square ring of radius r, the closest first (a tie goes to the one below: in front of a desk or a sofa)
+      let best: Pt | null = null, bestD = Infinity;
+      for (let dx = -r; dx <= r; dx += 4) for (let dy = -r; dy <= r; dy += 4) {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+        const x = p.x + dx, y = p.y + dy, d = Math.hypot(dx, dy) - (dy > 0 ? 0.1 : 0);
+        if (d < bestD && ok(x, y)) { best = { x, y }; bestD = d; }
+      }
+      if (best) return best;
     }
     return null;
   }
   /** Where the CEO's collision box fits: the feet point, with room for the box's width and the body above the feet. */
-  ceoFits(x: number, y: number) { return this.walkable(x - 2, y) && this.walkable(x + 2, y) && this.walkable(x - 2, y - 6) && this.walkable(x + 2, y - 6); }
+  ceoFits(x: number, y: number) { return this.walkable(x - 4.5, y - 1) && this.walkable(x + 4.5, y - 1) && this.walkable(x - 4.5, y - 8) && this.walkable(x + 4.5, y - 8); }   // the collision box: 8 wide, from 8 to 2 above the feet
   /** A click: walk there around desks, sofas and walls (or to the nearest standing room, when the click lands on furniture). */
   walkToward(p: Pt) {
     const fits = (x: number, y: number) => this.ceoFits(x, y);
     const goal = this.nearestStand(p, fits);
     if (!goal) return;
-    this.playerNav ??= new NavigationGrid(fits, this.plan.w * T, this.plan.h * T, 8, (x, y) => this.onChair(x, y));
+    this.playerNav ??= new NavigationGrid(fits, this.plan.w * T, this.plan.h * T, 4, (x, y) => this.onChair(x, y));      // a finer grid than the team's: the CEO's box fits the one-tile strips (the coffee bar) only on their centre line
     const from = { x: this.player.x, y: this.player.y }, search = this.playerNav.search(from, goal);
     let r = search.next(); while (!r.done) r = search.next();
     this.walkPath = r.value ?? [goal]; this.walkStuck = 0; this.walkTo = goal;

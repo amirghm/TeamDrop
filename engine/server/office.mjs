@@ -57,15 +57,16 @@ export const FURNITURE = [
   // lounge: pictures, an L sofa, a coffee table, a floor lamp, an armchair, a cat bed, the coffee bar, a hanging plant
   { kind: 'pictures', x: 35, y: 4, w: 9, h: 2 },
   { kind: 'sofa', x: 36, y: 6, w: 8, h: 2, id: 'sofa' },
-  { kind: 'sofa', x: 42, y: 8, w: 2, h: 4 },
+  { kind: 'sofa', x: 42, y: 8, w: 2, h: 3 },          // the sofa's short arm ends at y 11.2; rows 11-12 stay open: the way from the rug to the coffee bar
   { kind: 'table', x: 38, y: 9, w: 3, h: 2, id: 'coffee_table' },
   { kind: 'lamp', x: 34, y: 10, w: 2, h: 1 },          // only the lamp's foot: its shade hangs over the entrance
-  { kind: 'armchair', x: 35, y: 12, w: 3, h: 2 },
-  { kind: 'catbed', x: 42, y: 12, w: 2, h: 2, id: 'cat_bed' },
-  { kind: 'bar', x: 45, y: 7, w: 2, h: 7, id: 'coffee_bar' },
+  { kind: 'armchair', x: 35, y: 11, w: 3, h: 3 },     // painted from y 10.7 (its back) to 13.8
+  { kind: 'catbed', x: 42, y: 13, w: 2, h: 1, id: 'cat_bed' },   // painted from y 12.5 to 14.2
+  // the coffee bar: someone stands in the narrow strip left of it (x 44.5) and looks at the machine, or at the cups and the dripper below it
+  { kind: 'bar', x: 45, y: 7, w: 2, h: 7, id: 'coffee_bar', uses: [{ stand: { x: 44.5, y: 8.8 }, look: { x: 46, y: 8.8 } }, { stand: { x: 44.5, y: 11.3 }, look: { x: 46, y: 11.3 } }] },
   { kind: 'plant', x: 45, y: 4, w: 2, h: 3 },
   { kind: 'shelf', x: 35, y: 1, w: 5, h: 3, id: 'bookshelf' },
-  { kind: 'tank', x: 41, y: 1, w: 4, h: 3, id: 'fish_tank' },
+  { kind: 'tank', x: 41, y: 1, w: 4, h: 3, id: 'fish_tank', uses: [{ stand: { x: 44.5, y: 4.8 }, look: { x: 43, y: 2.4 } }] },     // the pictures hide the floor in front of the tank: its right edge is the place to watch from
   // workspace: a plant in each corner, the printer, the binder shelf
   { kind: 'plant', x: 1, y: 15, w: 2, h: 3 }, { kind: 'plant', x: 45, y: 15, w: 2, h: 3 },
   { kind: 'plant', x: 1, y: 28, w: 2, h: 3 }, { kind: 'plant', x: 45, y: 28, w: 2, h: 3 },
@@ -120,7 +121,8 @@ export const USABLE = ['coffee_bar', 'fish_tank', 'bookshelf', 'printer', 'sofa'
 export function officePlan({ agents = 0, seed = '' } = {}) {
   const desks = deskSlots(agents);
   const grid = walkGrid(desks);
-  const props = FURNITURE.filter((f) => f.id && USABLE.includes(f.id)).map((f) => ({ t: f.id, x: f.x + Math.floor(f.w / 2), y: f.y + f.h - 1, v: 0 }));
+  // a thing can be used from several places (`uses`: where to stand and what to look at, in tiles); the others from just below
+  const props = FURNITURE.filter((f) => f.id && USABLE.includes(f.id)).flatMap((f) => (f.uses ?? [null]).map((u) => ({ t: f.id, x: u ? Math.floor(u.look.x) : f.x + Math.floor(f.w / 2), y: u ? Math.floor(u.look.y) : f.y + f.h - 1, v: 0, ...(u ? { stand: u.stand, look: u.look } : {}) })));
   return {
     kind: 'office', seed: String(seed), w: W, h: H, tile: 16,
     ground: grid.map((row) => row.replace(/\./g, '0').replace(/#/g, 'X')),

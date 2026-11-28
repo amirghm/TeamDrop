@@ -19,7 +19,7 @@ const ref = (r) => `char_${pad(r)}_ref.png`, out = (r) => `office_${pad(r)}_out.
 /** Row of characters.png -> what the person wears at work. `keep` is who they are (never changes); `wear` is the new outfit. */
 export const LOOKS = {
   0:  { keep: 'messy short red-orange hair, light skin, friendly young face', wear: 'a navy blazer over a white shirt with a teal tie (the teal of the old scarf stays as the accent colour), dark trousers, brown leather shoes' },
-  1:  { keep: 'wavy silver-grey hair, calm warm face', wear: 'a charcoal blazer with a small gold pin on the lapel over a cream blouse, dark trousers, polished shoes' },
+  1:  { noBack: true, keep: 'wavy silver-grey hair, calm warm face, no beard', wear: 'a charcoal blazer with a small gold pin on the lapel over a cream blouse, dark trousers, polished shoes' },
   2:  { keep: 'messy wavy brown hair, tanned skin', wear: 'a white shirt with sleeves rolled up, a brown waistcoat and a loosened tie, dark trousers, boots' },
   3:  { keep: 'copper-red hair in a high bun, warm tanned skin', wear: 'a green blouse tucked into dark trousers, a staff lanyard around the neck, flat shoes' },
   4:  { keep: 'the same calm face, the same hair length and the same pixel-art mood. This character is BLACK: deep dark-brown skin, short black curly hair', wear: 'a white shirt under a dark grey blazer with a yellow-gold pocket square, dark trousers, shoes' },
@@ -34,10 +34,11 @@ export const LOOKS = {
   13: { keep: 'short brown hair with a side parting, rosy cheeks', wear: 'a magenta blouse under a dark blazer, a thin gold necklace, dark trousers (no hat, no feather)' },
 };
 
+const backNote = (row) => LOOKS[row].noBack ? `\nThe reference deliberately leaves out the two back views (columns 4 and 5 are empty): draw them as the back of the head completely covered in the same silver-grey wavy hair down to the nape, with NO face, NO beard, NO skin and NO pale patch showing (only small ears at most), then the blazer from behind.` : '';
 const styleNote = (row) => LOOKS[row].style == null ? '' : `\nA SECOND attached image, ${ref(LOOKS[row].style)}, is a STYLE reference only: draw with exactly that level of simplicity and flatness (small plain dot eyes, chunky flat-shaded hair and clothes, very few shades per colour), but keep THIS character's own design.`;
 const prompt = (row) => `Use your image generation tool (edit mode, with ${ref(row)} attached as the reference image) to draw a new walking sprite sheet of this game character, now dressed for a modern office.
 The reference is one strip on flat magenta (#FF00FF) with five standing views of the character: front, front three-quarter, right side, back three-quarter, back. It shows the character's body, face, size and pixel-art style.
-KEEP EXACTLY: the same person: ${LOOKS[row].keep}; the same face, the same body shape and size, the same chibi proportions, the same crisp pixel art with a dark outline and the same warm painterly colour mood as the reference. ${styleNote(row)}
+KEEP EXACTLY: the same person: ${LOOKS[row].keep}; the same face, the same body shape and size, the same chibi proportions, the same crisp pixel art with a dark outline and the same warm painterly colour mood as the reference. ${styleNote(row)}${backNote(row)}
 Do NOT make it fancier, more realistic or more detailed than the reference. Keep the character exactly as small as in the reference: a short chibi (about 2.5 heads tall), standing no taller than the reference does in its cell (about 70% of the cell height from the top of the head to the feet), never taller or with longer legs.
 CHANGE ONLY THE CLOTHES: they now wear ${LOOKS[row].wear}. Nothing from a fantasy or adventure world (no hoods, capes, scarves, armour, masks, feathers, turbans, belts with pouches). Normal clean office clothes that read clearly at a small size.
 Draw a new sheet of 5 columns x 4 rows (each cell the same size, the whole picture 1280x1024) on flat magenta (#FF00FF). Columns, left to right, are five views of the SAME character: 1 facing the viewer (front), 2 front three-quarter view turned to the viewer's right (face and chest visible, body angled), 3 right-facing side profile, 4 back three-quarter view turned to the right (we see the back of the head and a bit of the right side), 5 seen from directly behind. The four rows are the four frames of a natural walk cycle: row 1 = contact pose (one leg stepped forward, the other leg back with its heel lifted, and the OPPOSITE arm swung forward, the other arm back), row 2 = passing pose (legs together under the body, standing neutral, arms hanging by the sides, body slightly raised), row 3 = the mirrored contact pose (the other leg forward and the other arm forward), row 4 = passing pose again. Legs and arms must clearly move between the rows in every view. In a column the character keeps exactly the same size, centre and foot line.
@@ -49,7 +50,7 @@ export function plan(sheetFile, work, cell = 128) {
   fs.mkdirSync(work, { recursive: true });
   for (const r of Object.keys(LOOKS).map(Number)) {
     const d = Buffer.alloc(W * S * 4); for (let i = 0; i < W * S; i++) { d[i * 4] = 255; d[i * 4 + 2] = 255; d[i * 4 + 3] = 255; }
-    for (let v = 0; v < DIRS; v++) {
+    for (let v = 0; v < (LOOKS[r].noBack ? 3 : DIRS); v++) {      // `noBack`: the old back views were flawed: leave them out of the reference
       const col = v * FRAMES + 1;                                    // frame 1: standing
       for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
         const sx = col * cell + Math.floor(x * cell / S), sy = r * cell + Math.floor(y * cell / S), j = (sy * sheet.width + sx) * 4;
