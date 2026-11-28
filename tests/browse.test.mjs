@@ -1,4 +1,4 @@
-// The folder picker lists folder names only, hides dot folders, and marks folders a signoff can never cover.
+// The folder picker lists folder names only, hides dot folders, and marks folders a sign-off can never cover.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -32,7 +32,7 @@ test('a file path opens its folder, a missing one falls back to home', (t) => {
   assert.equal(browseFolder(ctx, { dir: path.join(dir, 'nope') }).path, os.homedir());
 });
 
-test('folders a signoff can never cover are marked, and broad ones are not selectable', (t) => {
+test('folders a sign-off can never cover are marked, and broad ones are not selectable', (t) => {
   const { dir, ctx } = tree(t);
   assert.equal(browseFolder(ctx, { dir }).entries.find((e) => e.name === 'app').ok, true);
   assert.equal(browseFolder(ctx, { dir: '/', capability: 'fs.write' }).ok, false);

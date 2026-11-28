@@ -1,4 +1,4 @@
-// The workbenches of one crew member: the folders they work in. One is the default; every chat starts on one of them.
+// The desks of one teammate: the folders they work in. One is the default; every chat starts on one of them.
 // Changes apply at once (they are not part of the Save button of the member settings).
 import { useState } from 'react';
 import { api } from '../api';
@@ -37,7 +37,7 @@ export function Workbenches({ id }: { id: string }) {
     <section className="project-folder workbenches">
       <h3 className="section-title">Workbenches</h3>
       <p className="muted section-note">
-        The folders {c.name} works in: they can read and change files on a workbench, and read the project folder; anything else needs a signoff.
+        The folders {c.name} works in: they can read and change files on a desk, and read the shared drive; anything else needs a sign-off.
         {home && <> {c.name} always has a home workbench{home.chosen ? '' : ' of their own'}, <code title={home.path}>{tail(home.path)}</code> (<button className="link-btn" disabled={choosing} onClick={() => move(home)}>change folder</button>{home.chosen && <>, <button className="link-btn" onClick={() => put('main', { path: null })}>use the default place</button></>}).</>}
         {' '}Every chat starts on {start && start.id !== 'main' ? <><b dir="auto">{start.name}</b> (<button className="link-btn" onClick={() => put('main', { default: true })}>start at home instead</button>)</> : 'the home workbench'} and stays there.
       </p>
@@ -57,7 +57,7 @@ export function Workbenches({ id }: { id: string }) {
           {typing === b.id && <TypedFolder initial={b.path} onUse={(p) => { setTyping(null); void put(b.id, { path: p }); }} onCancel={() => setTyping(null)} />}
         </div>
       ))}
-      {!adding && typing !== '+' && <button className="btn small" onClick={() => setAdding({ name: '', path: '' })}>+ Add a workbench</button>}
+      {!adding && typing !== '+' && <button className="btn small" onClick={() => setAdding({ name: '', path: '' })}>+ Add a desk</button>}
       {(adding || typing === '+') && (
         <div className="bench">
           <input className="field" dir="auto" placeholder="Name, e.g. Website" maxLength={40} value={adding?.name ?? ''} onChange={(e) => setAdding({ name: e.target.value, path: adding?.path ?? '' })} />

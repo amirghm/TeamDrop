@@ -128,7 +128,7 @@ test('a failed opencode run throws an error when no response text was emitted', 
   await assert.rejects(run({ system: 's', prompt: 'p', cwd: dir, onEvent() {} }), /missing api key/);
 });
 
-test('runner dispatches opencode crew members with OPENCODE_PERMISSION and persists sessionID', async (t) => {
+test('runner dispatches opencode teammates with OPENCODE_PERMISSION and persists sessionID', async (t) => {
   const bin = path.join(home, 'opencode-bin');
   fs.mkdirSync(bin, { recursive: true });
   const log = path.join(bin, 'call.json');

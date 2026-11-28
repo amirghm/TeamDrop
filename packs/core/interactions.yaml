@@ -10,7 +10,7 @@ agent:
     command_seconds: 120
     fetch_chars: 20000
     search_matches: 80
-  browser:                         # the crew browser: each member browses in its own private Chrome (see engine/server/browser.mjs)
+  browser:                         # the team browser: each member browses in its own private Chrome (see engine/server/browser.mjs)
     enabled: true
     viewport: { width: 1024, height: 640 }
     text_chars: 12000              # page text handed to the member per reading
@@ -63,12 +63,12 @@ agent:
     max_turns: 12                  # most member turns after one message from the CEO
     message_chars: 2500            # longest message of the room shown to a member
     room_events: 40                # how many of the latest room messages a member is shown
-    shared:                        # each party's shared folder (engine/server/party-files.mjs); {path}, {files}, {names}, {who} and {name} are filled in
+    shared:                        # each project's shared folder (engine/server/party-files.mjs); {path}, {files}, {names}, {who} and {name} are filled in
       copy_max_mb: 50              # a file bigger than this is not copied into the folder
       listed: 30                   # files named in the prompt
       instructions: |
-        Your party has a shared folder for the files and notes everyone needs: {path}
-        Everyone in the party can read it with their own file tools, and it stays after the party ends. Files the CEO
+        Your project has a shared folder for the files and notes everyone needs: {path}
+        Everyone in the project can read it with their own file tools, and it stays after the project ends. Files the CEO
         attaches and pictures taken in this room are copied into it, and the room lists them. To share a file of your own, put
         its path in the "share" list of your td block (it must be a file you can read), then say in a line or two what it is and
         what to look at. Give every screenshot a short caption. Open files from the folder yourself, however your tools allow.
@@ -80,7 +80,7 @@ agent:
   claude_code:
     always_tools: [TodoWrite]      # harmless tools every Claude Code member gets
 
-# agent event -> reaction on the map (anim id, balloon string key). The crew's work is silent; sounds are notifications (client/src/notify.ts)
+# agent event -> reaction on the map (anim id, balloon string key). The team's work is silent; sounds are notifications (client/src/notify.ts)
 reactions:
   turn.start:   { anim: think, balloon: balloon.thinking }
   tool.read:    { anim: read_scroll }

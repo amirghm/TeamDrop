@@ -15,10 +15,10 @@ export function companionOverlap(at: Point, size: { width: number; height: numbe
   }, 0);
 }
 
-/** Move only the companion when its normal following spot is covered. Every alternative stays within talking range. */
+/** Move only the assistant when its normal following spot is covered. Every alternative stays within talking range. */
 export function companionPosition(preferred: Point, ceo: Point, size: { width: number; height: number }, others: VisibleCharacter[], canStand: (x: number, y: number) => boolean, previousOffset?: Point): Point {
   const free = (at: Point, margin = 2) => canStand(at.x, at.y) && companionOverlap(at, size, others, margin) === 0;
-  // A wider release margin keeps a moving agent at the edge from making the companion swap sides every frame.
+  // A wider release margin keeps a moving agent at the edge from making the assistant swap sides every frame.
   if (free(preferred, previousOffset ? 4 : 2)) return preferred;
   if (previousOffset && previousOffset.y <= 0) {
     const previous = { x: ceo.x + previousOffset.x, y: ceo.y + previousOffset.y };

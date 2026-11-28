@@ -1,6 +1,6 @@
-// A company: one folder in <home>/companies/<id>/ with company.yaml (name, what it is for, the crew, settings), plus the
+// A company: one folder in <home>/companies/<id>/ with company.yaml (name, what it is for, the team, settings), plus the
 // files the engine keeps beside it (grants.yaml, threads/, parties/, saves/, workbenches/, houses/). The context below is what
-// every other module reads: packs, the company document, the crew as plain member views, and the map plan.
+// every other module reads: packs, the company document, the team as plain member views, and the map plan.
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -58,7 +58,7 @@ export function listCompanies() {
   }).sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
 }
 
-/** The plain view of one crew member that every module uses. */
+/** The plain view of one teammate that every module uses. */
 function memberView(m, order, packs, theme, doc) {
   const role = m.role === 'companion' ? 'companion' : 'agent';
   const def = packs.byKind.role?.[role] ?? {};
@@ -144,18 +144,18 @@ export function migrateCompanies() {
   }).filter((r) => r.status !== 'current');
 }
 
-/** The map: houses for every agent around the plaza, seeded so two companies differ. */
+/** The map: houses for every agent around the lobby, seeded so two companies differ. */
 function planOf(ctx) {
   const defs = ctx.packs.byKind.scenery?.scenery ?? {};
   return planScenery(defs, { seed: ctx.doc.seed ?? ctx.id, mood: ctx.doc.mood ?? 'auto', biome: ctx.doc.biome ?? 'auto', homes: ctx.crew.filter((c) => c.role !== 'companion').length });
 }
 
-// ---------- the crew ----------
+// ---------- the team ----------
 const BRAIN = (b) => (b && typeof b === 'object' ? { provider: str(b.provider, 40) || 'none', ...(str(b.model, 120) ? { model: str(b.model, 120) } : {}), ...(str(b.name, 40) ? { name: str(b.name, 40) } : {}) } : undefined);
-/** A clean crew member from client input (name, job, description, personality, brain, folder). */
+/** A clean teammate from client input (name, job, description, personality, brain, folder). */
 export function cleanMember(input, taken, role = 'agent') {
   const name = str(input.name, 40);
-  if (!name) bad('a crew member needs a name');
+  if (!name) bad('a teammate needs a name');
   let id = slug(name) || role, n = 1;
   while (taken.has(id)) id = `${slug(name) || role}-${++n}`;
   taken.add(id);
@@ -172,8 +172,8 @@ export function cleanMember(input, taken, role = 'agent') {
 // ---------- creating a company ----------
 /**
  * Found a company from the onboarding form: { name, about, template, project, companion: {name, form, species, brain}, crew: [{name, job, function}], brain }.
- * `project` is an existing folder the crew works on together; without one the company gets its own <company>/project.
- * The template adds its starter parties (members point at crew members by their index in the template's crew).
+ * `project` is an existing folder the team works on together; without one the company gets its own <company>/project.
+ * The template adds its starter projects (members point at teammates by their index in the template's crew).
  */
 export function createCompany(input) {
   const packs = allPacks();
@@ -188,7 +188,7 @@ export function createCompany(input) {
   const taken = new Set(['ceo']);
   const brain = BRAIN(input.brain);
   const companion = cleanMember({ ...theme.companion, ...(input.companion ?? {}), brain: input.companion?.brain ?? brain }, taken, 'companion');
-  // `slot` = the member's index in the template's crew, so starter parties still find them after edits in the form
+  // `slot` = the member's index in the template's crew, so starter projects still find them after edits in the form
   const given = Array.isArray(input.crew) ? input.crew : (template.crew ?? []).map((c, i) => ({ ...c, name: theme.agent_names?.[i], slot: i }));
   const bySlot = new Map();
   const crew = given.slice(0, 30).filter((c) => str(c?.name, 40)).map((c) => { const m = cleanMember({ brain, ...c }, taken); if (Number.isInteger(c.slot)) bySlot.set(c.slot, m.id); return m; });

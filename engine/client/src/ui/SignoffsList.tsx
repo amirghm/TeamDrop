@@ -1,4 +1,4 @@
-// The signoffs (access) one crew member holds, in an expandable section of their own settings: what, where, how long, and Revoke.
+// The sign-offs (access) one teammate holds, in an expandable section of their own settings: what, where, how long, and Revoke.
 // Everything else is closed to them until they ask and the CEO agrees.
 import { useEffect, useState } from 'react';
 import { api } from '../api';
@@ -22,7 +22,7 @@ export function MemberSignoffs({ id }: { id: string }) {
   return (
     <details className="member-signoffs">
       <summary><span className="section-title">Signoffs</span><span className="chip">{grants ? grants.length : '…'}</span></summary>
-      <p className="muted section-note">What {name} may do beyond reading the project folder and working on their own workbenches. Everything else is closed to them until they ask and you agree.</p>
+      <p className="muted section-note">What {name} may do beyond reading the shared drive and working on their own workbenches. Everything else is closed to them until they ask and you agree.</p>
       {grants && !grants.length && <p className="muted small">No access granted to {name}.</p>}
       <ul className="signoffs-list">
         {(grants ?? []).map((g) => (

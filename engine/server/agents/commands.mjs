@@ -1,9 +1,9 @@
-// Game commands: what a crew member (agent or companion) can DO in its company. The pack packs/core/commands.yaml defines them;
+// Game commands: what a teammate (agent or companion) can DO in its company. The pack packs/core/commands.yaml defines them;
 // this module (1) tells a brain what it can do on THIS map, (2) checks what a brain asked for and (3) turns it into plain
 // instructions the map acts out. Commands only move and animate characters and open screens. They never touch files,
-// run programs, spend or publish, so they need no signoff, and everything unknown is dropped quietly.
-// The companion is the guide: it may call, gather and send home anyone. An agent has write access, not admin: it may do those
-// only to itself and, in a party chat, to the members of that party.
+// run programs, spend or publish, so they need no sign-off, and everything unknown is dropped quietly.
+// The assistant is the guide: it may call, gather and send home anyone. An agent has write access, not admin: it may do those
+// only to itself and, in a project chat, to the members of that project.
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -23,21 +23,21 @@ export function companyFacts(ctx) {
   return { props, people, plaza: true };
 }
 
-const placeLabel = (to, facts) => to.kind === 'plaza' ? 'the plaza' : to.kind === 'ceo' ? 'the CEO' : to.kind === 'home' ? 'home'
-  : to.kind === 'member' ? `${facts.people.find((c) => c.id === to.id)?.name ?? 'a crew member'}'s home` : `the ${String(to.ref).replace(/_/g, ' ')}`;
+const placeLabel = (to, facts) => to.kind === 'plaza' ? 'the lobby' : to.kind === 'ceo' ? 'the CEO' : to.kind === 'home' ? 'their desk'
+  : to.kind === 'member' ? `${facts.people.find((c) => c.id === to.id)?.name ?? 'a teammate'}'s desk` : `the ${String(to.ref).replace(/_/g, ' ')}`;
 
-/** A place a command names: plaza, ceo, home, a crew member, or a kind of prop that exists on this map. */
+/** A place a command names: plaza, ceo, home, a teammate, or a kind of prop that exists on this map. */
 function resolvePlace(raw, facts, selfId, cfg) {
   const k = norm(typeof raw === 'object' && raw ? (raw.ref ?? raw.kind) : raw);
   if (!k) return null;
-  if (k === 'plaza' || k === 'terminal' || k === 'square' || k === 'town_square') return { kind: 'plaza' };
+  if (k === 'plaza' || k === 'lobby' || k === 'terminal' || k === 'square' || k === 'town_square') return { kind: 'plaza' };
   if (k in (cfg.places ?? {})) return { kind: k };
   const c = facts.people.find((x) => norm(x.id) === k || norm(x.name) === k || norm(x.first) === k);
   if (c) return c.id === selfId ? { kind: 'home' } : { kind: 'member', id: c.id };
   if (facts.props.has(k)) return { kind: 'prop', ref: k };
   return null;
 }
-/** The members of the party a chat belongs to ([] for a one-to-one chat or when the party is gone). Read straight from the party's file. */
+/** The members of the project a chat belongs to ([] for a one-to-one chat or when the project is gone). Read straight from the project's file. */
 export function partyScope(ctx, thread) {
   const id = thread?.kind === 'party' ? String(thread.party ?? '') : '';
   if (!/^[\w-]{6,64}$/.test(id)) return [];
@@ -46,8 +46,8 @@ export function partyScope(ctx, thread) {
 
 /**
  * Members a command names ("all", a name, or a list).
- * The companion (admin) reaches anyone but itself and other companions. An agent reaches only itself ("me") and its party
- * ("party" or "all" mean the party; a name must be a member of it), so asking for someone else is dropped.
+ * The assistant (admin) reaches anyone but itself and other companions. An agent reaches only itself ("me") and its project
+ * ("party" or "all" mean the project; a name must be a member of it), so asking for someone else is dropped.
  */
 function resolveWho(raw, facts, selfId, ctx, scope) {
   const items = Array.isArray(raw) ? raw : [raw];
@@ -87,7 +87,7 @@ export function prepareCommands(ctx, role, raw, scope = {}) {
     const asked = norm(item?.do ?? item?.command), name = ALIASES[asked] ?? asked;
     const def = cfg.commands?.[name];
     if (!def) { dropped.push(`unknown command "${clean(name, 20)}"`); continue; }
-    if (!(def.roles ?? []).includes(me)) { dropped.push(`${name} is not for ${me === 'agent' ? 'agents' : 'the companion'}`); continue; }
+    if (!(def.roles ?? []).includes(me)) { dropped.push(`${name} is not for ${me === 'agent' ? 'agents' : 'the assistant'}`); continue; }
     let cmd = { do: name };
     const vars = {};
     switch (name) {
@@ -103,8 +103,8 @@ export function prepareCommands(ctx, role, raw, scope = {}) {
       case 'go_home': break;
       case 'summon': case 'gather': case 'send_home': {
         const { ids: who, refused } = resolveWho(item.who ?? (me === 'agent' ? 'me' : undefined), facts, role, ctx, scope);
-        if (refused.length) dropped.push(`${name}: ${refused.join(', ')} ${refused.length > 1 ? 'are' : 'is'} not in your party (agents act only on themselves and their party)`);
-        if (name === 'gather' && me === 'agent' && !scope.party?.length) { dropped.push('gather: only in a party chat'); continue; }
+        if (refused.length) dropped.push(`${name}: ${refused.join(', ')} ${refused.length > 1 ? 'are' : 'is'} not in your project (agents act only on themselves and their project)`);
+        if (name === 'gather' && me === 'agent' && !scope.party?.length) { dropped.push('gather: only in a project chat'); continue; }
         if (!who.length) { if (!refused.length) dropped.push(`${name}: nobody to ${name}`); continue; }
         cmd.who = who; vars.who = names(who);
         if (me === 'agent' && who.length === 1 && who[0] === role && def.phrase_self) { cmd.label = def.phrase_self; out.push(cmd); continue; }
@@ -116,7 +116,7 @@ export function prepareCommands(ctx, role, raw, scope = {}) {
     cmd.label = say(def.phrase ?? name, vars);       // plain words for the chat; `text` stays what a character says out loud
     out.push(cmd);
   }
-  // calling the party over (or going home) ends an agent's own choreography: do it last, so the rest of its steps are not cut off
+  // calling the project over (or going home) ends an agent's own choreography: do it last, so the rest of its steps are not cut off
   if (me === 'agent') out.sort((x, y) => Number(['summon', 'gather', 'send_home'].includes(x.do)) - Number(['summon', 'gather', 'send_home'].includes(y.do)));
   return { commands: out, dropped };
 }
@@ -126,19 +126,19 @@ const fill = (s, cfg, facts) => say(String(s ?? ''), {
   places: Object.keys(cfg.places ?? {}).join(', '), props: [...facts.props.keys()].sort().join(', ') || 'nothing',
 });
 
-/** The part of a crew member's system prompt that teaches it the commands it may use on this map. */
+/** The part of a teammate's system prompt that teaches it the commands it may use on this map. */
 export function commandHelp(ctx, role, scope = {}) {
   const cfg = cfgOf(ctx);
   if (!cfg) return '';
   const facts = companyFacts(ctx), me = roleOf(ctx, role);
   const lines = Object.entries(cfg.commands ?? {}).filter(([, d]) => (d.roles ?? []).includes(me)).map(([n, d]) => `- ${n}: ${fill(me === 'agent' && d.help_agent ? d.help_agent : d.help, cfg, facts)}`);
   const party = (scope.party ?? []).filter((id) => id !== role).map((id) => facts.people.find((c) => c.id === id)?.name).filter(Boolean);
-  const reach = me === 'agent' ? `\nSummon, gather and send_home work on you${party.length ? ` and your party (${party.join(', ')})` : ' only (this is not a party chat)'}, never on other crew members: you have write access, not admin. Ask the companion to call anyone else.` : '';
+  const reach = me === 'agent' ? `\nSummon, gather and send_home work on you${party.length ? ` and your project (${party.join(', ')})` : ' only (this is not a project chat)'}, never on other teammates: you have write access, not admin. Ask the assistant to call anyone else.` : '';
   const others = facts.people.filter((c) => c.id !== role && c.role !== 'companion').map((c) => c.name).join(', ');
-  return `Acting in the company: you live in this company and can act in it, not only talk. Add a "commands" list to the td block (at most ${cfg.limits?.per_reply ?? 6} per reply); they happen on the map after your reply, in order.
+  return `Acting in the office: you work in this office and can move around it, not only talk. Add a "commands" list to the td block (at most ${cfg.limits?.per_reply ?? 6} per reply); they happen on the map after your reply, in order.
 Use them when they fit what you are saying or doing, or when the CEO asks; most replies need none. Commands never change files or spend anything.
 ${lines.join('\n')}
-Crew members you can name: ${others || 'none yet'}. Example: "commands": [{"do":"walk_to","to":"plaza"},{"do":"emote","kind":"wave"},{"do":"say","text":"Over here!"}]${reach}`;
+Teammates you can name: ${others || 'none yet'}. Example: "commands": [{"do":"walk_to","to":"plaza"},{"do":"emote","kind":"wave"},{"do":"say","text":"Over here!"}]${reach}`;
 }
 
 /** A short description of the map for an API brain's company_info tool. */
@@ -146,7 +146,7 @@ export function companyInfo(ctx, role) {
   const cfg = cfgOf(ctx), facts = companyFacts(ctx);
   if (!cfg) return 'no company information';
   const props = [...facts.props].sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k.replace(/_/g, ' ')} (${n})`).join(', ');
-  const people = facts.people.filter((c) => c.id !== role).map((c) => `${c.name}${c.role === 'companion' ? ' (the companion)' : ''}`).join(', ');
+  const people = facts.people.filter((c) => c.id !== role).map((c) => `${c.name}${c.role === 'companion' ? ' (the assistant)' : ''}`).join(', ');
   const me = ctx.member(role);
   return [`You are ${me?.name ?? role}${me?.job ? `, ${me.job}` : ''}, in the company "${ctx.doc.name}" (${ctx.scenery?.()?.biome ?? 'a map'} setting, ${ctx.scenery?.()?.mood ?? ''} mood).`,
     `Places: ${Object.entries(cfg.places ?? {}).map(([k, v]) => `${k} (${v})`).join('; ')}.`, `Things on the map: ${props || 'nothing'}.`, `Others: ${people || 'nobody else yet'}.`,

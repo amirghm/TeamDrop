@@ -1,4 +1,4 @@
-// The vault in one crew member's house, as an overview: the secrets and sign-ins kept for them. Nothing is added here:
+// The vault in one teammate's house, as an overview: the secrets and sign-ins kept for them. Nothing is added here:
 // the member asks in the chat (a private box for a secret, a sign-in window), and you can remove things here.
 import { useEffect, useState } from 'react';
 import { api } from '../api';

@@ -96,7 +96,7 @@ export function AgentBalloons() {
   useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 500); return () => clearInterval(timer); }, []);
   useLayoutEffect(place);
   if (modal) return null;
-  return <div className="agent-balloons" aria-label="Crew activity">
+  return <div className="agent-balloons" aria-label="Team activity">
     {crew.map(member => {
       const ask = asks.find(w => w.role === member.id);
       if (ask && talkingTo !== member.id) {         // waiting for the CEO's answer: asked right here, over their head

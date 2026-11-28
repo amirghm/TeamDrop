@@ -1,10 +1,10 @@
-// Where a crew member works. Two kinds of place, never mixed up:
+// Where a teammate works. Two kinds of place, never mixed up:
 //  - WORKBENCHES: folders the member works in. Every member has a Main bench and may have more; the CEO can move,
 //    add and remove them, and each chat is started on one of them. Folders the CEO chose are writable by that
-//    member (the CEO's choice is the consent); the default Main bench inside the company stays talk-only until a signoff
+//    member (the CEO's choice is the consent); the default Main bench inside the company stays talk-only until a sign-off
 //    says more.
 //  - the HOUSE (house.mjs): fixed, private, never changes. Holds the vault with the member's secrets and sign-ins.
-// Plus the company's one shared PROJECT folder, which the whole crew can read.
+// Plus the company's one shared PROJECT folder, which the whole team can read.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -20,7 +20,7 @@ export function benchBase(ctx) {
   return base ? { path: path.resolve(expand(base)), custom: true } : { path: path.join(ctx.dir, 'workbenches'), custom: false };
 }
 
-/** Every workbench of a member: [{ id, name, path, chosen, default }], the Main bench first. `chosen` = the CEO picked the folder. */
+/** Every desk of a member: [{ id, name, path, chosen, default }], the Main bench first. `chosen` = the CEO picked the folder. */
 export function benchesOf(ctx, role) {
   const m = ctx.member?.(role);
   const saved = Array.isArray(m?.benches) ? m.benches : [];
@@ -36,12 +36,12 @@ export function benchesOf(ctx, role) {
   const def = list.some((b) => b.id === m?.default_bench) ? m.default_bench : 'main';
   return list.map((b) => ({ ...b, default: b.id === def }));
 }
-/** One workbench by id; an unknown or missing id means the member's default bench. */
+/** One desk by id; an unknown or missing id means the member's default bench. */
 export function benchOf(ctx, role, id) {
   const list = benchesOf(ctx, role);
   return list.find((b) => b.id === id) ?? list.find((b) => b.default) ?? list[0];
 }
-/** A short id for a new bench that no other bench of the member uses. */
+/** A short id for a new desk that no other bench of the member uses. */
 export function newBenchId(ctx, role, name) {
   const taken = new Set(benchesOf(ctx, role).map((b) => b.id));
   const base = String(name).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 24) || 'bench';
@@ -51,8 +51,8 @@ export function newBenchId(ctx, role, name) {
 }
 
 /**
- * The company's project folder: the one place the whole crew works on together. Every member can read it; changing it
- * needs an fs.write signoff. Unless the CEO picked a folder, it is <company>/project.
+ * The company's shared drive: the one place the whole team works on together. Every member can read it; changing it
+ * needs an fs.write sign-off. Unless the CEO picked a folder, it is <company>/project.
  */
 export function projectOf(ctx) {
   const picked = ctx.doc?.project;
@@ -61,7 +61,7 @@ export function projectOf(ctx) {
   return { path: abs, chosen: !!picked, exists: fs.existsSync(abs) };
 }
 
-/** Validate a folder the CEO picked as the project folder: it must exist and be grantable for reading and writing. */
+/** Validate a folder the CEO picked as the shared drive: it must exist and be grantable for reading and writing. */
 export function checkProject(ctx, folder) {
   const abs = path.resolve(expand(folder));
   if (!fs.existsSync(abs) || !fs.statSync(abs).isDirectory()) bad(`not a folder: ${abs}`);
@@ -69,7 +69,7 @@ export function checkProject(ctx, folder) {
   return checkFolder(ctx, 'fs.write', abs);
 }
 
-/** Validate a folder the CEO picked as a workbench or as the folder benches are made in (created when missing, inside a real parent). */
+/** Validate a folder the CEO picked as a desk or as the folder benches are made in (created when missing, inside a real parent). */
 export function checkBench(ctx, folder) {
   const abs = path.resolve(expand(folder));
   if (!fs.existsSync(abs)) {

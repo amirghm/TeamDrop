@@ -46,7 +46,7 @@ test('local reply links respect conversation folder access and reject symlink es
   assert.throws(()=>replyFile(ctx,thread.id,'escape.txt'),/outside/);
   assert.throws(()=>replyFile(ctx,thread.id,'.env'),/outside/);
   fs.writeFileSync(path.join(dir,'project','brief.md'),'Shared');
-  assert.equal(replyFile(ctx,thread.id,path.join(dir,'project','brief.md')).data.toString(),'Shared','the company project folder is open to the whole crew');
+  assert.equal(replyFile(ctx,thread.id,path.join(dir,'project','brief.md')).data.toString(),'Shared','the company shared drive is open to the whole team');
   const project=path.join(dir,'granted');fs.mkdirSync(project);fs.writeFileSync(path.join(project,'report.md'),'Ready');
   grant(ctx,{role:'guide',capability:'fs.read',scope:project+'/**'});
   assert.equal(replyFile(ctx,thread.id,path.join(project,'report.md')).data.toString(),'Ready');

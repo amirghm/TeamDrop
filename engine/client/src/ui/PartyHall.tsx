@@ -1,4 +1,4 @@
-// The Party Hall: your parties. A party is a name, a goal and one or more crew members who work together in one shared
+// The Meeting Room: your projects. A project is a name, a goal and one or more teammates who work together in one shared
 // chat. The first member leads: they answer first, and hand work to the others.
 import { IconButton } from './IconButton';
 import { useState } from 'react';
@@ -20,7 +20,7 @@ export function PartyHall() {
     <div className="modal-bg" onPointerDown={(e) => e.stopPropagation()} onClick={close}>
       <div className="modal panel party-hall" onPointerDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()}>
         <header className="row between">
-          <h2>{editing ? (editing.id ? 'Edit party' : 'New party') : 'Party Hall'}</h2>
+          <h2>{editing ? (editing.id ? 'Edit party' : 'New project') : 'Meeting Room'}</h2>
           <span className="row">
             {editing && <button className="btn small" onClick={() => setState({ partyEdit: null })}>← All parties</button>}
             <IconButton icon="close" title="Close" onClick={close} />
@@ -30,9 +30,9 @@ export function PartyHall() {
           ? <PartyForm key={editing.id ?? 'new'} party={editing} onDone={(id) => { setState({ partyEdit: null }); if (id) open(id); }} />
           : (
             <>
-              <p className="muted">A party is a group of crew members with a goal, working together in one shared chat. Write in the chat and they join you, answer and hand work to each other until the job is done.</p>
+              <p className="muted">A project is a group of teammates with a goal, working together in one shared chat. Write in the chat and they join you, answer and hand work to each other until the job is done.</p>
               <div className="party-list">
-                {parties.length === 0 && <p className="empty">No parties yet. Form one: give it a name, a goal and the members.</p>}
+                {parties.length === 0 && <p className="empty">No projects yet. Form one: give it a name, a goal and the members.</p>}
                 {parties.map((p) => (
                   <div key={p.id} className="party-item">
                     <button type="button" className="party-open" aria-label={`Open ${p.name} chat`} onClick={() => open(p.id)}>
@@ -44,7 +44,7 @@ export function PartyHall() {
                   </div>
                 ))}
               </div>
-              <div className="row end"><button className="btn primary" onClick={() => { play('ui.click'); setState({ partyEdit: '' }); }}>+ New party</button></div>
+              <div className="row end"><button className="btn primary" onClick={() => { play('ui.click'); setState({ partyEdit: '' }); }}>+ New project</button></div>
             </>
           )}
       </div>
@@ -71,13 +71,13 @@ function PartyForm({ party, onDone }: { party: any; onDone: (openId?: string) =>
     } catch (e: any) { toast({ kind: 'error', title: e.message }); play('ui.error'); } finally { setBusy(false); }
   };
   const remove = async () => {
-    if (!(await confirm({ title: `Disband ${party.name}?`, body: 'The party is removed. Its chats stay on your disk.', ok: 'Disband', danger: true }))) return;
+    if (!(await confirm({ title: `Disband ${party.name}?`, body: 'The project is removed. Its chats stay on your disk.', ok: 'Disband', danger: true }))) return;
     try { apply(await api(`/companies/${wid}/parties/${party.id}`, { method: 'DELETE' })); onDone(); } catch (e: any) { toast({ kind: 'error', title: e.message }); }
   };
   return (
     <form className="party-form" onSubmit={(e) => { e.preventDefault(); void save(); }}>
       <label>Name<input className="field" dir="auto" autoFocus value={name} maxLength={60} placeholder="e.g. Launch crew" onChange={(e) => setName(e.target.value)} /></label>
-      <label>Goal<textarea className="field" dir="auto" rows={3} value={goal} maxLength={2000} placeholder="What this party is here to get done" onChange={(e) => setGoal(e.target.value)} /></label>
+      <label>Goal<textarea className="field" dir="auto" rows={3} value={goal} maxLength={2000} placeholder="What this project is here to get done" onChange={(e) => setGoal(e.target.value)} /></label>
       <div>
         <b className="small">Members</b> <span className="muted small">(the first one you pick leads)</span>
         <div className="party-pick">
@@ -89,7 +89,7 @@ function PartyForm({ party, onDone }: { party: any; onDone: (openId?: string) =>
       </div>
       <div className="row between">
         {party.id ? <button type="button" className="btn danger" onClick={remove}>Disband</button> : <span />}
-        <span className="row"><button type="button" className="btn" onClick={() => onDone()}>Cancel</button><button className="btn primary" disabled={busy || !name.trim() || !members.length}>{party.id ? 'Save' : 'Form the party'}</button></span>
+        <span className="row"><button type="button" className="btn" onClick={() => onDone()}>Cancel</button><button className="btn primary" disabled={busy || !name.trim() || !members.length}>{party.id ? 'Save' : 'Form the project'}</button></span>
       </div>
       {dialog}
     </form>

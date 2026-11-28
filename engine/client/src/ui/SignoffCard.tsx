@@ -1,4 +1,4 @@
-// A crew member's request for access, shown in the conversation where it was made: who, what, exactly which scope
+// A teammate's request for access, shown in the conversation where it was made: who, what, exactly which scope
 // and why, then the CEO's answers (from permissions.yaml). Answered requests stay as a one-line record.
 import { useEffect, useState } from 'react';
 import { api } from '../api';
@@ -99,7 +99,7 @@ function useNeeds(wid: string, ask: SignoffEvent, open: boolean): { ready: boole
         : (
           <div className="signoff-need">
             {!st.available ? <p className="error small">Signing in needs Google Chrome or Microsoft Edge installed on this computer.</p>
-              : <p className="small">Sign in right inside TeamDrop. Your password stays with you; only the sign-in is kept, for this crew member.</p>}
+              : <p className="small">Sign in right inside TeamDrop. Your password stays with you; only the sign-in is kept, for this teammate.</p>}
             {st.available && (
               <div className="row">
                 <button type="button" className="btn small primary" disabled={busy} onClick={startInApp}>{`Sign in to ${ask.scope}`}</button>

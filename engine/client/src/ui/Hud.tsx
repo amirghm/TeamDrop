@@ -17,7 +17,7 @@ export function Hud({ onExit }: { onExit: () => void }) {
         </div>
       </div>
       <div className="hud-right">
-        <button className="btn" onClick={() => open('parties')}><Icon name="users" size={18} /> Parties <b>{parties.length}</b></button>
+        <button className="btn" onClick={() => open('parties')}><Icon name="users" size={18} /> Projects <b>{parties.length}</b></button>
         <button className="btn" title="Settings" onClick={() => open('settings')}><Icon name="gear" size={18} /></button>
         <button className="btn" title="All companies" onClick={() => { play('ui.click'); onExit(); }}><Icon name="home" size={18} /></button>
       </div>

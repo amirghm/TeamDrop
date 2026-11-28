@@ -1,5 +1,5 @@
 // Claude Code CLI driver (headless, stream-json). Isolation: no user settings, no user MCP servers,
-// no slash commands; built-in tools limited to what the crew member's signoffs allow.
+// no slash commands; built-in tools limited to what the teammate's signoffs allow.
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -64,7 +64,7 @@ export async function run({ bin = 'claude', system, prompt, images = [], session
         }
       } else if (m.type === 'result') {
         cost = m.total_cost_usd ?? null; isError = !!m.is_error;
-        // tools the CLI refused (outside the signoffs) become requests the CEO can answer
+        // tools the CLI refused (outside the sign-offs) become requests the CEO can answer
         for (const d of m.permission_denials ?? []) { const a = deniedAccess(d.tool_name, d.tool_input ?? {}, cwd); if (a) onEvent({ type: 'access', ...a }); }
         if (isError) errorText = typeof m.result === 'string' ? m.result : (m.subtype ?? '');
         if (!text && m.result && !isError) text = m.result;
@@ -75,7 +75,7 @@ export async function run({ bin = 'claude', system, prompt, images = [], session
   return { sessionId: sid, text, cost };
 }
 
-/** A refused Claude Code tool call -> the signoff that would allow it. */
+/** A refused Claude Code tool call -> the sign-off that would allow it. */
 export function deniedAccess(tool, input, cwd) {
   const p = input.file_path ?? input.notebook_path ?? input.path;
   const dir = (f) => (f ? (/\.[a-z0-9]{1,6}$/i.test(f) ? f.replace(/\/[^/]*$/, '') : f) : cwd);

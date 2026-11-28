@@ -11,7 +11,7 @@ const node = process.execPath.split(path.sep).join('/');
 const harness = `let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const last=s.trim().split('\\n').pop();console.log('Got: '+last+'\\n\`\`\`td\\n'+JSON.stringify({remember:['CEO says '+last]})+'\\n\`\`\`')})`;
 // a stand-in harness that reports what it was given: the browser instructions in its prompt and the bridge's config file in its environment
 const seeing = `let s='';process.stdin.on('data',d=>s+=d).on('end',()=>console.log(JSON.stringify({ told: s.includes('private web browser'), config: !!process.env.TD_MCP_CONFIG })))`;
-process.env.TD_CHROME = process.execPath;      // a browser is "installed", so the crew browser's instructions are in play
+process.env.TD_CHROME = process.execPath;      // a browser is "installed", so the team browser's instructions are in play
 fs.mkdirSync(path.join(home, 'packs'), { recursive: true });
 fs.writeFileSync(path.join(home, 'packs', 'my-brain.yaml'), `kind: providers
 version: 1
@@ -97,7 +97,7 @@ test('the add-yourself message names this computer, the user pack folder and the
   assert.doesNotMatch(text, /\{(platform|packs_dir|found|known)\}/);
 });
 
-test('a command harness is told about the crew browser, and given the bridge, only when its pack asks for tools (mcp_args)', async () => {
+test('a command harness is told about the team browser, and given the bridge, only when its pack asks for tools (mcp_args)', async () => {
   const seen = async (provider) => {
     const ctx = makeCompany({ crew: [{ name: 'Di', job: 'Checker', brain: { provider } }] });
     const di = ctx.crew.find((c) => c.role === 'agent').id;

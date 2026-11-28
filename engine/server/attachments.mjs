@@ -122,7 +122,7 @@ function resolveAttachmentsFromEvents(ctx, tid, events) {
   const ids=[...new Set(events.filter(e=>e.type==='ceo.message').flatMap(e=>(e.attachments??[]).map(f=>f.id)))];
   return ids.flatMap(id=>{try{return [getAttachment(ctx,tid,id)];}catch{return [];}});
 }
-/** Who a thread's replies come from: its member, or the members of its party. */
+/** Who a thread's replies come from: its member, or the members of its project. */
 const speakersOf=(ctx,thread)=>thread.role?[thread.role]:partyScope(ctx,thread);
 /** The file a reply link names, resolved against the chat's workbench (symlinks followed, so a link can never lead out of a folder). */
 function resolveReply(ctx,thread,requested){
@@ -147,8 +147,8 @@ export function replyFile(ctx, tid, requested) {
 }
 
 /**
- * The CEO lets the crew read ONE file that lies outside their folders, for this session only (a signoff: fs.read on that exact
- * file, "until the game closes"). It is for what the crew made somewhere else, like a picture Codex generated. Secrets and
+ * The CEO lets the team read ONE file that lies outside their folders, for this session only (a sign-off: fs.read on that exact
+ * file, "until the game closes"). It is for what the team made somewhere else, like a picture Codex generated. Secrets and
  * private houses stay closed (the never-list), and only a plain file that exists can be named.
  */
 export function allowReplyFile(ctx, tid, requested) {

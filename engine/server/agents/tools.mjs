@@ -1,5 +1,5 @@
 // Tools the ENGINE runs for API brains (OpenAI-compatible models). This is the tightest sandbox: the model
-// only sees the tools its signoffs allow, and every call is checked here (allowed folders, never-lists,
+// only sees the tools its sign-offs allow, and every call is checked here (allowed folders, never-lists,
 // exact command patterns, allowed domains) and written to the company's audit log.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -36,8 +36,8 @@ export function argvOf(command) {
  * @param {object} o
  * @param {object} o.ctx company context
  * @param {string} o.cwd working folder (the chat's workbench)
- * @param {string[]} o.readRoots folders the crew member may read
- * @param {string[]} o.writeRoots folders the crew member may change
+ * @param {string[]} o.readRoots folders the teammate may read
+ * @param {string[]} o.writeRoots folders the teammate may change
  * @param {string[]} o.commands cmd.run scopes (patterns)
  * @param {string[]} o.domains net.fetch scopes ("*" = any)
  */
@@ -56,7 +56,7 @@ export function engineTools({ ctx, role, threadId = null, cwd, readRoots = [], w
     if (!inside(abs, write ? W : R)) {
       const folder = fs.existsSync(abs) && fs.statSync(abs).isDirectory() ? abs : path.dirname(abs);
       onRequest({ capability: write ? 'fs.write' : 'fs.read', scope: folder, why: `${write ? 'change' : 'read'} ${path.basename(abs)}` });
-      throw new Error(`no signoff for ${abs}. The CEO has been asked for ${write ? 'fs.write' : 'fs.read'} on ${folder}; wait for their answer.`);
+      throw new Error(`no sign-off for ${abs}. The CEO has been asked for ${write ? 'fs.write' : 'fs.read'} on ${folder}; wait for their answer.`);
     }
     if (isNever(ctx, 'fs.read', abs) || (write && isNever(ctx, 'fs.write', abs))) throw new Error(`${abs} can never be granted`);
     return abs;
@@ -75,16 +75,16 @@ export function engineTools({ ctx, role, threadId = null, cwd, readRoots = [], w
     fn('edit_file', 'Replace an exact piece of text in a file. old_string must match exactly once unless replace_all.', { path: { type: 'string' }, old_string: { type: 'string' }, new_string: { type: 'string' }, replace_all: { type: 'boolean' } }, ['path', 'old_string', 'new_string']),
   );
   if (commands.length) specs.push(fn('run_command', `Run one allowed command (no shell features). Allowed patterns: ${commands.join(' | ')}`, { command: { type: 'string' } }, ['command']));
-  // the crew's own browser: `browser(name, args)` runs a tool in the member's private Chrome (browser.mjs checks the signoffs)
+  // the team's own browser: `browser(name, args)` runs a tool in the member's private Chrome (browser.mjs checks the sign-offs)
   if (browser) specs.push(...BROWSER_TOOLS.map((t) => fn(t.name, t.description, t.properties, t.required)));
   specs.push(fn(SECRET_TOOL.name, SECRET_TOOL.description, SECRET_TOOL.properties, SECRET_TOOL.required));
   if (memoryOn(ctx)) specs.push(fn(RECALL_TOOL.name, RECALL_TOOL.description, RECALL_TOOL.properties, RECALL_TOOL.required));
   if (domains.length) specs.push(fn('fetch_url', `Fetch a web page as text. Allowed: ${domains.includes('*') ? 'any site' : domains.join(', ')}`, { url: { type: 'string' } }, ['url']));
 
-  // acting on the company's map (movement, emotes, props): harmless, so no signoff; only when the caller can show it on the map
+  // acting on the company's map (movement, emotes, props): harmless, so no sign-off; only when the caller can show it on the map
   if (onCommand) specs.push(
-    fn('company_info', 'Describe your company: places, things you can walk to, and the other crew members.', {}),
-    fn('game_command', 'Do something on the company map: walk somewhere, wave, say a line, use a bench... Each item is like {"do":"walk_to","to":"plaza"}, {"do":"emote","kind":"wave"}, {"do":"say","text":"Hello!"}, {"do":"interact","with":"bench"}. Call company_info first to see what exists.', { commands: { type: 'array', items: { type: 'object' }, description: 'Up to 6 commands, done in order' } }, ['commands']),
+    fn('company_info', 'Describe your company: places, things you can walk to, and the other teammates.', {}),
+    fn('game_command', 'Do something on the company map: walk somewhere, wave, say a line, use a desk... Each item is like {"do":"walk_to","to":"plaza"}, {"do":"emote","kind":"wave"}, {"do":"say","text":"Hello!"}, {"do":"interact","with":"bench"}. Call company_info first to see what exists.', { commands: { type: 'array', items: { type: 'object' }, description: 'Up to 6 commands, done in order' } }, ['commands']),
   );
 
   function walk(dir, depth, out, max = 400) {
@@ -158,10 +158,10 @@ export function engineTools({ ctx, role, threadId = null, cwd, readRoots = [], w
     async run_command({ command }, signal) {
       const c = String(command ?? '').trim();
       if (SHELL_META.test(c)) throw new Error('shell features (pipes, redirects, ;, &&, $) are not allowed; run one command');
-      if (!commands.some((s) => commandMatches(s, c))) { onRequest({ capability: 'cmd.run', scope: commandPattern(c), why: `run: ${redact(c).slice(0, 140)}` }); throw new Error(`no signoff for "${c}". The CEO has been asked; allowed now: ${commands.join(' | ') || 'none'}`); }
+      if (!commands.some((s) => commandMatches(s, c))) { onRequest({ capability: 'cmd.run', scope: commandPattern(c), why: `run: ${redact(c).slice(0, 140)}` }); throw new Error(`no sign-off for "${c}". The CEO has been asked; allowed now: ${commands.join(' | ') || 'none'}`); }
       if (isNever(ctx, 'cmd.run', c)) throw new Error('this command can never be granted');
       const [cmd, ...raw] = argvOf(c);
-      const args = substitute(ctx, role, raw, onRequest);          // %NAME% -> the secret's value, only for secrets the member holds a signoff for
+      const args = substitute(ctx, role, raw, onRequest);          // %NAME% -> the secret's value, only for secrets the member holds a sign-off for
       const seconds = Math.min(lim.command_seconds, capabilityLimit(ctx, 'cmd.run', 'max_seconds') ?? lim.command_seconds);
       return await new Promise((res, rej) => {
         const child = spawn(cmd, args, { cwd, env: cleanEnv(), stdio: ['ignore', 'pipe', 'pipe'] });
@@ -180,7 +180,7 @@ export function engineTools({ ctx, role, threadId = null, cwd, readRoots = [], w
     async fetch_url({ url }, signal) {
       const u = new URL(String(url));
       if (!/^https?:$/.test(u.protocol)) throw new Error('only http and https');
-      if (!domains.includes('*') && !domains.some((d) => u.hostname === d || u.hostname.endsWith('.' + d))) { onRequest({ capability: 'net.fetch', scope: u.hostname, why: `open ${u.href.slice(0, 80)}` }); throw new Error(`no signoff for ${u.hostname}; the CEO has been asked`); }
+      if (!domains.includes('*') && !domains.some((d) => u.hostname === d || u.hostname.endsWith('.' + d))) { onRequest({ capability: 'net.fetch', scope: u.hostname, why: `open ${u.href.slice(0, 80)}` }); throw new Error(`no sign-off for ${u.hostname}; the CEO has been asked`); }
       const r = await fetch(u, { signal, redirect: 'follow', headers: { 'user-agent': 'TeamDrop/1.0' } });
       const body = await r.text();
       const text = /html/.test(r.headers.get('content-type') ?? '') ? body.replace(/<(script|style)[\s\S]*?<\/\1>/gi, '').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/[ \t]+/g, ' ').replace(/\n\s*\n+/g, '\n\n') : body;

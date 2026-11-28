@@ -23,11 +23,11 @@ test('every mood x biome x layout produces a valid plan', () => {
     for (const s of p.slots) assert.ok(s.x >= 4 && s.x < p.w - 4 && s.y >= 4 && s.y < p.h - 4, `slot in bounds ${JSON.stringify(s)} ${mood}/${biome}/${layout}`);
     for (let i = 0; i < p.slots.length; i++) for (let j = i + 1; j < p.slots.length; j++) assert.ok(Math.hypot(p.slots[i].x - p.slots[j].x, p.slots[i].y - p.slots[j].y) >= 5, `slots ${i},${j} too close (${mood}/${biome}/${layout})`);
     assert.ok(p.props.length > 5, `has props ${mood}/${biome}`);
-    for (const pr of p.props) { assert.ok(defs.props[pr.t]); const c = p.ground[pr.y][pr.x]; assert.ok((c >= '0' && c <= '3') || (pr.decor && c === 'P'), `prop on ${c}`); }   // decor may stand on the plaza (see decor.test.mjs)
+    for (const pr of p.props) { assert.ok(defs.props[pr.t]); const c = p.ground[pr.y][pr.x]; assert.ok((c >= '0' && c <= '3') || (pr.decor && c === 'P'), `prop on ${c}`); }   // decor may stand on the lobby (see decor.test.mjs)
   }
 });
 
-test('homes are reachable from the plaza by path/bridge tiles', () => {
+test('homes are reachable from the lobby by path/bridge tiles', () => {
   const p = planScenery(defs, { seed: 'reach-1', mood: 'mystical', biome: 'wetland', homes: 12 });
   const open = (x, y) => 'pPb'.includes(p.ground[y]?.[x] ?? '#');
   const seen = new Set([`${p.plaza.x},${p.plaza.y}`]), q = [[p.plaza.x, p.plaza.y]];

@@ -1,4 +1,4 @@
-// Settings of one crew member: name, job title, job description, personality, the brain they think with, their
+// Settings of one teammate: name, job title, job description, personality, the brain they think with, their
 // workbenches, their vault and their memory.
 import { IconButton } from './IconButton';
 import { useEffect, useState } from 'react';
@@ -59,7 +59,7 @@ export function MemberSettings({ id }: { id: string }) {
     } catch (e: any) { toast({ kind: 'error', title: e.message }); play('ui.error'); }
   };
   const remove = async () => {
-    if (!(await confirm({ title: `Remove ${c.name}?`, body: `${c.name} leaves the crew and loses every signoff you granted. Their house and workbench folders stay on your disk.`, ok: 'Remove', danger: true }))) return;
+    if (!(await confirm({ title: `Remove ${c.name}?`, body: `${c.name} leaves the team and loses every sign-off you granted. Their house and workbench folders stay on your disk.`, ok: 'Remove', danger: true }))) return;
     try {
       const w = await api(`/companies/${wid}/crew/${id}`, { method: 'DELETE' });
       await loadGenerated(w.art.atlas, (name) => artImage(name));

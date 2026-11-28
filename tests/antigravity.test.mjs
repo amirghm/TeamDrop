@@ -87,7 +87,7 @@ test('a failed agy run throws an error when no response text was emitted', async
   await assert.rejects(run({ system: 's', prompt: 'p', cwd: dir, onEvent() {} }), /authentication required/);
 });
 
-test('runner dispatches antigravity crew members and persists the conversation id', async (t) => {
+test('runner dispatches antigravity teammates and persists the conversation id', async (t) => {
   const bin = path.join(home, 'agy-bin');
   fs.mkdirSync(bin, { recursive: true });
   const log = path.join(bin, 'args.json');

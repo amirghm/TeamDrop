@@ -1,4 +1,4 @@
-// Parties: a name, a goal and members; one shared room where the members take turns, hand work to each other with
+// Projects: a name, a goal and members; one shared room where the members take turns, hand work to each other with
 // @mentions, join the CEO and stay nearby when the job is done (mocked HTTP, no network).
 import test from 'node:test';
 import fs from 'node:fs';
@@ -20,7 +20,7 @@ function crewOf(brain = { provider: 'openai-compatible', model: 'party-test' }) 
   return { ctx, ada, bo, cy };
 }
 
-test('a party has a name, a goal and one or more members; the first leads', () => {
+test('a project has a name, a goal and one or more members; the first leads', () => {
   const { ctx, ada, bo } = crewOf();
   assert.throws(() => P.saveParty(ctx, { name: '', members: [ada] }), /needs a name/);
   assert.throws(() => P.saveParty(ctx, { name: 'Empty', members: ['nobody'] }), /at least one member/);
@@ -36,7 +36,7 @@ test('a party has a name, a goal and one or more members; the first leads', () =
   assert.throws(() => P.getParty(ctx, p.id), /unknown party/);
 });
 
-test('templates start with a party made of their crew', () => {
+test('templates start with a project made of their team', () => {
   const { id } = createCompany({ name: 'Starter Shop', template: 'software' });
   const ctx = companyCtx(id, { fresh: true });
   assert.equal(ctx.crew.filter((c) => c.role === 'agent').length, 3);
@@ -65,7 +65,7 @@ test('the room: the leader answers, hands over with @Name, the teammate answers,
   const replies = { [ada]: ['Outline ready. @Bo Li please edit it.', 'Final: all done.'], [bo]: ['Edited it. @Ada over to you for the final.'] };
   t.mock.method(globalThis, 'fetch', async (_url, options) => {
     const body = JSON.parse(options.body);
-    const who = [ada, bo, cy].find((id) => JSON.stringify(body.messages).includes(`You are ${ctx.member(id).name} in the party`));
+    const who = [ada, bo, cy].find((id) => JSON.stringify(body.messages).includes(`You are ${ctx.member(id).name} in the project`));
     prompts.push([who, JSON.stringify(body.messages)]);
     return sse(replies[who].shift());
   });
@@ -81,8 +81,8 @@ test('the room: the leader answers, hands over with @Name, the teammate answers,
   assert.ok(prompts[1][1].includes('Outline ready.'), 'the teammate sees what was said before');
   assert.ok(prompts[1][1].includes('CEO: Write a launch post'));
 
-  assert.deepEqual(events.filter(e => e.type === 'party.gather').map(e => e.members), [[ada, bo, cy]], 'the party joins the CEO once for the whole conversation');
-  assert.ok(!events.some(e => e.type === 'command' && e.commands.some(c => c.do === 'go_home' || c.to?.kind === 'plaza')), 'sending a message never forces the party away to the hall or home');
+  assert.deepEqual(events.filter(e => e.type === 'party.gather').map(e => e.members), [[ada, bo, cy]], 'the project joins the CEO once for the whole conversation');
+  assert.ok(!events.some(e => e.type === 'command' && e.commands.some(c => c.do === 'go_home' || c.to?.kind === 'plaza')), 'sending a message never forces the project away to the hall or home');
   assert.ok(events.some((e) => e.type === 'party.idle'));
   const th = getThread(ctx, chat.id);
   assert.equal(th.state, 'waiting');
@@ -98,7 +98,7 @@ test('an @mention from the CEO picks who speaks first, and the turn cap stops a 
   const chat = P.createPartyChat(ctx, party.id);
   const spoke = [];
   t.mock.method(globalThis, 'fetch', async (_url, options) => {
-    const who = [ada, bo].find((id) => JSON.stringify(JSON.parse(options.body).messages).includes(`You are ${ctx.member(id).name} in the party`));
+    const who = [ada, bo].find((id) => JSON.stringify(JSON.parse(options.body).messages).includes(`You are ${ctx.member(id).name} in the project`));
     spoke.push(who);
     return sse(who === ada ? '@Bo Li your turn' : '@Ada your turn');
   });
@@ -108,7 +108,7 @@ test('an @mention from the CEO picks who speaks first, and the turn cap stops a 
   assert.ok(room.some((e) => e.type === 'party.paused'), 'the room says it paused');
 });
 
-test('a signoff request pauses the room; the answer picks it up with the same member', async (t) => {
+test('a sign-off request pauses the room; the answer picks it up with the same member', async (t) => {
   const { ctx, ada, bo } = crewOf();
   const party = P.saveParty(ctx, { name: 'Gate', goal: 'g', members: [ada, bo] });
   const chat = P.createPartyChat(ctx, party.id);
@@ -123,11 +123,11 @@ test('a signoff request pauses the room; the answer picks it up with the same me
   const events = [];
   await P.runParty(ctx, chat.id, 'go', [], (e) => events.push(e));
   assert.equal(readEvents(ctx, chat.id).filter((e) => e.type === 'signoff.request').length, 1);
-  assert.equal(n, 1, 'the room stopped at the signoff');
-  assert.ok(!events.some((e) => e.type === 'command' && e.commands[0].do === 'go_home'), 'the party stays gathered while it waits');
+  assert.equal(n, 1, 'the room stopped at the sign-off');
+  assert.ok(!events.some((e) => e.type === 'command' && e.commands[0].do === 'go_home'), 'the project stays gathered while it waits');
 });
 
-test('the API: form a party, open a chat, write in it, and the room answers', async (t) => {
+test('the API: form a project, open a chat, write in it, and the room answers', async (t) => {
   const { startServer, call, newCompany } = await import('./helpers/server.mjs');
   await startServer(t);
   const { id, root } = await newCompany({ template: 'blank', crew: [{ name: 'Ada', job: 'Writer' }, { name: 'Bo', job: 'Editor' }], brain: { provider: 'openai-compatible', model: 'party-test' } });
@@ -167,7 +167,7 @@ test('the API: form a party, open a chat, write in it, and the room answers', as
   assert.deepEqual(removed.data.parties, []);
 });
 
-test('answering a signoff while the member is still mid-turn still carries the work on (chat and party)', async (t) => {
+test('answering a sign-off while the member is still mid-turn still carries the work on (chat and party)', async (t) => {
   const { startServer, call, newCompany } = await import('./helpers/server.mjs');
   await startServer(t);
   const { id, root } = await newCompany({ template: 'blank', crew: [{ name: 'Ada', job: 'Writer' }], brain: { provider: 'openai-compatible', model: 'party-test' } });
@@ -210,10 +210,10 @@ test('@all: the CEO can ask everyone; a code block, an email or a member named l
   assert.deepEqual(P.ceoSpeakers(ctx, '@all and @Cy', all), all, 'everyone wins over one name');
   const named = makeCompany({ name: 'Team Test', crew: [{ name: 'Team', job: 'Lead' }, { name: 'Bo', job: 'Editor' }] });
   const [lead, bo2] = named.crew.filter((c) => c.role === 'agent').map((c) => c.id);
-  assert.deepEqual(P.ceoSpeakers(named, '@Team hello', [lead, bo2]), [lead], 'a member called Team is a person, not the crew');
+  assert.deepEqual(P.ceoSpeakers(named, '@Team hello', [lead, bo2]), [lead], 'a member called Team is a person, not the team');
 });
 
-test('@all in the room: everyone answers in order, an @all in a reply asks nobody, and a signoff in the middle keeps the others waiting', async (t) => {
+test('@all in the room: everyone answers in order, an @all in a reply asks nobody, and a sign-off in the middle keeps the others waiting', async (t) => {
   const { startServer, call, newCompany } = await import('./helpers/server.mjs');
   await startServer(t);
   const { id, root } = await newCompany({ template: 'blank', crew: [{ name: 'Ada', job: 'Writer' }, { name: 'Bo', job: 'Editor' }, { name: 'Cy', job: 'Checker' }], brain: { provider: 'openai-compatible', model: 'party-test' } });
@@ -227,7 +227,7 @@ test('@all in the room: everyone answers in order, an @all in a reply asks nobod
   let boAsked = false;
   t.mock.method(globalThis, 'fetch', async (_url, options) => {
     const body = JSON.stringify(JSON.parse(options.body).messages);
-    const who = [ada, bo, cy].find((m) => body.includes(`You are ${ctx.member(m).name} in the party`));
+    const who = [ada, bo, cy].find((m) => body.includes(`You are ${ctx.member(m).name} in the project`));
     spoke.push(who);
     if (who === ada) return sse('Hi from Ada. @all keep it short.');   // a member's @all must not ask everyone again
     if (who === bo && !boAsked) { boAsked = true; return sse('I need to read a folder.\n```td\n{"access":[{"capability":"fs.read","scope":' + JSON.stringify(notes) + ',"why":"to read it"}]}\n```'); }
@@ -237,7 +237,7 @@ test('@all in the room: everyone answers in order, an @all in a reply asks nobod
 
   await call('POST', `${root}/threads/${tid}/messages`, { text: '@all status please' });
   await settle(() => getThread(ctx, tid).queue?.length === 1 && !P.partyBusy(tid));
-  assert.deepEqual(spoke, [ada, bo], 'Ada answered, Bo asked for a signoff and the room paused');
+  assert.deepEqual(spoke, [ada, bo], 'Ada answered, Bo asked for a sign-off and the room paused');
   assert.deepEqual(getThread(ctx, tid).queue, [cy], 'Cy is still waiting for the turn');
 
   const ask = readEvents(ctx, tid).find((e) => e.type === 'signoff.request');

@@ -114,7 +114,7 @@ export function Game({ wid, onExit }: { wid: string; onExit: () => void }) {
       {company && modal === 'browser' && <BrowserModal />}
       {company && modal === 'member' && talkingTo && <MemberSettings key={`settings:${talkingTo}`} id={talkingTo} />}
       <Toasts />
-      {company && !talkingTo && !partyId && !modal && <div className="hint">WASD or click to walk · E to talk · the Party Hall stands in the plaza</div>}
+      {company && !talkingTo && !partyId && !modal && <div className="hint">WASD or click to walk · E to talk · the Meeting Room stands in the lobby</div>}
     </div>
   );
 }
@@ -168,7 +168,7 @@ function handleThreadEvent(m: any) {
     put({ steps: list });
   };
   // The activity balloon owns work text; keep animations without stacking a second speech bubble.
-  const react = (reaction: any) => { if (!reaction) return; emit('react', { role, reaction: { ...reaction, balloon: undefined, sfx: undefined } }); };      // animation only: the crew's work is silent
+  const react = (reaction: any) => { if (!reaction) return; emit('react', { role, reaction: { ...reaction, balloon: undefined, sfx: undefined } }); };      // animation only: the team's work is silent
   switch (ev.type) {
     case 'turn.start': put({ steps: [], working: true, error: null }); emit('working', { role, working: true }); react(ev.reaction); break;
     case 'delta': grow('text', ev.text); break;

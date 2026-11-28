@@ -1,4 +1,4 @@
-// Signoffs: grants per crew member, checked against the never-lists in packs/core/permissions.yaml.
+// Signoffs: grants per teammate, checked against the never-lists in packs/core/permissions.yaml.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -33,10 +33,10 @@ export function checkFolder(ctx, capability, folder) {
   const bad = (msg) => { throw Object.assign(new Error(msg), { status: 400 }); };
   if (!folder) bad('pick a folder');
   if (!fs.existsSync(abs) || !fs.statSync(abs).isDirectory()) bad(`not a folder: ${abs}`);
-  // a crew member's house (and the vault in it) is private for good: no folder signoff may hold it or contain it
+  // a teammate's house (and the vault in it) is private for good: no folder sign-off may hold it or contain it
   const houses = path.join(ctx.dir, 'houses');
-  if (abs === houses || abs.startsWith(houses + path.sep) || houses.startsWith(abs + path.sep)) bad('this folder holds crew members\' private houses and can never be shared');
-  if (abs === '/' || abs === os.homedir() || abs.split(path.sep).length < 3) bad('that folder is too broad; pick a project folder');
+  if (abs === houses || abs.startsWith(houses + path.sep) || houses.startsWith(abs + path.sep)) bad('this folder holds teammates\' private houses and can never be shared');
+  if (abs === '/' || abs === os.homedir() || abs.split(path.sep).length < 3) bad('that folder is too broad; pick a shared drive');
   for (const n of caps[capability]?.never ?? []) {
     const re = globToRe(expand(n, ctx));
     if (re.test(abs) || re.test(abs + '/x')) bad(`this folder can never be granted (${n})`);
@@ -45,7 +45,7 @@ export function checkFolder(ctx, capability, folder) {
 }
 
 export function grant(ctx, { role, capability, scope, answer = 'always' }) {
-  // once: lasts for the crew member's next turn; session: until the game closes; always: until revoked
+  // once: lasts for the teammate's next turn; session: until the game closes; always: until revoked
   const g = { id: crypto.randomUUID(), role, capability, scope, answer, at: new Date().toISOString(), ...(answer === 'session' ? { session: BOOT } : {}), ...(answer === 'once' ? { once: true } : {}) };
   save(ctx, [...listGrants(ctx), g]);
   audit(ctx, { action: 'grant', ...g });
@@ -65,10 +65,10 @@ export function consumeOnce(ctx, role) {
   const all = listGrants(ctx), keep = all.filter((g) => !(g.once && g.role === role));
   if (keep.length !== all.length) { save(ctx, keep); audit(ctx, { action: 'expire_once', role }); }
 }
-/** True when the crew member already holds this exact capability and scope. */
+/** True when the teammate already holds this exact capability and scope. */
 export const holds = (ctx, role, capability, scope) => grantsOf(ctx, role).some((g) => g.capability === capability && (g.scope === scope || g.scope.replace(/\/\*\*$/, '') === scope));
 
-/** Normalise and check what a crew member asks for. Throws a 400 with a plain reason when it can never be granted. */
+/** Normalise and check what a teammate asks for. Throws a 400 with a plain reason when it can never be granted. */
 export function checkScope(ctx, capability, scope) {
   const caps = ctx.packs.byKind.permissions?.permissions?.capabilities ?? {};
   const bad = (msg) => { throw Object.assign(new Error(msg), { status: 400 }); };
@@ -80,8 +80,8 @@ export function checkScope(ctx, capability, scope) {
     return checkFolder(ctx, capability, abs);
   }
   if (capability === 'cmd.run') {
-    if (!s || /[;&|`$<>\n]/.test(s)) bad('a command signoff names one program and its arguments');
-    if (s.length > 200) bad('a command signoff is a short pattern like "curl *", not a whole command line');
+    if (!s || /[;&|`$<>\n]/.test(s)) bad('a command sign-off names one program and its arguments');
+    if (s.length > 200) bad('a command sign-off is a short pattern like "curl *", not a whole command line');
     // "curl" means the CEO allows curl, so a bare program name is the same as "curl *" (arguments are free)
     const pattern = /^[^\s*]+$/.test(s) ? `${s} *` : s;
     if (isNever(ctx, 'cmd.run', pattern)) bad('this command can never be granted');
@@ -110,7 +110,7 @@ export function isNever(ctx, capability, value) {
   });
 }
 /**
- * The signoff pattern to ask for when a command was refused: the program, plus a plain subcommand or script when there is
+ * The sign-off pattern to ask for when a command was refused: the program, plus a plain subcommand or script when there is
  * one, and "*" for the arguments. "npm test" stays "npm test"; the long curl call becomes "curl *". Never the whole
  * command line: it can hold secrets, and a pattern that long would not match the next call anyway.
  */

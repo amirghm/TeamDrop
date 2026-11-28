@@ -1,8 +1,8 @@
-# Permissions ("Signoffs"). Every crew member starts with NOTHING: an empty workbench inside the
+# Permissions ("Signoffs"). Every teammate starts with NOTHING: an empty workbench inside the
 # company folder and the ability to talk. Anything else is a grant the CEO approves in the game.
 #
-# Flow: a crew member calls the engine tool `request_access(capability, scope, reason)` -> the game shows
-# a Signoff dialog (who, what, exact scope, why, risk) -> ceo picks one of `answers` -> the grant is
+# Flow: a teammate calls the engine tool `request_access(capability, scope, reason)` -> the game shows
+# a Sign-off dialog (who, what, exact scope, why, risk) -> ceo picks one of `answers` -> the grant is
 # stored in <company>/grants.yaml and enforced by the engine on every tool call (and by the agent CLI's
 # own sandbox flags as a second layer). CEOs can review and revoke signoffs any time (Settings > Signoffs).
 kind: permissions
@@ -14,7 +14,7 @@ answers:                               # `label` is the neutral text; a theme ca
   - { id: always,  label_key: signoff.allow_always,  label: "Always allow",       hint: "until you revoke it" }
   - { id: deny,    label_key: signoff.deny,          label: "Refuse",             hint: "nothing is granted" }
 
-# The folder picker the CEO uses whenever a signoff names a folder (answering a
+# The folder picker the CEO uses whenever a sign-off names a folder (answering a
 # request). Only folder names are listed, never file contents; folders on a capability's never-list can't be chosen.
 browse:
   hide_dotfolders: true

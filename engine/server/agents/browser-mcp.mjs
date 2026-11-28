@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// A tiny MCP server (stdio, JSON-RPC lines) that gives Claude Code and Codex the engine's own tools: the crew browser,
+// A tiny MCP server (stdio, JSON-RPC lines) that gives Claude Code and Codex the engine's own tools: the team browser,
 // secret_ask and recall. It holds no logic of its own: every call goes to the TeamDrop server, which checks the member's
 // signoffs and does the work.
 // Environment: TD_URL, TD_TOKEN, TD_COMPANY, TD_ROLE, TD_THREAD and TD_TOOLS (the tools to offer; all when unset), set by the

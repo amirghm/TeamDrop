@@ -161,7 +161,7 @@ test('door foot anchors remain outside buildings across house sizes', () => {
   }
 });
 
-test('joining the conversation cancels an old home trip and does not resume it when the party goes quiet', () => {
+test('joining the conversation cancels an old home trip and does not resume it when the project goes quiet', () => {
   const scene = sceneWithHouse(); scene.homeRects = []; scene.player = { x: 160, y: 160 };
   const n = { ...member(200, 240), mode: 'task', base: 'home', slot: 0, queue: [{ do: 'go_home' }], wait: 2500, homing: true };
   scene.npcs.set(n.id, n);
@@ -187,11 +187,11 @@ test('followers stop only slightly farther away and interaction keeps its origin
   settle(); scene.player.setPosition(180, 180); settle();
   const n = scene.npcs.get('ada');
   assert.ok(Math.hypot(n.sprite.x - scene.player.x, n.sprite.y - scene.player.y) <= 26, 'stopped follower stays within the original interaction range');
-  assert.ok(Math.abs(scene.helper.x - scene.player.x) <= 23, 'the companion stays close rather than on a wide ring');
+  assert.ok(Math.abs(scene.helper.x - scene.player.x) <= 23, 'the assistant stays close rather than on a wide ring');
   assert.equal(scene.near, 'ada');
   n.mode = 'home'; n.working = true; n.target = null;
   n.sprite.setPosition(scene.player.x + 50, scene.player.y); scene.update(0, 16);
-  assert.equal(scene.near, null, 'the interaction prompt never reaches a distant crew member');
+  assert.equal(scene.near, null, 'the interaction prompt never reaches a distant teammate');
   n.sprite.setPosition(scene.player.x + 24, scene.player.y); scene.update(0, 16);
   assert.equal(scene.near, 'ada', 'walking close still allows talking normally');
   assert.deepEqual({ x: n.label.x, y: n.label.y }, { x: n.sprite.x, y: n.sprite.y + 2 });

@@ -1,5 +1,5 @@
-// A party's room: its chats (newest first) and the open conversation. One shared transcript where every member answers
-// under their own name; the party joins the CEO on the map while a job runs.
+// A project's room: its chats (newest first) and the open conversation. One shared transcript where every member answers
+// under their own name; the project joins the CEO on the map while a job runs.
 import { api } from '../api';
 import { emit, memberOf, setState, str, toast, useStore } from '../store';
 import { IconButton } from './IconButton';
@@ -35,8 +35,8 @@ export function PartyPanel({ id, hidden }: { id: string; hidden?: boolean }) {
         </div>
         <div className="cp-actions">
           <IconButton icon={wide ? 'shrink' : 'expand'} title={wide ? 'Back to the normal width' : 'Make the chat wider'} onClick={() => { play('ui.click'); toggleWidePanel(); }} />
-          <IconButton icon="folder" title="Open the party's shared folder" onClick={() => { play('ui.open'); void api(`/companies/${wid}/parties/${id}/shared/open`, { body: {} }).then((r: any) => toast({ kind: 'info', title: 'Shared folder', body: r?.path })).catch((e: any) => toast({ kind: 'error', title: e.message })); }} />
-          <IconButton icon="edit" title="Edit the party" onClick={() => { play('ui.open'); setState({ modal: 'parties', partyEdit: id }); }} />
+          <IconButton icon="folder" title="Open the project's shared folder" onClick={() => { play('ui.open'); void api(`/companies/${wid}/parties/${id}/shared/open`, { body: {} }).then((r: any) => toast({ kind: 'info', title: 'Shared folder', body: r?.path })).catch((e: any) => toast({ kind: 'error', title: e.message })); }} />
+          <IconButton icon="edit" title="Edit the project" onClick={() => { play('ui.open'); setState({ modal: 'parties', partyEdit: id }); }} />
           <IconButton icon="close" title="Close" onClick={() => setState({ partyId: null })} />
         </div>
       </header>
@@ -45,7 +45,7 @@ export function PartyPanel({ id, hidden }: { id: string; hidden?: boolean }) {
       {speaking && <div className="party-speaking"><bdi>{speaking}</bdi> is speaking…</div>}
       {chats.threads === null ? <div className="empty">Loading…</div>
         : active ? <ThreadView key={active} wid={wid} tid={active} />
-        : <div className="empty"><p>No chats yet with this party.</p><button className="btn primary" onClick={chats.newChat}>Start a chat</button></div>}
+        : <div className="empty"><p>No chats yet with this project.</p><button className="btn primary" onClick={chats.newChat}>Start a chat</button></div>}
     </aside>
   );
 }

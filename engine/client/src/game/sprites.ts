@@ -1,4 +1,4 @@
-// Phaser textures cut from the world's sprite sheets: characters, homes (block by block), the plaza landmark,
+// Phaser textures cut from the world's sprite sheets: characters, homes (block by block), the lobby landmark,
 // props and the ground. The sheets come from the server (an image model's, or the default sprite sheets); this file
 // only places sprites. Nothing here paints pixels. EVERY sprite is a square one tile large; an object bigger than a
 // tile (a tree, a fountain, a house, the landmark) is composed of several sprites.
@@ -113,7 +113,7 @@ function blockTexture(scene: Phaser.Scene, b: any, B: number) {
   return key;
 }
 
-/** The plaza landmark, composed of the sprites b_plaza_<col>_<row> of the world sheet. */
+/** The lobby landmark, composed of the sprites b_plaza_<col>_<row> of the world sheet. */
 export function makePillar(scene: Phaser.Scene, art?: any) {
   const [cols, rows] = propGrid(art?.scenery?.landmark);
   const gen = landmarkCanvas(art?.scenery, TILE_PX * TEX) ?? blank(cols * TILE_PX * TEX, rows * TILE_PX * TEX);

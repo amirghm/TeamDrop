@@ -1,4 +1,4 @@
-// A small browser for the crew. Each member that browses gets its OWN private Chrome profile (no cookies of yours),
+// A small browser for the team. Each member that browses gets its OWN private Chrome profile (no cookies of yours),
 // driven headless through playwright-core and the Chrome or Edge already installed on this computer.
 //
 // Two kinds of browsing, never mixed:
@@ -92,12 +92,12 @@ const CAP = { plain: 'net.fetch', signed: 'net.session' };
 /** The domains a member may open in a kind of browsing (plain = net.fetch signoffs, signed = net.session signoffs). */
 export const domainsOf = (ctx, role, kind = 'plain') => grantsOf(ctx, role).filter((g) => g.capability === CAP[kind]).map((g) => g.scope);
 export const allowsHost = (domains, host) => domains.includes('*') || domains.some((d) => host === d || host.endsWith('.' + d));
-/** Does the member hold a signoff of this capability that covers the host? */
+/** Does the member hold a sign-off of this capability that covers the host? */
 const holds = (ctx, role, capability, host) => allowsHost(grantsOf(ctx, role).filter((g) => g.capability === capability).map((g) => g.scope), host);
 
 const fail = (msg) => { throw new Error(msg); };
 
-// ---------- the CEO's saved sign-ins (one set per crew member, in its vault) ----------
+// ---------- the CEO's saved sign-ins (one set per teammate, in its vault) ----------
 const sessionFile = (ctx, role) => path.join(vaultDir(ctx, role), 'session.json');
 /** The member's saved sign-ins (Playwright storage state: cookies and local storage), or undefined. */
 function loadSession(ctx, role) { try { return JSON.parse(fs.readFileSync(sessionFile(ctx, role), 'utf8')); } catch { return undefined; } }
@@ -255,7 +255,7 @@ async function sessionOf(ctx, role, kind) {
     const main = req.resourceType() === 'document' && (() => { try { return !req.frame().parentFrame(); } catch { return true; } })();
     if (!s.cfg.allow_private && await isPrivateHost(u.hostname)) { if (main) s.denied.push({ host: u.hostname, private: true }); return route.abort('blockedbyclient'); }
     // when the CEO is interacting directly in the in-app browser, allow OAuth/CAPTCHA/login navigations (private hosts stay blocked above).
-    // Never while the member is running a tool of their own: the member's pages always need their signoffs.
+    // Never while the member is running a tool of their own: the member's pages always need their sign-offs.
     if (s.interactive && !s.agentBusy) return route.continue();
     if (req.resourceType() !== 'document') return route.continue();
     // pages and frames: the domain must be granted (redirects are checked natively by attachRedirectGuard)
@@ -495,7 +495,7 @@ function settle(s, onRequest) {
     if (d.private) { notes.push(`${d.host} is on this computer or network and is always blocked`); continue; }
     if (d.act) { onRequest?.({ capability: 'net.act', scope: d.host, why: `submit a form at ${String(d.url ?? d.host).slice(0, 80)}` }); notes.push(`submitting at ${d.host} acts as the CEO. The CEO has been asked to approve; wait for their answer`); continue; }
     onRequest?.({ capability: CAP[s.kind], scope: d.host, why: `open ${String(d.url ?? d.host).slice(0, 80)}${s.kind === 'signed' ? ' signed in as you' : ''}` });
-    notes.push(`no signoff for ${d.host}. The CEO has been asked; wait for their answer`);
+    notes.push(`no sign-off for ${d.host}. The CEO has been asked; wait for their answer`);
   }
   return notes;
 }
@@ -593,7 +593,7 @@ export async function callTool(ctx, role, name, args = {}, { emit = null, onRequ
     return 'Browser closed. Use browser_open if you need a page again.';
   }
   let kind;
-  // before opening Chrome at all: a page the member has no signoff for, or that is private, never starts a browser
+  // before opening Chrome at all: a page the member has no sign-off for, or that is private, never starts a browser
   if (name === 'browser_open') {
     let u; try { u = new URL(/^[a-z][a-z0-9+.-]*:/i.test(String(args.url)) ? String(args.url) : `https://${args.url}`); } catch { fail('that is not a web address'); }
     if (!/^https?:$/.test(u.protocol)) fail('only http and https addresses can be opened');
@@ -607,7 +607,7 @@ export async function callTool(ctx, role, name, args = {}, { emit = null, onRequ
     }
     if (!allowsHost(domainsOf(ctx, role, kind), u.hostname)) {
       onRequest?.({ capability: CAP[kind], scope: u.hostname, why: `open ${u.href.slice(0, 80)}${kind === 'signed' ? ' signed in as you' : ''}` });
-      fail(`no signoff for ${u.hostname}${kind === 'signed' ? ' (signed in)' : ''}. The CEO has been asked; wait for their answer.`);
+      fail(`no sign-off for ${u.hostname}${kind === 'signed' ? ' (signed in)' : ''}. The CEO has been asked; wait for their answer.`);
     }
     current.set(rkey(ctx, role), kind);
   } else {

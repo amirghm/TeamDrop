@@ -1,4 +1,4 @@
-// Every crew member at a glance: portrait, working / waiting-for-you marks, and "+" to add an agent.
+// Every teammate at a glance: portrait, working / waiting-for-you marks, and "+" to add an agent.
 import { IconButton } from './IconButton';
 import { useState } from 'react';
 import { api, artImage } from '../api';
@@ -22,7 +22,7 @@ export function CrewBar() {
   const working = new Set(Object.values(live).filter((l: any) => l.working).map((l: any) => l.role));
   return (
     <>
-      <nav className="crew-bar panel" aria-label="Crew" onPointerDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()}>
+      <nav className="crew-bar panel" aria-label="Team" onPointerDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()}>
         {company.crew.map((c: any) => (
           <button key={c.id} className={`cb-item ${talkingTo === c.id ? 'on' : ''} ${working.has(c.id) ? 'working' : ''}`}
             title={`${c.name}${c.job ? ` · ${c.job}` : ''}`} onClick={() => { play('ui.open'); setState({ talkingTo: c.id }); }}>
@@ -79,7 +79,7 @@ function AddAgent({ onClose }: { onClose: () => void }) {
     <div className="modal-bg" onPointerDown={(e) => e.stopPropagation()} onClick={onClose}>
       <form className="modal panel add-agent" onPointerDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()} onSubmit={(e) => { e.preventDefault(); void add(); }}>
         <header className="row between"><h2>New agent</h2><IconButton icon="close" title="Close" onClick={onClose} /></header>
-        <p className="muted">An agent is a name, a job title and a job description. It uses your companion's brain unless you pick another.</p>
+        <p className="muted">An agent is a name, a job title and a job description. It uses your assistant's brain unless you pick another.</p>
         <div className="add-agent-face-row">
           <div className="add-agent-preview">
             <Portrait avatar={f.avatar} size={54} />
@@ -111,7 +111,7 @@ function AddAgent({ onClose }: { onClose: () => void }) {
             {folder && <button type="button" className="btn small" onClick={() => { setFolder(''); setTyping(false); }}>Clear</button>}
           </div>
           {typing && <FolderPicker label="Folder" value={folder} onChange={setFolder} capability="fs.write" />}
-          <p className="muted small"><bdi>{f.name.trim() || 'The agent'}</bdi> always has a workbench of its own. A folder you pick here is where its chats start: it can read and change files there, and read the project folder. Anything else needs a signoff you approve.</p>
+          <p className="muted small"><bdi>{f.name.trim() || 'The agent'}</bdi> always has a desk of its own. A folder you pick here is where its chats start: it can read and change files there, and read the shared drive. Anything else needs a sign-off you approve.</p>
         </section>
         <div className="row end"><button type="button" className="btn" onClick={onClose}>Cancel</button><button className="btn primary" disabled={busy || !f.name.trim()}>Add to crew</button></div>
       </form>

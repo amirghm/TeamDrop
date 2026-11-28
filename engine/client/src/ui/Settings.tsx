@@ -1,5 +1,5 @@
 // Company settings: name and purpose, model endpoints (OpenAI-compatible; the key is read from an environment variable
-// you name, never stored), the project folder, the workbenches folder, the signoffs you granted, and sound.
+// you name, never stored), the shared drive, the desks folder, the sign-offs you granted, and sound.
 import { IconButton } from './IconButton';
 import { useEffect, useState } from 'react';
 import { api } from '../api';
@@ -52,12 +52,12 @@ export function Settings() {
       <div className="modal panel settings" onPointerDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()}>
         <header className="row between"><div className="settings-brand"><BrandIcon size={44} /><div><h2>Settings</h2><span className="muted small">TeamDrop · v{APP_VERSION}</span></div></div><IconButton icon="close" title="Close" onClick={close} /></header>
         <h3>Your profile</h3>
-        <label>Your name<input className="field" dir="auto" autoComplete="nickname" value={profile.name} maxLength={80} placeholder="What should the crew call you?" onChange={event => setProfile({ ...profile, name: event.target.value })} /></label>
+        <label>Your name<input className="field" dir="auto" autoComplete="nickname" value={profile.name} maxLength={80} placeholder="What should the team call you?" onChange={event => setProfile({ ...profile, name: event.target.value })} /></label>
         <label><span id="profile-about-label">About me</span><textarea dir="auto" aria-labelledby="profile-about-label" className="field" rows={3} value={profile.about} maxLength={2000} placeholder="Your role, interests, and how you like to work." onChange={event => setProfile({ ...profile, about: event.target.value })} /></label>
-        <p className="muted small">Shared across your companies in this data folder. Your crew uses this as context when you work together.</p>
+        <p className="muted small">Shared across your companies in this data folder. Your team uses this as context when you work together.</p>
         <h3>Company</h3>
         <label>Name<input className="field" dir="auto" value={w.name} maxLength={60} onChange={(e) => setW({ ...w, name: e.target.value })} /></label>
-        <label>What it is for<textarea className="field" dir="auto" rows={2} value={w.about} maxLength={400} placeholder="The project, company or activity this company runs. Every crew member reads this." onChange={(e) => setW({ ...w, about: e.target.value })} /></label>
+        <label>What it is for<textarea className="field" dir="auto" rows={2} value={w.about} maxLength={400} placeholder="The project, company or activity this company runs. Every teammate reads this." onChange={(e) => setW({ ...w, about: e.target.value })} /></label>
 
         <h3>Brains</h3>
         <p className="muted">Found on this computer: {s.detected.map((d: any) => d.label).join(', ') || 'no agent CLI'} <button className="link" onClick={async () => { const d = await api('/detect', { body: {} }).catch(() => null); if (d) setS({ ...s, detected: d }); }}>look again</button>. Pick each member's brain in their settings (⚙).</p>
@@ -92,7 +92,7 @@ export function Settings() {
   );
 }
 
-/** The company's project folder: shared by the whole crew (read for everyone, writes by signoff). */
+/** The company's shared drive: shared by the whole team (read for everyone, writes by signoff). */
 function ProjectFolder() {
   const wid = useStore((s) => s.companyId)!;
   const project = useStore((s) => s.company)?.company?.project;
@@ -110,8 +110,8 @@ function ProjectFolder() {
   if (!project) return null;
   return (
     <>
-      <h3>Project folder</h3>
-      <p className="muted">The one folder the whole crew works on. Everyone can read it; changing files in it needs your signoff.</p>
+      <h3>Shared drive</h3>
+      <p className="muted">The one folder the whole team works on. Everyone can read it; changing files in it needs your sign-off.</p>
       {!typing ? (
         <div className="pf-row">
           <code className="pf-path" title={project.path}>{tail(project.path)}</code>
@@ -121,7 +121,7 @@ function ProjectFolder() {
         </div>
       ) : (
         <>
-          <FolderPicker label="Project folder" value={folder} onChange={setFolder} capability="fs.write" />
+          <FolderPicker label="Shared drive" value={folder} onChange={setFolder} capability="fs.write" />
           <div className="row"><button className="btn small primary" disabled={!folder.trim()} onClick={() => save(folder)}>Use this folder</button><button className="btn small" onClick={() => setTyping(false)}>Cancel</button></div>
         </>
       )}
@@ -129,7 +129,7 @@ function ProjectFolder() {
   );
 }
 
-/** The folder every crew member's own work folder is made in. */
+/** The folder every teammate's own work folder is made in. */
 function DefaultFolder() {
   const wid = useStore((s) => s.companyId)!;
   const space = useStore((s) => s.company)?.benches;
@@ -148,7 +148,7 @@ function DefaultFolder() {
   return (
     <>
       <h3>Workbenches</h3>
-      <p className="muted">Each crew member's Main bench is made inside this folder, unless you give them another folder in their settings. They can have more workbenches there too.</p>
+      <p className="muted">Each teammate's Main bench is made inside this folder, unless you give them another folder in their settings. They can have more workbenches there too.</p>
       {!typing ? (
         <div className="pf-row">
           <code className="pf-path" title={space.base}>{tail(space.base)}</code>
@@ -165,7 +165,7 @@ function DefaultFolder() {
   );
 }
 
-/** How the crew gets your attention: a chime when someone needs you, and desktop notifications while the window is out of sight. */
+/** How the team gets your attention: a chime when someone needs you, and desktop notifications while the window is out of sight. */
 function NotifySettings() {
   const [prefs, setPrefs] = useState(notifyPrefs());
   const set = (patch: Partial<typeof prefs>) => { setNotifyPrefs(patch); setPrefs(notifyPrefs()); };
@@ -180,7 +180,7 @@ function NotifySettings() {
     <>
       <label className="check"><input type="checkbox" checked={prefs.sound} onChange={(e) => set({ sound: e.target.checked })} /> Play a chime when someone needs me</label>
       <label className="check"><input type="checkbox" checked={prefs.desktop} onChange={(e) => set({ desktop: e.target.checked })} /> Show a desktop notification when TeamDrop is in the background</label>
-      <p className="muted small">The crew's work itself (tool calls, typing) is silent. A notification means someone is waiting for your answer, or a job ended while you were away.</p>
+      <p className="muted small">The team's work itself (tool calls, typing) is silent. A notification means someone is waiting for your answer, or a job ended while you were away.</p>
       <div className="row"><button className="btn small" onClick={() => void sendTest()}>Send a test</button></div>
     </>
   );

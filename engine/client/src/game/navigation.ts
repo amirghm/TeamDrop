@@ -42,7 +42,7 @@ class Frontier {
   }
 }
 
-/** One static map shared by the crew. Cache tested edges; search work can be advanced a little each frame. */
+/** One static map shared by the team. Cache tested edges; search work can be advanced a little each frame. */
 export class NavigationGrid {
   cols: number;
   rows: number;

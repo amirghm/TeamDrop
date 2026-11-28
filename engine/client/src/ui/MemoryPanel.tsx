@@ -1,4 +1,4 @@
-// What a crew member remembers between chats (engine/server/memory.mjs): their notebook and the summaries of their chats.
+// What a teammate remembers between chats (engine/server/memory.mjs): their notebook and the summaries of their chats.
 // The member writes it themselves; here the CEO reads it, corrects a note, and removes notes or chat summaries.
 import { useEffect, useState } from 'react';
 import { api } from '../api';

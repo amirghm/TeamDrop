@@ -1,4 +1,4 @@
-// The models a provider offers, for the model pickers (Settings, a crew member's settings). Where the list comes from is data
+// The models a provider offers, for the model pickers (Settings, a teammate's settings). Where the list comes from is data
 // (providers.yaml > models.source): `static` values, a CLI `command` that prints them, an HTTP `endpoint` of the configured
 // server, or `settings` (only what the CEO typed). The tier defaults and any model already chosen are always included.
 // Nothing here sends a prompt or a secret anywhere but to the endpoint the CEO configured, and it never returns a key.

@@ -1,8 +1,8 @@
-// What a member's brain needs to reach the engine's own tools this turn: the crew browser (browser.mjs), secret_ask and
+// What a member's brain needs to reach the engine's own tools this turn: the team browser (browser.mjs), secret_ask and
 // recall (memory.mjs). One set of tools, two ways to reach it:
 //  - API brains: the engine runs the tools in-process (`call` for the browser);
 //  - Claude Code and Codex: a tiny MCP server (browser-mcp.mjs) they start, which calls back into the engine over the
-//    local API with the launch token (`mcp`), so the signoff checks always run in the engine, never in the bridge.
+//    local API with the launch token (`mcp`), so the sign-off checks always run in the engine, never in the bridge.
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as hub from '../browser.mjs';

@@ -12,7 +12,7 @@ One row per character, 20 cells per row: five directions of four frames each, si
 The game flips right, down_right and up_right to get left, down_left and up_left (`mirror` in default-art.yaml), so it has all eight directions. A pack may list all eight in `dirs` instead.
 
 The four frames are a walk cycle: frames 0 and 2 are the contact poses (one leg and the opposite arm forward, then the other pair), frames 1 and 3 are the passing poses (legs together, standing neutral).
-Frame 1 is also the standing-still pose. The game plays 0, 1, 2, 3 in a loop while a character walks. For the companion the four frames are a wing-flap cycle (wings up, halfway down, down, halfway up).
+Frame 1 is also the standing-still pose. The game plays 0, 1, 2, 3 in a loop while a character walks. For the assistant the four frames are a wing-flap cycle (wings up, halfway down, down, halfway up).
 Down faces the viewer, up shows the back, right is a profile, down_right and up_right are three-quarter views.
 The character stands on the bottom edge of the cell, centred, the same size and foot line in every cell.
 

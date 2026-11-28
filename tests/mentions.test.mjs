@@ -15,7 +15,7 @@ test('@ suggestions support bare mentions, partial and full names, Unicode and e
   assert.deepEqual(mentionSuggestions(crew, 'unknown'), []);
 });
 
-test('@all completes in a party and the composer knows when a message asks everyone', () => {
+test('@all completes in a project and the composer knows when a message asks everyone', () => {
   const crew = [{ id: 'ada', name: 'Ada' }, { id: 'bo-li', name: 'Bo Li' }, EVERYONE];
   assert.deepEqual(mentionSuggestions(crew, activeMention('@al', 3).query).map(m => m.id), ['all']);
   assert.deepEqual(mentionSuggestions(crew, activeMention('@', 1).query).map(m => m.id), ['ada', 'bo-li', 'all']);

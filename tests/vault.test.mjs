@@ -28,25 +28,25 @@ test('vault: secrets are named in capitals, kept owner-only, listed by name and 
   assert.ok(file.startsWith(houseDir(ctx, 'companion')), 'the vault lives in the house');
   assert.throws(() => setSecret(ctx, 'companion', 'x', SECRET), /name the secret/);
   assert.throws(() => setSecret(ctx, 'companion', 'SHORT_ONE', 'abc'), /at least/);
-  assert.throws(() => vaultDir(ctx, '../escape'), /bad crew member/);
+  assert.throws(() => vaultDir(ctx, '../escape'), /bad teammate/);
   assert.equal(hasSecret(ctx, 'companion', 'YT_CLIENT_SECRET'), true);
   removeSecret(ctx, 'companion', 'YT_CLIENT_SECRET');
   assert.equal(hasSecret(ctx, 'companion', 'YT_CLIENT_SECRET'), false);
   assert.throws(() => removeSecret(ctx, 'companion', 'YT_CLIENT_SECRET'), /no such secret/);
 });
 
-test('vault: a secret is usable only with its own signoff; %NAME% is swapped and values are hidden again', () => {
+test('vault: a secret is usable only with its own sign-off; %NAME% is swapped and values are hidden again', () => {
   const ctx = makeCompany();
   setSecret(ctx, 'companion', 'API_TOKEN', SECRET);
   setSecret(ctx, 'companion', 'OTHER_TOKEN', 'another-secret-value');
   const asked = [];
-  assert.throws(() => substitute(ctx, 'companion', ['curl', '-H', 'Bearer %API_TOKEN%'], (a) => asked.push(a)), /no signoff to use the secret API_TOKEN/);
+  assert.throws(() => substitute(ctx, 'companion', ['curl', '-H', 'Bearer %API_TOKEN%'], (a) => asked.push(a)), /no sign-off to use the secret API_TOKEN/);
   assert.deepEqual(asked.map((a) => [a.capability, a.scope]), [['secret.use', 'API_TOKEN']], 'the first use asks the CEO');
   assert.deepEqual(heldSecrets(ctx, 'companion'), {});
 
   grant(ctx, { role: 'companion', capability: 'secret.use', scope: 'API_TOKEN', answer: 'always' });
   assert.deepEqual(substitute(ctx, 'companion', ['curl', '-H', 'Bearer %API_TOKEN%', 'https://x.test/a%20b']), ['curl', '-H', `Bearer ${SECRET}`, 'https://x.test/a%20b'], 'a %WORD% that is no secret stays as it is');
-  assert.deepEqual(Object.keys(heldSecrets(ctx, 'companion')), ['API_TOKEN'], 'the signoff is per name');
+  assert.deepEqual(Object.keys(heldSecrets(ctx, 'companion')), ['API_TOKEN'], 'the sign-off is per name');
   assert.throws(() => substitute(ctx, 'companion', ['%OTHER_TOKEN%']), /OTHER_TOKEN/);
 
   assert.equal(redactSecrets(ctx, 'companion', `ok ${SECRET} and another-secret-value`), 'ok $API_TOKEN and $OTHER_TOKEN', 'every vault value is hidden, held or not');
@@ -59,7 +59,7 @@ test('vault: a secret is usable only with its own signoff; %NAME% is swapped and
   assert.ok(empty.includes('secret_ask') && empty.includes('none yet'), 'even an empty vault tells the member how to ask for a secret');
 });
 
-test('house: no folder signoff or workbench can ever hold the houses', () => {
+test('house: no folder sign-off or workbench can ever hold the houses', () => {
   const ctx = makeCompany();
   setSecret(ctx, 'companion', 'API_TOKEN', SECRET);
   const houses = path.join(ctx.dir, 'houses');
@@ -88,7 +88,7 @@ test('vault routes: values go in and never come out; a secret.use signoff needs 
   assert.equal((await call('POST', `${root}/crew/nobody/vault/secrets`, { name: 'ABC_DEF', value: SECRET })).status, 404);
   assert.equal(JSON.stringify((await call('GET', `${root}/company`)).data).includes(SECRET), false, 'the company view never carries a value');
 
-  // a bench cannot be made inside a house
+  // a desk cannot be made inside a house
   const house = houseDir({ dir: path.join(process.env.TEAMDROP_HOME, 'companies', root.split('/').pop()) }, me);
   const inside = await call('POST', `${root}/crew/${me}/benches`, { name: 'sneaky', path: house });
   assert.equal(inside.status, 400);
@@ -124,7 +124,7 @@ test('secret_ask: the card takes the pasted value into the vault, never into the
   assert.match(askSecret(ctx, me, { name: 'YT_CLIENT_SECRET' }), /already hold/);
 });
 
-test('sign-in card: allowing needs the sign-in first, and an old signoff does not skip the card', async (t) => {
+test('sign-in card: allowing needs the sign-in first, and an old sign-off does not skip the card', async (t) => {
   await startServer(t);
   const { root, id } = await newCompany();
   const me = (await call('GET', `${root}/company`)).data.crew[0].id;

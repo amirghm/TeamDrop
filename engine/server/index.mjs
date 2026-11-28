@@ -113,7 +113,7 @@ route('GET', '/api/art/:sheet', ({ p, res }) => {
 route('POST', '/api/companies', async ({ req }) => {
   const { id, starters } = createCompany(await body(req));
   const ctx = companyCtx(id, { fresh: true });
-  for (const x of starters) { try { saveParty(ctx, x, null, { starter: true }); } catch { /* a starter that no longer fits the crew is skipped */ } }
+  for (const x of starters) { try { saveParty(ctx, x, null, { starter: true }); } catch { /* a starter that no longer fits the team is skipped */ } }
   return { id };
 });
 route('GET', '/api/companies/:id/company', ({ p }) => companyView(W(p)));
@@ -131,7 +131,7 @@ route('PUT', '/api/companies/:id', async ({ p, req }) => {
   return companyView(next);
 });
 
-// the crew
+// the team
 route('POST', '/api/companies/:id/crew', async ({ p, req }) => {
   const ctx = W(p), b = await body(req);
   const rawFolder = b.bench ? String(b.bench).trim() : '';
@@ -148,7 +148,7 @@ route('POST', '/api/companies/:id/crew', async ({ p, req }) => {
 });
 route('PUT', '/api/companies/:id/crew/:mid', async ({ p, req }) => {
   const ctx = W(p), b = await body(req);
-  if (!ctx.member(p.mid)) fail('unknown crew member', 404);
+  if (!ctx.member(p.mid)) fail('unknown teammate', 404);
   const next = saveCompany(ctx, (d) => {
     const m = d.crew.find((x) => x.id === p.mid);
     if (trim(b.name, 40)) m.name = trim(b.name, 40);
@@ -162,9 +162,9 @@ route('PUT', '/api/companies/:id/crew/:mid', async ({ p, req }) => {
 });
 route('DELETE', '/api/companies/:id/crew/:mid', ({ p }) => {
   const ctx = W(p), m = ctx.member(p.mid);
-  if (!m) fail('unknown crew member', 404);
-  if (m.role === 'companion') fail('the companion stays');
-  if (listParties(ctx).some((x) => x.members.includes(p.mid) && partyChats(ctx, x.id).some((t) => partyBusy(t.id)))) fail(`${m.name} is busy in a party; stop it first`, 409);
+  if (!m) fail('unknown teammate', 404);
+  if (m.role === 'companion') fail('the assistant stays');
+  if (listParties(ctx).some((x) => x.members.includes(p.mid) && partyChats(ctx, x.id).some((t) => partyBusy(t.id)))) fail(`${m.name} is busy in a project; stop it first`, 409);
   removeFromParties(ctx, p.mid);
   for (const g of listGrants(ctx).filter((x) => x.role === p.mid)) revoke(ctx, g.id);
   const next = saveCompany(ctx, (d) => { d.crew = d.crew.filter((x) => x.id !== p.mid); });
@@ -173,10 +173,10 @@ route('DELETE', '/api/companies/:id/crew/:mid', ({ p }) => {
 });
 
 // workbenches: the folders a member works in (several; one is the default; each chat starts on one)
-const memberOr404 = (ctx, id) => { if (!ctx.member(id)) fail('unknown crew member', 404); };
+const memberOr404 = (ctx, id) => { if (!ctx.member(id)) fail('unknown teammate', 404); };
 route('POST', '/api/companies/:id/crew/:mid/benches', async ({ p, req }) => {
   const ctx = W(p), b = await body(req); memberOr404(ctx, p.mid);
-  if (!String(b.path ?? '').trim()) fail('pick a folder for the bench');
+  if (!String(b.path ?? '').trim()) fail('pick a folder for the desk');
   if (benchesOf(ctx, p.mid).length >= MAX_BENCHES) fail(`a member can have at most ${MAX_BENCHES} workbenches`);
   const folder = checkBench(ctx, String(b.path).trim());
   const name = trim(b.name, 40) || path.basename(folder);
@@ -190,7 +190,7 @@ route('PUT', '/api/companies/:id/crew/:mid/benches/:bid', async ({ p, req }) => 
   const bench = benchesOf(ctx, p.mid).find((x) => x.id === p.bid);
   if (!bench) fail('unknown workbench', 404);
   const folder = b.path === undefined ? undefined : b.path ? checkBench(ctx, String(b.path).trim()) : null;   // null on the Main bench = back to the default folder
-  if (folder === null && p.bid !== 'main') fail('a workbench needs a folder');
+  if (folder === null && p.bid !== 'main') fail('a desk needs a folder');
   const next = saveCompany(ctx, (d) => {
     const m = d.crew.find((x) => x.id === p.mid);
     m.benches ??= [];
@@ -267,17 +267,17 @@ route('GET', '/api/companies/:id/models', async ({ p, q }) => {
 route('GET', '/api/companies/:id/threads', ({ p, q }) => listThreads(W(p), q.get('role'), q.get('kind')));
 route('POST', '/api/companies/:id/threads', async ({ p, req }) => {
   const ctx = W(p), { role, title, bench } = await body(req);
-  if (!ctx.member(role)) fail('unknown crew member');
-  // a chat starts on one workbench and stays there (the member's default unless another is picked)
+  if (!ctx.member(role)) fail('unknown teammate');
+  // a chat starts on one desk and stays there (the member's default unless another is picked)
   if (bench && !benchesOf(ctx, role).some((x) => x.id === bench)) fail('unknown workbench');
   return createThread(ctx, { role, kind: 'chat', title: trim(title, 80) || null, bench: benchOf(ctx, role, bench).id });
 });
 // the active workbench of a chat: picked on the new chat page, locked once the chat has begun (its CLI session belongs to that folder)
 route('PUT', '/api/companies/:id/threads/:tid', async ({ p, req }) => {
   const { bench } = await body(req), ctx = W(p), t = getThread(ctx, p.tid);
-  if (t.kind !== 'chat') fail('only a chat has a workbench');
+  if (t.kind !== 'chat') fail('only a chat has a desk');
   if (!benchesOf(ctx, t.role).some((x) => x.id === bench)) fail('unknown workbench');
-  if (readEvents(ctx, p.tid).some((e) => e.type === 'ceo.message')) fail('this chat has begun, so its workbench stays');
+  if (readEvents(ctx, p.tid).some((e) => e.type === 'ceo.message')) fail('this chat has begun, so its desk stays');
   return updateThread(ctx, p.tid, { bench });
 });
 route('GET', '/api/companies/:id/threads/:tid', ({ p }) => { const ctx = W(p); return { thread: getThread(ctx, p.tid), events: readEvents(ctx, p.tid) }; });
@@ -293,7 +293,7 @@ route('DELETE', '/api/companies/:id/threads/:tid', ({ p }) => {
 route('POST', '/api/companies/:id/threads/:tid/messages', async ({ p, req }) => {
   const { text, attachments } = await body(req);
   const ctx = W(p), thread = getThread(ctx, p.tid);
-  if (isWorking(p.tid) || partyBusy(p.tid)) fail(thread.kind === 'party' ? 'the party is still working' : 'this crew member is still working', 409);
+  if (isWorking(p.tid) || partyBusy(p.tid)) fail(thread.kind === 'party' ? 'the project is still working' : 'this teammate is still working', 409);
   const msg = String(text ?? '').trim(), files = resolveAttachments(ctx, p.tid, attachments);
   if (!msg && !files.length) fail('empty message');
   if (msg.length > 20000) fail('message too long', 413);
@@ -328,7 +328,7 @@ route('POST', '/api/companies/:id/threads/:tid/file-access', async ({ p, req }) 
 route('GET', '/api/companies/:id/threads/:tid/file', ({ p, q, res }) => sendFile(res, replyFile(W(p), p.tid, q.get('path')), q.has('download')));
 
 // signoffs
-// every request for access still waiting for the CEO, across all threads: the crew walks over and asks in a balloon
+// every request for access still waiting for the CEO, across all threads: the team walks over and asks in a balloon
 route('GET', '/api/companies/:id/signoffs/open', ({ p }) => {
   const ctx = W(p);
   return listThreads(ctx).flatMap((t) => openSignoffs(ctx, t.id).map((w) => ({ id: w.id, thread: t.id, role: w.role, capability: w.capability, scope: w.scope, why: w.why ?? '', risk: w.risk, signin: !!w.signin, at: w.at })));
@@ -354,7 +354,7 @@ route('POST', '/api/companies/:id/threads/:tid/signoffs/:wid', async ({ p, req }
   const ev = appendEvent(ctx, p.tid, { type: 'signoff.answered', id: p.wid, role: ask.role, answer: b.answer, scope });
   emit({ type: 'thread.event', thread: p.tid, role: ask.role, kind: thread.kind, party: thread.party, ev });
   // pick the work back up once the member is idle (the CEO may answer while their last turn is still ending) and no
-  // other request of theirs is waiting: a party room carries on, a chat continues on request
+  // other request of theirs is waiting: a project room carries on, a chat continues on request
   const resume = thread.kind === 'party' ? b.continue !== false : b.answer !== 'deny' && b.continue !== false;
   if (resume) void (async () => {
     for (let i = 0; i < 600 && (isWorking(p.tid) || partyBusy(p.tid)); i++) await new Promise((r) => setTimeout(r, 500));
@@ -369,7 +369,7 @@ route('POST', '/api/companies/:id/threads/:tid/signoffs/:wid', async ({ p, req }
 route('GET', '/api/companies/:id/grants', ({ p }) => listGrants(W(p)));
 route('DELETE', '/api/companies/:id/grants/:gid', ({ p }) => { revoke(W(p), p.gid); return { ok: true }; });
 
-// folder picker. The two /api/fs routes work before a company exists (choosing the project folder while founding one).
+// folder picker. The two /api/fs routes work before a company exists (choosing the shared drive while founding one).
 const noCompany = () => ({ packs: allPacks(), dir: path.join(HOME, 'companies', '_new') });
 route('GET', '/api/fs/native', () => ({ native: browseConfig(noCompany()).native_dialog !== false ? nativeDialog()?.label ?? null : null }));
 route('POST', '/api/fs/pick', async ({ req }) => {
@@ -385,7 +385,7 @@ route('POST', '/api/companies/:id/fs/pick', async ({ p, req }) => {
   try { return { path: checkFolder(ctx, b.capability === 'fs.read' ? 'fs.read' : 'fs.write', chosen) }; } catch (e) { fail(e.message); }
 });
 
-// the crew browser: the latest frame (for a panel opened later), interactive in-app takeover, and the tool bridge
+// the team browser: the latest frame (for a panel opened later), interactive in-app takeover, and the tool bridge
 route('GET', '/api/companies/:id/browser/:role', ({ p }) => browse.latest(W(p), p.role) ?? {});
 route('DELETE', '/api/companies/:id/browser/:role', async ({ p }) => { await browse.close(W(p), p.role); return { ok: true }; });
 route('POST', '/api/companies/:id/browser/:role/interactive', async ({ p, req }) => {
@@ -402,9 +402,9 @@ route('DELETE', '/api/companies/:id/browser/:role/interactive', async ({ p }) =>
 });
 route('POST', '/api/companies/:id/browser/:role/:tool', async ({ p, q, req }) => {
   const ctx = W(p), emit = emitTo(p.id);
-  if (!ctx.member(p.role)) fail('unknown crew member', 404);
+  if (!ctx.member(p.role)) fail('unknown teammate', 404);
   const thread = q.get('thread') ? (() => { try { return getThread(ctx, q.get('thread')); } catch { return null; } })() : null;
-  // a site without a signoff becomes a signoff card in the member's thread right away (the brain is waiting on this call)
+  // a site without a sign-off becomes a sign-off card in the member's thread right away (the brain is waiting on this call)
   const onRequest = (a) => { if (thread) requestAccess(ctx, thread, p.role, [a], (ev) => emit({ type: 'thread.event', thread: thread.id, role: p.role, kind: thread.kind, party: thread.party, ev })); };
   if (p.tool === 'recall') { try { return { ok: true, output: recall(ctx, p.role, await body(req), thread?.id) }; } catch (e) { return { ok: false, output: `error: ${e.message}` }; } }
   if (p.tool === 'secret_ask') { try { return { ok: true, output: askSecret(ctx, p.role, await body(req), onRequest) }; } catch (e) { return { ok: false, output: `error: ${e.message}` }; } }
@@ -437,7 +437,7 @@ route('POST', '/api/companies/:id/parties', async ({ p, req }) => {
 });
 route('PUT', '/api/companies/:id/parties/:pid', async ({ p, req }) => { const ctx = W(p); saveParty(ctx, await body(req), p.pid); companyChanged(p.id); return companyView(companyCtx(p.id, { fresh: true })); });
 route('DELETE', '/api/companies/:id/parties/:pid', ({ p }) => { const ctx = W(p); deleteParty(ctx, p.pid); companyChanged(p.id); return companyView(companyCtx(p.id, { fresh: true })); });
-route('POST', '/api/companies/:id/parties/:pid/shared/open', ({ p }) => { const ctx = W(p); getParty(ctx, p.pid); return { ok: true, path: openShared(ctx, p.pid) }; });   // the party's shared folder in the file manager
+route('POST', '/api/companies/:id/parties/:pid/shared/open', ({ p }) => { const ctx = W(p); getParty(ctx, p.pid); return { ok: true, path: openShared(ctx, p.pid) }; });   // the project's shared folder in the file manager
 route('GET', '/api/companies/:id/parties/:pid/chats', ({ p }) => { const ctx = W(p); getParty(ctx, p.pid); return partyChats(ctx, p.pid); });
 route('POST', '/api/companies/:id/parties/:pid/chats', async ({ p, req }) => createPartyChat(W(p), p.pid, (await body(req)).title));
 

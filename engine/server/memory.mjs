@@ -1,4 +1,4 @@
-// Crew memory: what a member keeps between chats, in their private house (<company>/houses/<member>/memory/):
+// Team memory: what a member keeps between chats, in their private house (<company>/houses/<member>/memory/):
 //   notes.json  the notebook: short facts the member chose to keep ("remember" in the td block). Shown in every turn.
 //   chats.json  one summary per chat the member took part in ("summary" in the td block). The latest few start a new chat.
 // Older chats are found again with the recall tool, which searches these summaries and the chats themselves.
@@ -87,7 +87,7 @@ export function memoryContext(ctx, role, threadId, { recent = true } = {}) {
 }
 
 // ---------- recall ----------
-/** The chats a member may look back at: their own chats, and party rooms they spoke in. */
+/** The chats a member may look back at: their own chats, and project rooms they spoke in. */
 function chatsOf(ctx, role) {
   return listThreads(ctx).flatMap((t) => {
     if (t.role !== role && t.kind !== 'party') return [];

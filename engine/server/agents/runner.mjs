@@ -1,4 +1,4 @@
-// Runs one turn of a crew member in a thread: picks the brain, builds the prompt, turns signoffs into tool access,
+// Runs one turn of a teammate in a thread: picks the brain, builds the prompt, turns signoffs into tool access,
 // drives the provider, streams every agent event to the client, and stores the reply.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -55,23 +55,23 @@ function systemPrompt(ctx, id, benchId, scope = {}, threadId = null) {
   const vars = { name: m.name, job: m.job, function: m.function || 'whatever the CEO asks', voice: m.voice, company: ctx.doc.name, about: ctx.doc.about || 'not described yet', crew,
     project: projectOf(ctx).path, workbench: benchOf(ctx, id, benchId).path };
   const base = String(m.prompt).replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? '');
-  // every workbench the CEO chose is open to the member in every chat; the chat's own bench is where it starts
+  // every desk the CEO chose is open to the member in every chat; the chat's own bench is where it starts
   const mine = benchesOf(ctx, id).filter((b) => b.chosen), active = benchOf(ctx, id, benchId);
-  const benchNote = mine.length ? `Your workbenches (you can read and change files on all of them, in any chat): ${mine.map((b) => `${b.name} (${b.path})`).join('; ')}. This chat's active workbench is ${active.name} (${active.path}): start there and put new files there unless the CEO says otherwise.` : '';
+  const benchNote = mine.length ? `Your desks (you can read and change files on all of them, in any chat): ${mine.map((b) => `${b.name} (${b.path})`).join('; ')}. This chat's active workbench is ${active.name} (${active.path}): start there and put new files there unless the CEO says otherwise.` : '';
   const signoffs = grantsOf(ctx, id).map((g) => `${g.capability} ${g.scope}`).join('; ') || 'none';
   const env = ctx.interactions.envelope ?? {};
-  return [base, profileContext(ctx.home), memoryContext(ctx, id, threadId), benchNote, `Your signoffs (access): ${signoffs}. You have no other access; if you need more, ask for it in the "access" list so the CEO can grant it.`,
+  return [base, profileContext(ctx.home), memoryContext(ctx, id, threadId), benchNote, `Your sign-offs (access): ${signoffs}. You have no other access; if you need more, ask for it in the "access" list so the CEO can grant it.`,
     env.instructions ?? '', vaultHelp(ctx, id), commandHelp(ctx, id, scope)].filter(Boolean).join('\n\n');
 }
 
 /**
  * One turn: the CEO's text goes to the member of the thread, the reply streams back. Resolves with { ok, shown, meta }
  * once the reply is stored.
- * A party's room has several speakers: the party passes `role` (who speaks now) and `prompt` (what that member is told:
+ * A project's room has several speakers: the project passes `role` (who speaks now) and `prompt` (what that member is told:
  * the room so far), and records the messages itself (`record: false`). Such a turn keeps no CLI session of its own.
  */
 export async function runTurn(ctx, threadId, text, emit, attachments = [], { fromCEO = true, role: speakerRole = null, prompt = null, record = true } = {}) {
-  if (active.has(threadId)) throw Object.assign(new Error('this crew member is still working on the last message'), { status: 409 });
+  if (active.has(threadId)) throw Object.assign(new Error('this teammate is still working on the last message'), { status: 409 });
   const thread = getThread(ctx, threadId);
   const ac = new AbortController();
   active.set(threadId, ac);
@@ -129,12 +129,12 @@ async function speak(ctx, thread, text, emit, signal, attachments, role, inRoom)
   const allFiles = threadAttachments(ctx, threadId);
   const uploadDirs = [...new Set(allFiles.filter((f) => f.kind !== 'reference').map((f) => path.dirname(f.path)))];
   const referenceFiles = [...allFiles.filter((f) => f.kind === 'reference').map((f) => f.path)];
-  // the project folder is shared: every member reads it; changing it is an fs.write signoff like any other folder
+  // the shared drive is shared: every member reads it; changing it is an fs.write sign-off like any other folder
   const project = projectOf(ctx);
-  // a read signoff names a folder, or one file the CEO allowed for the session (a file is read like a reference, never added as a folder)
+  // a read sign-off names a folder, or one file the CEO allowed for the session (a file is read like a reference, never added as a folder)
   const readGrants = folderGrants(ctx, role, 'fs.read'), isDir = (p) => { try { return fs.statSync(p).isDirectory(); } catch { return false; } };
   referenceFiles.push(...readGrants.filter((p) => !isDir(p) && fs.existsSync(p)));
-  // a party's room has a shared folder: every member reads it (nothing is writable because of it; see party-files.mjs)
+  // a project's room has a shared folder: every member reads it (nothing is writable because of it; see party-files.mjs)
   const shared = inRoom && thread.party ? ensureShared(ctx, thread.party) : null;
   const readDirs = [...new Set([...(project.exists ? [project.path] : []), ...readGrants.filter(isDir), ...uploadDirs, ...(shared ? [shared] : [])])];
   const cmdGrants = grantsOf(ctx, role).filter((g) => g.capability === 'cmd.run').map((g) => g.scope);

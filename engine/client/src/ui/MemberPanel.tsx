@@ -1,4 +1,4 @@
-// Talking to one crew member: their chats (newest first) and the open conversation.
+// Talking to one teammate: their chats (newest first) and the open conversation.
 import { api } from '../api';
 import { emit, memberOf, openBrowserModal, setState, toast, useStore } from '../store';
 import { IconButton } from './IconButton';

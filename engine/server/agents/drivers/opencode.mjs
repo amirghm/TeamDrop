@@ -18,7 +18,7 @@ export function argsFor({ sessionId, model, images = [] }) {
   ];
 }
 
-/** Inline OpenCode config (OPENCODE_CONFIG_CONTENT) that registers the crew browser MCP server for this turn. */
+/** Inline OpenCode config (OPENCODE_CONFIG_CONTENT) that registers the team browser MCP server for this turn. */
 export function mcpConfigFor(mcp) {
   return mcp ? { mcp: { [mcp.name]: { type: 'local', command: [mcp.command, ...mcp.args], environment: mcp.env, enabled: true } } } : null;
 }
@@ -38,7 +38,7 @@ export function permissionsFor({ addDirs = [], writable = false, cmdAllow = [], 
   };
 }
 
-/** Translate a refused OpenCode tool call into the signoff that would allow it. */
+/** Translate a refused OpenCode tool call into the sign-off that would allow it. */
 export function deniedAccess(tool, input = {}, cwd) {
   const p = input.filePath ?? input.filepath ?? input.file_path ?? input.path;
   const dir = (f) => {

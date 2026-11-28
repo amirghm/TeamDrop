@@ -17,7 +17,7 @@ export function FileLink({url,name,children}:{url:string;name:string;children?:R
     {open&&<FilePreview url={url} name={name} onClose={close} download={<button type="button" className="btn small" disabled={busy} onClick={()=>void download()}>{busy?'Downloading…':'Download'}</button>}/>}
   </span>;
 }
-/** The file lies outside this chat's folders: one click lets the crew read just that file until the game closes. */
+/** The file lies outside this chat's folders: one click lets the team read just that file until the game closes. */
 export function OutsideFile({url,path,onAllowed}:{url:string;path:string;onAllowed:()=>void}) {
   const [busy,setBusy]=useState(false),[problem,setProblem]=useState('');
   const allow=async()=>{setBusy(true);setProblem('');try{await allowFile(url);onAllowed();}catch(e:any){setProblem(e.message);}finally{setBusy(false);}};

@@ -27,9 +27,9 @@ test('the launch token opens everything; a bridge token opens only its own membe
     ['an unknown tool', 'POST', at(`${own}/delete_everything`)],
     ['a read of the frame', 'GET', at(own, '')],
     ['closing the browser', 'DELETE', at(own, '')],
-    ['answering a signoff', 'POST', at('/api/companies/lantern/threads/t1/signoffs/w1')],
+    ['answering a sign-off', 'POST', at('/api/companies/lantern/threads/t1/signoffs/w1')],
     ['sending a message', 'POST', at('/api/companies/lantern/threads/t1/messages')],
-    ['changing the crew', 'PUT', at('/api/companies/lantern/crew/ada')],
+    ['changing the team', 'PUT', at('/api/companies/lantern/crew/ada')],
     ['a path that only looks like it', 'POST', at(`/api/companies/lantern/browser/ada/browser_open/../../threads`)],
     ['the boot call', 'GET', at('/api/boot', '')],
   ];

@@ -4,7 +4,7 @@
 //   node tools/portrait-sheet.mjs run   <workdir> [--jobs 4]
 //   node tools/portrait-sheet.mjs build <portraits.png> <workdir> <out.png> [--cell 512]
 // Each job is a 2x2 grid of portraits (1024x1024, 512 px cells) on flat magenta. The reference of a person is the old
-// portrait; the companion's reference is the redrawn Dot sprite (front, standing) so the avatar matches the one in town.
+// portrait; the assistant's reference is the redrawn Dot sprite (front, standing) so the avatar matches the one in town.
 import fs from 'node:fs';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -37,7 +37,7 @@ export function plan(portraitsFile, charactersFile, work) {
     for (let k = 0; k < PER; k++) {
       const idx = j * PER + k, cx = (k % 2) * (GRID / 2), cy = Math.floor(k / 2) * (GRID / 2);
       const cell = Buffer.alloc(pc * pc * 4);
-      if (idx === 1) {                                  // the companion: the new sprite, front, standing (column 2 of row 1)
+      if (idx === 1) {                                  // the assistant: the new sprite, front, standing (column 2 of row 1)
         const s = Buffer.alloc(cc * cc * 4);
         for (let y = 0; y < cc; y++) for (let x = 0; x < cc; x++) ch.data.copy(s, (y * cc + x) * 4, ((1 * cc + y) * ch.width + 2 * cc + x) * 4, ((1 * cc + y) * ch.width + 2 * cc + x) * 4 + 4);
         blitCell(d, cx, cy, s, cc, cc, true);

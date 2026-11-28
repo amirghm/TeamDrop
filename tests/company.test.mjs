@@ -1,4 +1,4 @@
-// Companies and the crew.
+// Companies and the team.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -12,13 +12,13 @@ const { projectOf } = await import('../engine/server/benches.mjs');
 const { runTurn } = await import('../engine/server/agents/runner.mjs');
 const { createThread } = await import('../engine/server/threads.mjs');
 
-test('a new company: its folder, its crew, ids that never clash', () => {
+test('a new company: its folder, its team, ids that never clash', () => {
   const ctx = makeCompany({ name: 'Tea & Co', crew: [{ name: 'Ada' }, { name: 'Ada' }, { name: '' }] });
   assert.ok(fs.existsSync(path.join(home, 'companies', ctx.id, 'company.yaml')));
   assert.deepEqual(ctx.crew.map((c) => [c.id, c.role]), [['dot', 'companion'], ['ada', 'agent'], ['ada-2', 'agent']], 'nameless members are skipped');
 });
 
-test('every crew member has sprites on the default sheets', () => {
+test('every teammate has sprites on the default sheets', () => {
   const ctx = makeCompany({ crew: [{ name: 'Ada', avatar: 'agent_5' }, { name: 'Bo' }] });
   const atlas = atlasFor(ctx);
   const frames = Object.assign({}, ...atlas.sheets.map((s) => s.frames));
@@ -37,7 +37,7 @@ test('every crew member has sprites on the default sheets', () => {
   assert.ok(frames.t_ground_0 && frames.p_tree_0_0 && frames.i_trophy, 'tiles, props and icons');
 });
 
-test('the crew API: add, edit, brain, remove; the companion stays', async (t) => {
+test('the team API: add, edit, brain, remove; the assistant stays', async (t) => {
   await startServer(t);
   const { root } = await newCompany();
   const ws = fs.mkdtempSync(path.join(os.tmpdir(), 'td-add-ws-')); t.after(() => fs.rmSync(ws, { recursive: true, force: true }));
@@ -71,9 +71,9 @@ test('the crew API: add, edit, brain, remove; the companion stays', async (t) =>
   assert.equal((await call('GET', '/api/art/..%2Fsecrets')).status, 404);
 });
 
-test('a company has one project folder the whole crew reads; changing it needs a signoff', async (t) => {
+test('a company has one shared drive the whole team reads; changing it needs a sign-off', async (t) => {
   const own = makeCompany();
-  assert.equal(projectOf(own).path, path.join(own.dir, 'project'), 'without a choice the company keeps its own project folder');
+  assert.equal(projectOf(own).path, path.join(own.dir, 'project'), 'without a choice the company keeps its own shared drive');
   assert.ok(fs.existsSync(path.join(own.dir, 'project')));
 
   const repo = fs.mkdtempSync(path.join(home, 'repo-'));
@@ -98,11 +98,11 @@ test('a company has one project folder the whole crew reads; changing it needs a
   await runTurn(ctx, createThread(ctx, { role: 'ada' }).id, 'what do we sell?', () => {});
   const results = bodies.flatMap((b) => b.messages.filter((m) => m.role === 'tool'));
   assert.match(results[0].content, /green tea/, 'every member can read the project');
-  assert.equal(fs.readFileSync(path.join(repo, 'README.md'), 'utf8'), 'Lantern Tea sells green tea.', 'but not change it without a signoff');
-  assert.match(bodies[0].messages[0].content, new RegExp(`project folder, shared by the whole crew, is ${repo.replace(/[/.]/g, '\\$&')}`));
+  assert.equal(fs.readFileSync(path.join(repo, 'README.md'), 'utf8'), 'Lantern Tea sells green tea.', 'but not change it without a sign-off');
+  assert.match(bodies[0].messages[0].content, new RegExp(`shared drive, shared by the whole team, is ${repo.replace(/[/.]/g, '\\$&')}`));
 });
 
-test('the project folder can be changed from settings', async (t) => {
+test('the shared drive can be changed from settings', async (t) => {
   await startServer(t);
   const { root } = await newCompany();
   const repo = fs.mkdtempSync(path.join(home, 'repo-'));

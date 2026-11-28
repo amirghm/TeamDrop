@@ -1,4 +1,4 @@
-// A party's shared folder: where the CEO and the members leave files for each other, kept after the party is gone.
+// A project's shared folder: where the CEO and the members leave files for each other, kept after the project is gone.
 // Files: <company>/parties/<id>/shared/. TeamDrop only carries the files and says where they are; each member opens them
 // with its own file tools, whatever it is (a CLI harness, an API model). Members never get write access for this: the engine
 // copies into the folder what is shared in the room (attachments, screenshots) and the files a member names in its reply.

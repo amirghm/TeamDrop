@@ -1,5 +1,5 @@
-// The company: a town laid out from the crew. Each agent lives in a house around the plaza, where the Party Hall
-// stands. The CEO walks, the companion follows, a party walks to the hall when its chat starts.
+// The company: a town laid out from the team. Each agent lives in a house around the lobby, where the Meeting Room
+// stands. The CEO walks, the assistant follows, a project walks to the hall when its chat starts.
 // Phaser 4 (WebGL). Talks to React only through the store's event bus.
 import { nearestProp, standSpots, facing, clampQueue, type Pt } from './commands';
 import Phaser from 'phaser';
@@ -47,19 +47,19 @@ export class CompanyScene extends Phaser.Scene {
   /** How much bigger than one tile the characters are drawn (scenery.yaml > characters.scale); the sprite art leaves margin inside its cell. */
   get charScale(): number { return Number(this.company?.art?.scenery?.characters?.scale) || 1; }
   walkTo: { x: number; y: number } | null = null;
-  /** What the companion is doing on a command (it leaves the CEO's side for it), and whether it is hurrying back. */
+  /** What the assistant is doing on a command (it leaves the CEO's side for it), and whether it is hurrying back. */
   helperTask: { queue: any[]; target: Pt | null; wait: number } | null = null; helperReturn = false;
   ceoMoving = false;
   companionOffset?: Pt;
   playerDir: Direction = 'down';
   terminal = { x: 0, y: 0 };
   homeRects: Array<{ x: number; y: number; w: number; h: number }> = [];
-  barriers = new SolidIndex(T);      // the same solids the CEO bumps into, for the crew's walking and route search
+  barriers = new SolidIndex(T);      // the same solids the CEO bumps into, for the team's walking and route search
   companionDir: Direction = 'down';
   helperShadow?: Phaser.GameObjects.Ellipse; helperLastX = 0; helperLean = 0; helperBobT = 0; followersKey = '';
   browsing = new Set<string>();              // members whose browser is in use right now: a globe over their head
   asking = new Set<string>();                // members with a request for access: they walk to the CEO and wait
-  attention = new Set<string>();             // members waiting for the CEO (a seal or a signoff): a "!" over their head
+  attention = new Set<string>();             // members waiting for the CEO (a seal or a sign-off): a "!" over their head
   atlasRev: string | null = null;
 
   constructor() { super('company'); }
@@ -91,17 +91,17 @@ export class CompanyScene extends Phaser.Scene {
     this.physics.world.setBounds(T, T, (MAP_W - 2) * T, (MAP_H - 2) * T);
     this.addScenery(plan, pal);
 
-    // the plaza landmark is the Party Hall: parties are formed and opened here
+    // the lobby landmark is the Meeting Room: parties are formed and opened here
     const pillar = this.add.image(cx * T + 8, cy * T + 12, 'pillar').setOrigin(0.5, 1).setScale(1 / TEX).setDepth(cy * T + 12).setInteractive({ cursor: 'pointer' });
     pillar.on('pointerdown', (p: Phaser.Input.Pointer) => { if (!this.isOnCanvas(p)) return; play('ui.open'); emit('parties'); });
     this.terminal = { x: pillar.x, y: pillar.y + 6 };
     this.addSolid(pillar.x, pillar.y - 4, Math.min(28, pillarSize.w - 4), 8);
     const hallSign = this.add.text(pillar.x, pillar.y - pillarSize.h - 6, '', this.labelStyle(pal, 7)).setOrigin(0.5).setDepth(9999);
-    this.setMapLabel(hallSign, this.company.theme.buildings?.party_hall ?? 'Party Hall');
+    this.setMapLabel(hallSign, this.company.theme.buildings?.party_hall ?? 'Meeting Room');
     hallSign.setInteractive({ cursor: 'pointer' })
       .on('pointerdown', (p: Phaser.Input.Pointer) => { if (!this.isOnCanvas(p)) return; play('ui.open'); emit('parties'); });
 
-    // homes take the plan's plots in crew order (a crew larger than the map's plots has no house for the rest)
+    // homes take the plan's plots in crew order (a team larger than the map's plots has no house for the rest)
     const homes = this.company.crew.filter((c: any) => c.id !== this.companionId);
     homes.slice(0, plan.slots.length).forEach((c: any, i: number) => this.addHome(c, plan.slots[i], pal, i));
     // Street layouts can put a neighbour's roof over a door. Pick standing room
@@ -363,9 +363,9 @@ export class CompanyScene extends Phaser.Scene {
     this.rotationReactions.set(role, { target, tween });
   }
   /**
-   * Squash a crew member for a moment (reading, bowing, shrugging). Always relative to their normal size (the sprite is
+   * Squash a teammate for a moment (reading, bowing, shrugging). Always relative to their normal size (the sprite is
    * drawn from large art at a small scale, so an absolute scaleY like 0.92 would stretch them tall), only one squash at
-   * a time, and it always ends at exactly the normal size. The companion's scale is animated every frame, so it is skipped.
+   * a time, and it always ends at exactly the normal size. The assistant's scale is animated every frame, so it is skipped.
    */
   squash(target: Phaser.GameObjects.Sprite, factor: number, duration: number, extra: Partial<Phaser.Types.Tweens.TweenBuilderConfig> = {}) {
     if (target === this.helper) return;
@@ -408,7 +408,7 @@ export class CompanyScene extends Phaser.Scene {
     if (r.balloon) this.balloon(role, r.balloonText ?? '', 1800);
   }
 
-  /** A collision zone for the CEO, which the crew walks around too. */
+  /** A collision zone for the CEO, which the team walks around too. */
   addSolid(x: number, y: number, w: number, h: number) { this.solids.add(this.add.zone(x, y, w, h)); this.barriers.addCentered(x, y, w, h); }
   /** Is a map point standing room for a member (ground, path, plaza or bridge, outside every home)? */
   walkable(x: number, y: number) {
@@ -514,7 +514,7 @@ export class CompanyScene extends Phaser.Scene {
     // Refresh called members after assigning their slots.
     for (const n of this.npcs.values()) if (n.mode === mode) n.target = this.spotFor(n);
   }
-  /** Members go back to their homes (the town terminal's "send home", and the companion's send_home command). */
+  /** Members go back to their homes (the town terminal's "send home", and the assistant's send_home command). */
   sendHome(ids?: string[]) {
     for (const n of this.npcs.values()) if (!ids || ids.includes(n.id)) { n.mode = 'home'; n.queue = []; n.base = undefined; n.homing = true; n.target = { x: n.home.x, y: n.home.y }; }
   }
@@ -717,7 +717,7 @@ export class CompanyScene extends Phaser.Scene {
     // companion floats behind the CEO
     const floating = this.companionForm === 'creature';
     if (this.helperTask) this.tickHelper(dt);
-    const errand = this.helperTask?.target ?? null;                          // somewhere a command sent the companion
+    const errand = this.helperTask?.target ?? null;                          // somewhere a command sent the assistant
     const gap = moving ? 18 : 22;
     let tx = this.player.x + (this.playerDir === 'left' ? gap : -gap), ty = this.player.y - (floating ? 20 : moving ? 14 : 16);
     if (!this.helperTask) {

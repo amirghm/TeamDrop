@@ -1,5 +1,5 @@
-// The HOUSE: every crew member's fixed, private home inside the company (<company>/houses/<member>/). It never moves, and no
-// folder signoff can ever reach it. Its VAULT holds what the member needs to get into places on the CEO's behalf:
+// The HOUSE: every teammate's fixed, private home inside the company (<company>/houses/<member>/). It never moves, and no
+// folder sign-off can ever reach it. Its VAULT holds what the member needs to get into places on the CEO's behalf:
 //   vault/secrets.env   named secrets (API keys, OAuth tokens, ...), one NAME="value" per line
 //   vault/session.json  the CEO's browser sign-ins for this member (see browser.mjs)
 //
@@ -7,7 +7,7 @@
 // with a `secret.use` signoff for that name:
 //   - the engine's command tool swaps %NAME% for the value when it starts the command, and hides the value in the output
 //     before the model sees it (API brains: the model never learns the value);
-//   - Claude Code and Codex get the secrets they hold a signoff for as environment variables ($NAME in their shell). Their
+//   - Claude Code and Codex get the secrets they hold a sign-off for as environment variables ($NAME in their shell). Their
 //     shell can print them, so the CEO grants these one by one; values are still hidden in the chat and transcript.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -21,7 +21,7 @@ const MAX_SECRET = 8000;
 export const houseDir = (ctx, id) => path.join(ctx.dir, 'houses', String(id));
 /** The member's vault folder (created owner-only on first use). */
 export function vaultDir(ctx, id) {
-  if (!/^[a-z0-9][a-z0-9-]{0,60}$/.test(String(id))) bad('bad crew member id');
+  if (!/^[a-z0-9][a-z0-9-]{0,60}$/.test(String(id))) bad('bad teammate id');
   const dir = path.join(houseDir(ctx, id), 'vault');
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
   return dir;
@@ -43,7 +43,7 @@ function readAll(ctx, id) {
 }
 function writeAll(ctx, id, map) {
   const body = [...map].map(([k, v]) => `${k}=${JSON.stringify(v)}`).join('\n');
-  fs.writeFileSync(envFile(ctx, id), `# Secrets of one crew member. Edit through TeamDrop; never share this file.\n${body}\n`, { mode: 0o600 });
+  fs.writeFileSync(envFile(ctx, id), `# Secrets of one teammate. Edit through TeamDrop; never share this file.\n${body}\n`, { mode: 0o600 });
 }
 
 /** Names of the member's secrets (never the values). */
@@ -77,7 +77,7 @@ export function heldSecrets(ctx, role) {
 }
 
 /**
- * Swap %NAME% in each argument for the secret's value. A placeholder naming a secret the member has no signoff for asks
+ * Swap %NAME% in each argument for the secret's value. A placeholder naming a secret the member has no sign-off for asks
  * for one (`onRequest`) and throws; a %WORD% that is not a secret in the vault is left alone (URLs have % in them).
  */
 export function substitute(ctx, role, args, onRequest = () => {}) {
@@ -86,7 +86,7 @@ export function substitute(ctx, role, args, onRequest = () => {}) {
     if (!all.has(name)) return whole;
     if (!(name in held)) {
       onRequest({ capability: 'secret.use', scope: name, why: `use the secret ${name} in a command` });
-      throw new Error(`no signoff to use the secret ${name}. The CEO has been asked; wait for their answer`);
+      throw new Error(`no sign-off to use the secret ${name}. The CEO has been asked; wait for their answer`);
     }
     return held[name];
   }));

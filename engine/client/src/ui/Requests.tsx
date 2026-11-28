@@ -5,7 +5,7 @@ import { SignoffCard } from './SignoffCard';
 
 const close = () => setState({ modal: null, request: null });
 
-/** Open the approval itself, independent of whether it came from a party or a private chat. */
+/** Open the approval itself, independent of whether it came from a project or a private chat. */
 export function RequestDialog() {
   const ask = useStore(state => state.request), wid = useStore(state => state.companyId);
   const pending = useStore(state => state.openSignoffs);

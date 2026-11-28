@@ -7,7 +7,7 @@ crew:
   - { job: Assistant, function: "Drafts emails and replies to customers and partners." }
   - { job: Analyst,   function: "Reads the numbers the CEO shares and explains what changed and why." }
   - { job: Planner,   function: "Keeps the week's priorities short and in order." }
-parties:                         # starter parties; members are the crew above, by position
+parties:                         # starter projects; members are the team above, by position
   - name: Monday huddle
     goal: "A clear plan for the week: what changed last week and the three priorities for this one."
     members: [1, 2, 0]

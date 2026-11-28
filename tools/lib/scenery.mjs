@@ -136,7 +136,7 @@ export function planScenery(defs, opts) {
     }
   }
 
-  // paths from the plaza to each used home's door; they cross water on plank bridges
+  // paths from the lobby to each used home's door; they cross water on plank bridges
   const pathRng = rngFrom(`${world.seed}:paths`);
   const doors = slots.map((s) => ({ x: s.x, y: s.y + 2 }));
   const mark = (x, y) => {

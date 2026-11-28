@@ -4,7 +4,7 @@
 import { propGrid, propSprites, landmarkSprites } from '../../../../tools/lib/props.mjs';
 export type Pal = Record<string, string>;
 // Eight directions, clockwise from down. A character has WALK_FRAMES frames in each: 0 and 2 are the contact poses (a leg and the
-// opposite arm forward), 1 and 3 the passing poses; frame IDLE_FRAME is the standing-still pose. (The companion's frames are a wing flap.)
+// opposite arm forward), 1 and 3 the passing poses; frame IDLE_FRAME is the standing-still pose. (The assistant's frames are a wing flap.)
 export const DIRECTIONS = ['down', 'down_left', 'left', 'up_left', 'up', 'up_right', 'right', 'down_right'] as const;
 export type Direction = typeof DIRECTIONS[number];
 export const WALK_FRAMES = 4, IDLE_FRAME = 1;
@@ -28,7 +28,7 @@ let GEN: Map<string, GenFrame> | null = null, genRevision: string | null = null,
 export const TEX = 4;
 /** Characters are baked finer than the world (their sheet cells are bigger): texture pixels per world pixel. */
 export const CHAR_TEX = 8;
-/** The companion helper is drawn this much smaller than a person. */
+/** The assistant helper is drawn this much smaller than a person. */
 export const BEE_SCALE = 0.6;
 const canvasCache = new Map<string, HTMLCanvasElement>();
 const listeners = new Set<() => void>();
@@ -78,7 +78,7 @@ export function generatedCanvas(name: string, size?: number): HTMLCanvasElement 
 }
 
 type Part = { name: string; col: number; row: number };
-/** One object made of several sprites (a tree, a fountain, the plaza landmark): its parts joined edge to edge, `size` pixels per sprite. */
+/** One object made of several sprites (a tree, a fountain, the lobby landmark): its parts joined edge to edge, `size` pixels per sprite. */
 export function composeObject(parts: Part[], cols: number, rows: number, size: number): HTMLCanvasElement | null {
   const c = document.createElement('canvas'); c.width = cols * size; c.height = rows * size;
   const g = c.getContext('2d')!; g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
@@ -91,7 +91,7 @@ export function composeObject(parts: Part[], cols: number, rows: number, size: n
 }
 /** A prop variant as one canvas (its grid of sprites), `size` pixels per sprite. */
 export const propCanvas = (id: string, def: any, variant: number, size: number) => { const [c, r] = propGrid(def); return composeObject(propSprites(id, def, variant), c, r, size); };
-/** The plaza landmark as one canvas. */
+/** The lobby landmark as one canvas. */
 export const landmarkCanvas = (scenery: any, size: number) => { const [c, r] = propGrid(scenery?.landmark); return composeObject(landmarkSprites(scenery), c, r, size); };
 
 export const generatedUrl = (name: string) => generatedCanvas(name)?.toDataURL();
@@ -148,7 +148,7 @@ export function characterFramePlan(has: (name: string) => boolean, k: string): R
   return plan as Record<Direction, string[]>;
 }
 
-/** A crew member's walk cycle: eight directions of WALK_FRAMES whole square cells (`size` pixels each, the sheet's own size by default). */
+/** A teammate's walk cycle: eight directions of WALK_FRAMES whole square cells (`size` pixels each, the sheet's own size by default). */
 export function generatedCharacter(memberId: string, size?: number) {
   const k = `c_${artKey(memberId)}`;
   const plan = GEN && characterFramePlan((n) => GEN!.has(n), k);

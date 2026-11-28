@@ -1,5 +1,5 @@
-// Founding a company: one short form. Name it, say what it is for, pick its project folder (the one place the whole crew
-// works on), pick a start (a crew and a starter party), name your companion and pick the brain everyone thinks with.
+// Founding a company: one short form. Name it, say what it is for, pick its shared drive (the one place the whole team
+// works on), pick a start (a team and a starter project), name your assistant and pick the brain everyone thinks with.
 // Everything can be changed later in the game.
 import { useEffect, useState } from 'react';
 import { api } from '../api';
@@ -21,13 +21,13 @@ export function Onboarding({ boot, onDone, onCancel }: { boot: any; onDone: (id:
   const [native, setNative] = useState<string | null>(null);
   useEffect(() => { api('/fs/native').then((r) => setNative(r.native ?? null)).catch(() => setNative(null)); }, []);
   const pick = async () => {
-    try { const r = await api('/fs/pick', { body: { start: project || undefined, prompt: 'Choose the project folder' } }); if (r.path) setProject(r.path); }
+    try { const r = await api('/fs/pick', { body: { start: project || undefined, prompt: 'Choose the shared drive' } }); if (r.path) setProject(r.path); }
     catch (e: any) { setError(e.message); play('ui.error'); }
   };
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const t = templates.find((x) => x.id === template);
-  // picking a start fills the crew with its members (named from the theme); edits after that are yours
+  // picking a start fills the team with its members (named from the theme); edits after that are yours
   useEffect(() => { setCrew((t?.crew ?? []).map((c: any, i: number) => ({ name: names[i] ?? `Agent ${i + 1}`, job: c.job ?? '', function: c.function ?? '', slot: i }))); }, [template]);
   const setAgent = (i: number, patch: Partial<Agent>) => setCrew((c) => c.map((a, k) => (k === i ? { ...a, ...patch } : a)));
   const found = async () => {
@@ -44,12 +44,12 @@ export function Onboarding({ boot, onDone, onCancel }: { boot: any; onDone: (id:
 
         <section>
           <label>Name<input className="field" dir="auto" autoFocus value={name} maxLength={60} placeholder="e.g. Lantern Tea Co." onChange={(e) => setName(e.target.value)} /></label>
-          <label>What is it for?<textarea className="field" dir="auto" rows={2} value={about} maxLength={400} placeholder="The project, company or activity your crew works on. Every crew member reads this." onChange={(e) => setAbout(e.target.value)} /></label>
+          <label>What is it for?<textarea className="field" dir="auto" rows={2} value={about} maxLength={400} placeholder="The project, company or activity your team works on. Every teammate reads this." onChange={(e) => setAbout(e.target.value)} /></label>
         </section>
 
         <section>
-          <h3>Project folder</h3>
-          <p className="muted small">The one folder the whole crew works on. Everyone can read it; changing files in it needs your signoff. Each member also gets a workbench of their own, and a private house for their keys.</p>
+          <h3>Shared drive</h3>
+          <p className="muted small">The one folder the whole team works on. Everyone can read it; changing files in it needs your sign-off. Each member also gets a desk of their own, and a private house for their keys.</p>
           <label className="radio"><input type="radio" name="project" checked={!ownFolder} onChange={() => setOwnFolder(false)} /> A new folder inside the company</label>
           <label className="radio"><input type="radio" name="project" checked={ownFolder} onChange={() => setOwnFolder(true)} /> A folder on this computer (a repo, a shared drive…)</label>
           {ownFolder && (
@@ -66,14 +66,14 @@ export function Onboarding({ boot, onDone, onCancel }: { boot: any; onDone: (id:
             {templates.map((x) => (
               <button type="button" key={x.id} className={`ob-template ${x.id === template ? 'on' : ''}`} onClick={() => { play('ui.click'); setTemplate(x.id); }}>
                 <b>{x.label}</b><span>{x.description}</span>
-                {x.parties?.length > 0 && <small>Starts with a party: {x.parties.join(', ')}</small>}
+                {x.parties?.length > 0 && <small>Starts with a project: {x.parties.join(', ')}</small>}
               </button>
             ))}
           </div>
         </section>
 
         <section>
-          <h3>Your crew</h3>
+          <h3>Your team</h3>
           {crew.map((a, i) => (
             <div key={i} className="ob-agent">
               <input className="field" dir="auto" value={a.name} maxLength={40} placeholder="Name" onChange={(e) => setAgent(i, { name: e.target.value })} />
@@ -87,11 +87,11 @@ export function Onboarding({ boot, onDone, onCancel }: { boot: any; onDone: (id:
 
         <section className="ob-row">
           <div>
-            <h3>Your companion</h3>
+            <h3>Your assistant</h3>
             <label>Name<input className="field" dir="auto" value={companion.name} maxLength={40} onChange={(e) => setCompanion({ ...companion, name: e.target.value })} /></label>
           </div>
           <div>
-            <h3>Brain</h3>
+            <h3>Model</h3>
             <p className="muted small">Everyone thinks with this until you pick another in their settings. API models (OpenRouter, Ollama…) can be added in Settings.</p>
             {[...boot.detected, { id: 'none', label: 'None for now' }].map((d: any) => (
               <label key={d.id} className="radio"><input type="radio" name="brain" checked={brain === d.id} onChange={() => setBrain(d.id)} /> {d.label}{d.version ? <small className="muted"> {d.version}</small> : null}</label>

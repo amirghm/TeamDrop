@@ -14,16 +14,16 @@ export type Modal = null | 'parties' | 'settings' | 'member' | 'add' | 'request'
 type State = {
   companyId: string | null;
   company: any | null;
-  talkingTo: string | null;           // crew member whose panel is open
+  talkingTo: string | null;           // teammate whose panel is open
   modal: Modal;
   partyId: string | null;             // party whose chat panel is open
-  partyEdit: string | null;           // party open in the Party Hall form ('' = a new one, null = the list)
+  partyEdit: string | null;           // party open in the Meeting Room form ('' = a new one, null = the list)
   toasts: Toast[];
   live: Record<string, Live>;         // threadId -> streaming turn
-  browsers: Record<string, BrowserFrame>;   // crew member id -> what their browser last showed
+  browsers: Record<string, BrowserFrame>;   // teammate id -> what their browser last showed
   activityNotes: Record<string, ActivityNote>; // brief final lines, kept per member across party handoffs
   threadsVersion: number;             // bump to refetch thread lists
-  following: string[];                // crew members walking with the CEO right now (the map reports them)
+  following: string[];                // teammates walking with the CEO right now (the map reports them)
   openSignoffs: OpenSignoff[];              // requests for access waiting for the CEO
   request: OpenSignoff | null;          // the exact request being reviewed, including its originating chat
   browserModal: BrowserModalTarget | null; // which member's browser is open in the big in-app modal
@@ -56,9 +56,9 @@ export function str(path: string, vars: Record<string, string> = {}, fallback?: 
   return s.replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? '');
 }
 
-/** A crew member of the open company, by id. */
+/** A teammate of the open company, by id. */
 export const memberOf = (id: string | null | undefined) => state.company?.crew?.find((c: any) => c.id === id) ?? null;
-/** Escape closes what is on top: a dialog, then a member's chat, then the party room it was opened from. */
+/** Escape closes what is on top: a dialog, then a member's chat, then the project room it was opened from. */
 export const closeTop = (s: State): Partial<State> => (s.modal ? { modal: null } : s.talkingTo ? { talkingTo: null } : { partyId: null });
 export const openRequest = (request: OpenSignoff) => setState({ request, modal: 'request' });
 export const openBrowserModal = (target: BrowserModalTarget) => setState({ browserModal: target, modal: 'browser' });

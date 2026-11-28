@@ -2,6 +2,6 @@ kind: template
 id: blank
 label: Start empty
 order: 9
-description: Just you and your companion. Add agents and parties yourself.
+description: Just you and your assistant. Add agents and parties yourself.
 crew: []
 parties: []

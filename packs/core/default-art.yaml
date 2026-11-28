@@ -1,5 +1,5 @@
 # The DEFAULT ART: sprite sheets, and nothing else. Nothing in the game is drawn by code: every character, ground tile,
-# prop, house block, icon and the plaza landmark is a SPRITE cut from a sprite sheet. This file lays the four default
+# prop, house block, icon and the lobby landmark is a SPRITE cut from a sprite sheet. This file lays the four default
 # sheets out (packs/core/art/default/*.png); replacing a PNG with real art changes the whole look of every world that
 # keeps the default art.
 #
@@ -24,8 +24,8 @@ characters:
   #   down_0..3  down_right_0..3  right_0..3  up_right_0..3  up_0..3
   # frames 0 and 2 are the contact poses (a leg and the opposite arm forward), frames 1 and 3 are the passing poses
   # (standing neutral: frame 1 is the standing-still pose). The character stands on the bottom edge of its cell, centred.
-  # For the companion the four frames are a wing-flap cycle. `for` says who uses the row: the CEO, the companion, or
-  # `agent`: the agent rows are given to the crew's agents in order (the 1st agent gets the 1st agent row, and so on; every
+  # For the assistant the four frames are a wing-flap cycle. `for` says who uses the row: the CEO, the assistant, or
+  # `agent`: the agent rows are given to the team's agents in order (the 1st agent gets the 1st agent row, and so on; every
   # agent is the same kind of character, each row is just another face).
   rows:
     - { id: ceo,      for: ceo,      note: "the player: always the first row" }
@@ -50,7 +50,7 @@ sheets:
     file: art/default/portraits.png
     cols: 4
     cells: [portrait_ceo, portrait_companion, portrait_agent_1, portrait_agent_2, portrait_agent_3, portrait_agent_4, portrait_agent_5, portrait_agent_6, portrait_agent_7, portrait_agent_8, portrait_agent_9, portrait_agent_10, portrait_agent_11, portrait_agent_12, portrait_agent_13, portrait_agent_14]
-  world:   # ground tiles (t_), props (p_, in parts), the plaza landmark (b_plaza_)
+  world:   # ground tiles (t_), props (p_, in parts), the lobby landmark (b_plaza_)
     file: art/default/world.png
     cols: 8
     cells: [
@@ -122,7 +122,7 @@ fallback:
   p_: [p_generic_0, p_generic_1, p_generic_2, p_generic_3]
   i_: [i_emblem_0, i_emblem_1, i_emblem_2, i_emblem_3, i_emblem_4, i_emblem_5, i_emblem_6, i_emblem_7]
 
-# Animal species a companion may be (the cast editor and the world designer pick from this; AI artists draw them).
+# Animal species a assistant may be (the cast editor and the world designer pick from this; AI artists draw them).
 creatures:
   helper: Helper
   bird: Bird

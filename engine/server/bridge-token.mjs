@@ -1,8 +1,8 @@
 // Tokens for the tool bridge (agents/browser-mcp.mjs). A brain's MCP server needs a token to call back into the engine, and the
 // brain itself can often read it: a config file in a folder it may read, its own command line, its environment. So the bridge
-// never gets the launch token, which opens the whole API (answering signoffs, changing the crew, ...). It gets a random token for
+// never gets the launch token, which opens the whole API (answering signoffs, changing the team, ...). It gets a random token for
 // ONE member's ONE turn that opens only that member's own tools (browser, secret_ask, recall) and dies when the turn ends.
-// What a leaked bridge token can do is what the member can already do, with every signoff still checked by the engine.
+// What a leaked bridge token can do is what the member can already do, with every sign-off still checked by the engine.
 import crypto from 'node:crypto';
 import { BRIDGE_TOOLS } from './browser-tools.mjs';
 

@@ -1,5 +1,5 @@
-// A party's shared folder: files the CEO attaches and files a member names are copied in, everyone in the room is told
-// where they are and reads them with their own tools, and the folder outlives the party (mocked HTTP, no network).
+// A project's shared folder: files the CEO attaches and files a member names are copied in, everyone in the room is told
+// where they are and reads them with their own tools, and the folder outlives the project (mocked HTTP, no network).
 import test from 'node:test';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -22,7 +22,7 @@ function crewOf() {
   return { ctx, ada, bo };
 }
 
-test('a party has a shared folder from the start, and it stays when the party is deleted', () => {
+test('a project has a shared folder from the start, and it stays when the project is deleted', () => {
   const { ctx, ada } = crewOf();
   const party = P.saveParty(ctx, { name: 'Keepers', goal: 'g', members: [ada] });
   const dir = F.sharedDir(ctx, party.id);
@@ -30,7 +30,7 @@ test('a party has a shared folder from the start, and it stays when the party is
   assert.ok(dir.includes(path.join('parties', party.id, 'shared')));
   fs.writeFileSync(path.join(dir, 'notes.txt'), 'keep me');
   P.deleteParty(ctx, party.id);
-  assert.equal(fs.readFileSync(path.join(dir, 'notes.txt'), 'utf8'), 'keep me', 'the files outlive the party');
+  assert.equal(fs.readFileSync(path.join(dir, 'notes.txt'), 'utf8'), 'keep me', 'the files outlive the project');
   assert.ok(!P.listParties(ctx).some((p) => p.id === party.id));
 });
 
@@ -65,7 +65,7 @@ test('a member shares a file it can read; the next member is told, and reads it 
   let boRound = 0, boSaw = '';
   t.mock.method(globalThis, 'fetch', async (_url, options) => {
     const messages = JSON.parse(options.body).messages, body = JSON.stringify(messages);
-    const who = body.includes('You are Ada in the party') ? ada : bo;
+    const who = body.includes('You are Ada in the project') ? ada : bo;
     seen.push(who);
     if (who === ada) return sse('Here is the plan. @Bo Li have a look.\n```td\n' + JSON.stringify({ share: [path.join(mine, 'plan.md'), path.join(mine, '.env'), path.join(elsewhere, 'private.txt')] }) + '\n```');
     boRound++;
@@ -79,7 +79,7 @@ test('a member shares a file it can read; the next member is told, and reads it 
   });
   await P.runParty(ctx, chat.id, '@Ada share your plan', [], () => {});
   assert.deepEqual(seen.slice(0, 2), [ada, bo]);
-  assert.match(boSaw, /The plan: tea first/, 'Bo read the shared file with its own read tool, with no signoff');
+  assert.match(boSaw, /The plan: tea first/, 'Bo read the shared file with its own read tool, with no sign-off');
   const dir = F.sharedDir(ctx, party.id), files = fs.readdirSync(dir);
   assert.deepEqual(files.map((f) => f.replace(/^ada-[0-9a-f]{6}-/, '')), ['plan.md'], 'only the readable file was copied: not the .env, not the file outside Ada\'s folders');
   const said = readEvents(ctx, chat.id).find((e) => e.type === 'agent.text' && e.role === ada);

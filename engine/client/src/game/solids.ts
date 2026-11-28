@@ -1,4 +1,4 @@
-/** What the CEO cannot walk through (props, the Party Hall's pillar, the walls of homes), so the crew can walk around it too. */
+/** What the CEO cannot walk through (props, the Meeting Room's pillar, the walls of homes), so the team can walk around it too. */
 export type Rect = { x: number; y: number; w: number; h: number };
 
 export class SolidIndex {

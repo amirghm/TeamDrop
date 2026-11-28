@@ -11,7 +11,7 @@ test('a session is resumed only by the brain it came from', () => {
   assert.equal(sessionFor(thread, codex, false), null, 'Codex is never given a Claude Code session id');
   assert.equal(sessionFor({ session_id: 'old' }, codex, false), 'old', 'chats saved before the brain was recorded are tried (and fall back if it is gone)');
   assert.equal(sessionFor({}, codex, false), null);
-  assert.equal(sessionFor(thread, claude, true), null, 'a party room keeps no session');
+  assert.equal(sessionFor(thread, claude, true), null, 'a project room keeps no session');
 });
 
 test('what Codex and others say when a session is gone is recognised', () => {

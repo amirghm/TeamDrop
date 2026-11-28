@@ -4,11 +4,11 @@ import { clientModule } from './helpers/client.mjs';
 const { SolidIndex } = await clientModule('engine/client/src/game/solids.ts');
 const { walkingPath, clearWalk } = await clientModule('engine/client/src/game/navigation.ts');
 
-test('the crew walks around what the CEO bumps into, not through it', () => {
+test('the team walks around what the CEO bumps into, not through it', () => {
   const solids = new SolidIndex(16);
-  solids.addCentered(160, 160, 32, 8);   // a bench across the straight line from (60,160) to (260,160)
+  solids.addCentered(160, 160, 32, 8);   // a desk across the straight line from (60,160) to (260,160)
   const walkable = (x, y) => x > 0 && y > 0 && x < 320 && y < 320 && !solids.blocked(x, y);
-  assert.ok(!walkable(160, 160), 'the bench is not standing room');
+  assert.ok(!walkable(160, 160), 'the desk is not standing room');
   assert.ok(!walkable(160, 163), 'nor is its edge (the walker\'s feet need room)');
   assert.ok(walkable(160, 175), 'but a step away is');
   assert.ok(!clearWalk({ x: 60, y: 160 }, { x: 260, y: 160 }, walkable), 'the straight line is blocked');

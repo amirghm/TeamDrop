@@ -18,7 +18,7 @@ export function propSprites(id, def, variant = 0) {
   return Array.from({ length: rows }, (_, row) => Array.from({ length: cols }, (_, col) => ({ name: `${base}_${col}_${row}`, col, row }))).flat();
 }
 
-/** The plaza landmark is one object of several sprites: b_plaza_<col>_<row>. */
+/** The lobby landmark is one object of several sprites: b_plaza_<col>_<row>. */
 export function landmarkSprites(scenery) {
   const [cols, rows] = propGrid(scenery?.landmark);
   return Array.from({ length: rows }, (_, row) => Array.from({ length: cols }, (_, col) => ({ name: `b_plaza_${col}_${row}`, col, row }))).flat();

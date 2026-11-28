@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 
-// A wide chat panel: the CEO's choice for every member chat and party room, kept in this browser.
+// A wide chat panel: the CEO's choice for every member chat and project room, kept in this browser.
 const KEY = 'teamdrop.widePanel';
 const listeners = new Set<() => void>();
 const read = () => { try { return localStorage.getItem(KEY) === '1'; } catch { return false; } };

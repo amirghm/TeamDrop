@@ -34,10 +34,10 @@ test('engine tools stay inside signoffs: roots, never-lists, exact command patte
   const read = engineTools({ ctx: fakeCtx(company), role: 'scribe', cwd: ws, readRoots: [project] });
   assert.ok(!read.specs.some((s) => s.function.name === 'run_command' || s.function.name === 'fetch_url'), 'no command or web tools without those signoffs');
   assert.match((await read.run('read_file', { path: path.join(project, 'notes.md') })).output, /1 {2}hello/);
-  assert.equal((await read.run('read_file', { path: path.join(outside, 'x.txt') })).ok, false, 'outside the signoffs');
+  assert.equal((await read.run('read_file', { path: path.join(outside, 'x.txt') })).ok, false, 'outside the sign-offs');
   assert.equal((await read.run('read_file', { path: path.join(project, '.env') })).ok, false, 'never-list');
   assert.equal((await read.run('read_file', { path: '../../../' + path.basename(outside) })).ok, false, 'no escaping with ..');
-  assert.equal((await read.run('write_file', { path: path.join(project, 'a.txt'), content: 'x' })).ok, false, 'a read signoff is not a write signoff');
+  assert.equal((await read.run('write_file', { path: path.join(project, 'a.txt'), content: 'x' })).ok, false, 'a read sign-off is not a write sign-off');
   assert.equal((await read.run('write_file', { path: 'scratch.txt', content: 'x' })).ok, true, 'the default bench is always writable');
   assert.equal((await read.run('run_command', { command: 'echo hi' })).ok, false, 'tools not offered are refused');
   fs.symlinkSync(outside, path.join(project, 'link'));

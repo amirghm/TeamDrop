@@ -1,4 +1,4 @@
-// Game commands: what crew members DO in their company. Checked against the pack and the company, taught to every brain in its
+// Game commands: what teammates DO in their company. Checked against the pack and the company, taught to every brain in its
 // prompt, sent by API brains through a tool and by every brain through the `td` block, and acted out by the map.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -30,7 +30,7 @@ test('the envelope carries commands through, capped and plain', () => {
   assert.equal(splitEnvelope('no block').meta.commands, undefined);
 });
 
-test('commands are checked: roles, the map, the crew, limits and plain text', async () => {
+test('commands are checked: roles, the map, the team, limits and plain text', async () => {
   const { ctx, companion, agents } = company();
   const [a, b, c] = agents, facts = companyFacts(ctx);
   assert.ok(facts.props.size > 3, 'the map has things to use');
@@ -43,10 +43,10 @@ test('commands are checked: roles, the map, the crew, limits and plain text', as
   assert.equal(ok.commands[0].text, 'Fresh bread!', 'markup and spacing are cleaned');
   assert.ok(!/[<>]/.test(ok.commands[0].text));
   assert.deepEqual(ok.commands[2].to, { kind: 'plaza' });
-  assert.deepEqual(ok.commands[3].to, { kind: 'member', id: b.id }, 'a crew member by first name, any case');
+  assert.deepEqual(ok.commands[3].to, { kind: 'member', id: b.id }, 'a teammate by first name, any case');
   assert.equal(ok.commands[5].ms, 10000, 'a pause is capped');
   assert.match(ok.commands[4].label, /./);
-  assert.equal(ok.commands[2].label, 'walks to the plaza');
+  assert.equal(ok.commands[2].label, 'walks to the lobby');
 
   const bad = prepareCommands(ctx, a.id, [{ do: 'fly' }, { do: 'emote', kind: 'explode' }, { do: 'walk_to', to: 'the moon' }, { do: 'interact', with: 'spaceship' }, { do: 'say' }, { do: 'summon', who: b.name }, { do: 'show', panel: 'deeds' }, { do: 'rm -rf /' }]);
   assert.deepEqual(bad.commands, []);
@@ -59,54 +59,54 @@ test('commands are checked: roles, the map, the crew, limits and plain text', as
   assert.equal(many.commands.length, ctx.packs.byKind.game_commands.game_commands.limits.per_reply);
   assert.deepEqual(prepareCommands(ctx, a.id, 'nonsense'), { commands: [], dropped: [] });
 
-  // only the companion calls others over
+  // only the assistant calls others over
   const comp = prepareCommands(ctx, companion, [{ do: 'summon', who: [a.name, c.name, 'Nobody'] }, { do: 'gather', who: 'all' }, { do: 'send_home', who: companion }, { do: 'show', panel: 'parties' }, { do: 'show', panel: 'admin' }, { do: 'point_to', to: 'plaza' }]);
   assert.deepEqual(comp.commands.find((x) => x.do === 'summon').who, [a.id, c.id], 'nobody unknown');
   assert.deepEqual(comp.commands.find((x) => x.do === 'gather').who.sort(), [a.id, b.id, c.id].sort());
-  assert.ok(!comp.commands.some((x) => x.do === 'send_home'), 'the companion cannot send itself home');
+  assert.ok(!comp.commands.some((x) => x.do === 'send_home'), 'the assistant cannot send itself home');
   assert.equal(comp.commands.find((x) => x.do === 'show').panel, 'parties');
   assert.equal(comp.commands.filter((x) => x.do === 'show').length, 1, 'only real screens');
 });
 
-test('an agent calls and sends home only itself and its party (write access, not admin); the companion reaches everyone', async () => {
+test('an agent calls and sends home only itself and its project (write access, not admin); the assistant reaches everyone', async () => {
   const { ctx, companion, agents } = company();
   const [a, b, c] = agents, solo = {}, party = { party: [a.id, b.id] };
   // alone in a chat: itself only
   const mine = prepareCommands(ctx, a.id, [{ do: 'summon', who: 'me' }, { do: 'send_home' }], solo);
   assert.deepEqual(mine.commands.map((x) => [x.do, x.who, x.label]), [['summon', [a.id], 'comes over to the CEO'], ['send_home', [a.id], 'gets back to work']]);
   const others = prepareCommands(ctx, a.id, [{ do: 'summon', who: b.name }, { do: 'send_home', who: 'all' }, { do: 'gather', who: 'me' }], solo);
-  assert.deepEqual(others.commands.map((x) => [x.do, x.who]), [['send_home', [a.id]]], '"all" is only me when there is no party; a stranger is refused; gather needs a party');
-  assert.ok(others.dropped.some((d) => /Bo is not in your party/.test(d)) && others.dropped.some((d) => /only in a party chat/.test(d)));
+  assert.deepEqual(others.commands.map((x) => [x.do, x.who]), [['send_home', [a.id]]], '"all" is only me when there is no project; a stranger is refused; gather needs a project');
+  assert.ok(others.dropped.some((d) => /Bo is not in your project/.test(d)) && others.dropped.some((d) => /only in a project chat/.test(d)));
   assert.equal(others.dropped.length, 2, 'one reason per dropped command');
-  // in a party chat: itself and the party, not the rest of the crew
+  // in a project chat: itself and the project, not the rest of the team
   const inParty = prepareCommands(ctx, a.id, [{ do: 'gather', who: 'party' }, { do: 'call', who: [b.name, c.name] }, { do: 'back_to_work', who: 'party' }], party);
   assert.deepEqual(inParty.commands.map((x) => [x.do, x.who.sort()]), [['gather', [a.id, b.id].sort()], ['summon', [b.id]], ['send_home', [a.id, b.id].sort()]], 'call and back_to_work are the same commands');
-  assert.ok(inParty.dropped.some((d) => /Cy is not in your party/.test(d)));
-  // whatever else the agent does comes first: calling its party ends its own choreography
+  assert.ok(inParty.dropped.some((d) => /Cy is not in your project/.test(d)));
+  // whatever else the agent does comes first: calling its project ends its own choreography
   const order = prepareCommands(ctx, a.id, [{ do: 'summon', who: 'me' }, { do: 'say', text: 'Coming!' }], solo).commands.map((x) => x.do);
   assert.deepEqual(order, ['say', 'summon']);
-  // the companion is the admin: anyone, but never itself
+  // the assistant is the admin: anyone, but never itself
   const admin = prepareCommands(ctx, companion, [{ do: 'send_home', who: 'all' }, { do: 'summon', who: [c.name] }], party);
   assert.deepEqual(admin.commands.map((x) => x.who.sort()), [[a.id, b.id, c.id].sort(), [c.id]]);
-  assert.equal(prepareCommands(ctx, companion, [{ do: 'summon', who: 'me' }]).commands.length, 0, 'me means nobody for the companion');
+  assert.equal(prepareCommands(ctx, companion, [{ do: 'summon', who: 'me' }]).commands.length, 0, 'me means nobody for the assistant');
 });
 
-test('a party chat knows its members, so its agents may call them; a one-to-one chat does not', async () => {
+test('a project chat knows its members, so its agents may call them; a one-to-one chat does not', async () => {
   const { ctx, agents } = company();
-  const [a, b, c] = agents, party = saveParty(ctx, { name: 'Crew', goal: 'ship it', members: [a.id, b.id] }), room = createPartyChat(ctx, party.id, 'Room');
+  const [a, b, c] = agents, party = saveParty(ctx, { name: 'Team', goal: 'ship it', members: [a.id, b.id] }), room = createPartyChat(ctx, party.id, 'Room');
   assert.deepEqual(partyScope(ctx, room), [a.id, b.id]);
-  assert.deepEqual(partyScope(ctx, createThread(ctx, { role: a.id, kind: 'chat' })), [], 'a private chat has no party');
+  assert.deepEqual(partyScope(ctx, createThread(ctx, { role: a.id, kind: 'chat' })), [], 'a private chat has no project');
   assert.deepEqual(partyScope(ctx, null), []);
   const help = commandHelp(ctx, a.id, { party: partyScope(ctx, room) });
-  assert.match(help, new RegExp(`your party \\(${b.name}\\)`));
-  assert.doesNotMatch(help, new RegExp(`your party \\([^)]*${c.name}`));
+  assert.match(help, new RegExp(`your project \\(${b.name}\\)`));
+  assert.doesNotMatch(help, new RegExp(`your project \\([^)]*${c.name}`));
 });
 
-test('every brain is taught what it can do on this map, the companion more than an agent', async () => {
+test('every brain is taught what it can do on this map, the assistant more than an agent', async () => {
   const { ctx, companion, agents } = company();
   const agentHelp = commandHelp(ctx, agents[0].id), compHelp = commandHelp(ctx, companion);
   for (const w of ['walk_to', 'interact', 'emote', 'say', 'go_home']) assert.match(agentHelp, new RegExp(w));
-  for (const w of ['summon', 'gather', 'send_home']) { assert.match(agentHelp, new RegExp(`- ${w}:`), 'agents may call and send home, on themselves and their party'); assert.match(compHelp, new RegExp(`- ${w}:`)); }
+  for (const w of ['summon', 'gather', 'send_home']) { assert.match(agentHelp, new RegExp(`- ${w}:`), 'agents may call and send home, on themselves and their project'); assert.match(compHelp, new RegExp(`- ${w}:`)); }
   for (const w of ['point_to', 'show']) { assert.doesNotMatch(agentHelp, new RegExp(`- ${w}:`)); assert.match(compHelp, new RegExp(`- ${w}:`)); }
   assert.match(agentHelp, /write access, not admin/);
   assert.match(agentHelp, new RegExp([...companyFacts(ctx).props.keys()][0]), 'names the things on this very map');
@@ -139,7 +139,7 @@ test('an API brain acts through the game_command tool, others through the td blo
   assert.ok(cmd && cmd.role === role && cmd.thread === thread.id);
   assert.deepEqual(cmd.commands.map((c) => c.do), ['walk_to', 'say']);
   const reply = readEvents(ctx, thread.id).find((e) => e.type === 'agent.text');
-  assert.deepEqual(reply.meta.did, ['walks to the plaza', 'says "Meeting time"'], 'the chat can show what they did');
+  assert.deepEqual(reply.meta.did, ['walks to the lobby', 'says "Meeting time"'], 'the chat can show what they did');
   assert.equal(reply.meta.commands, undefined);
 });
 

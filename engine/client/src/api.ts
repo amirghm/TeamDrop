@@ -37,7 +37,7 @@ export async function artImage(name: string) {
 }
 /** A link in a reply points at a file outside the folders this chat may open: the CEO can allow that one file for the session. */
 export class FileAccessError extends Error { constructor(message: string, public path: string) { super(message); } }
-/** Let the crew read the one file a reply link names (until the game closes), then the link can be opened. */
+/** Let the team read the one file a reply link names (until the game closes), then the link can be opened. */
 export async function allowFile(url: string) {
   const m = url.match(/^\/api\/companies\/([^/]+)\/threads\/([^/]+)\/file\?path=([^&]*)/);
   if (!m) throw new Error('This link cannot be allowed');

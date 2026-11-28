@@ -1,5 +1,5 @@
-// A resumed Codex session has no -s / --add-dir, so the signoffs must reach it as config overrides on every turn
-// (a write signoff granted after the chat began used to be ignored: "the session still enforces read-only access").
+// A resumed Codex session has no -s / --add-dir, so the sign-offs must reach it as config overrides on every turn
+// (a write sign-off granted after the chat began used to be ignored: "the session still enforces read-only access").
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -7,7 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import * as codex from '../engine/server/agents/drivers/codex.mjs';
 
-test('Codex gets the sandbox from the signoffs on new AND resumed sessions', async (t) => {
+test('Codex gets the sandbox from the sign-offs on new AND resumed sessions', async (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'td-codex-sandbox-')); t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const oldPath = process.env.PATH, log = path.join(dir, 'log.json');
   process.env.PATH = dir + path.delimiter + oldPath; process.env.TD_CODEX_LOG = log;
@@ -29,14 +29,14 @@ test('Codex gets the sandbox from the signoffs on new AND resumed sessions', asy
   assert.ok(!readOnly.some((x) => x.startsWith('sandbox_workspace_write')), 'no extra writable folders when read-only');
 });
 
-test('a write signoff for a folder that is not the working folder still opens the sandbox', async (t) => {
+test('a write sign-off for a folder that is not the working folder still opens the sandbox', async (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'td-codex-grant-')); t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const oldPath = process.env.PATH, log = path.join(dir, 'log.json'), other = '/Users/x/Project crew';
   process.env.PATH = dir + path.delimiter + oldPath; process.env.TD_CODEX_LOG = log;
   t.after(() => { process.env.PATH = oldPath; delete process.env.TD_CODEX_LOG; });
   fs.writeFileSync(path.join(dir, 'codex'), `#!${process.execPath}\nimport fs from 'node:fs';let s='';for await(const c of process.stdin)s+=c;fs.writeFileSync(process.env.TD_CODEX_LOG,JSON.stringify(process.argv.slice(2)));console.log(JSON.stringify({type:'thread.started',thread_id:'s'}));console.log(JSON.stringify({type:'item.completed',item:{type:'agent_message',text:'ok'}}));`, { mode: 0o700 });
-  // the runner hands the driver exactly this, from the folders the member may write (folderGrants strips the /** of a signoff scope)
-  assert.deepEqual(codex.sandboxOf([], dir), { writable: false, addDirs: [] }, 'no signoff: read-only');
+  // the runner hands the driver exactly this, from the folders the member may write (folderGrants strips the /** of a sign-off scope)
+  assert.deepEqual(codex.sandboxOf([], dir), { writable: false, addDirs: [] }, 'no sign-off: read-only');
   assert.deepEqual(codex.sandboxOf([dir], dir), { writable: true, addDirs: [] }, 'the working folder itself');
   assert.deepEqual(codex.sandboxOf([other], dir), { writable: true, addDirs: [other] }, 'another folder only: writable, and that folder is named');
   assert.deepEqual(codex.sandboxOf([other, dir], dir), { writable: true, addDirs: [other] });
@@ -48,7 +48,7 @@ test('a write signoff for a folder that is not the working folder still opens th
   const own = await args([dir]);
   assert.deepEqual(after(own, '-s'), ['workspace-write']); assert.deepEqual(after(own, '--add-dir'), []);
   const fresh = await args([other]);
-  assert.deepEqual(after(fresh, '-s'), ['workspace-write'], 'this was read-only: the signoff was dropped');
+  assert.deepEqual(after(fresh, '-s'), ['workspace-write'], 'this was read-only: the sign-off was dropped');
   assert.deepEqual(after(fresh, '--add-dir'), [other]);
   assert.deepEqual(after(fresh, '-C'), [dir], 'the working folder does not move');
   // a resumed session has no -s / --add-dir: the same three cases as config overrides
@@ -92,8 +92,8 @@ test('a net.cli signoff opens the network for Codex commands, only in a writable
   const net = (a) => a.filter((x, i) => a[i - 1] === '-c' && x.startsWith('sandbox_workspace_write.network_access'));
   const on = ['sandbox_workspace_write.network_access=true'], off = ['sandbox_workspace_write.network_access=false'];
 
-  assert.deepEqual(net(await args({ writable: true, network: true })), on, 'new session with the signoff');
-  assert.deepEqual(net(await args({ writable: true, network: true, sessionId: 'old' })), on, 'resumed session with the signoff');
+  assert.deepEqual(net(await args({ writable: true, network: true })), on, 'new session with the sign-off');
+  assert.deepEqual(net(await args({ writable: true, network: true, sessionId: 'old' })), on, 'resumed session with the sign-off');
   assert.deepEqual(net(await args({ writable: true, network: false, sessionId: 'old' })), off, 'revoked: a resumed session goes offline again');
   assert.deepEqual(net(await args({ writable: false, network: true })), [], 'Codex has no network switch in read-only mode');
   assert.deepEqual(codex.networkArgs(false, false), []);
@@ -109,7 +109,7 @@ test('a command that fails for lack of network asks for net.cli (and a writable 
 
   assert.deepEqual(await asks({ writable: true, network: false }), ['net.cli *'], 'asked once, not for every failed command');
   assert.deepEqual(await asks({ writable: false, network: false }), ['net.cli *', `fs.write ${dir}`]);
-  assert.deepEqual(await asks({ writable: false, network: true }), [`fs.write ${dir}`], 'the signoff alone cannot open a read-only sandbox');
+  assert.deepEqual(await asks({ writable: false, network: true }), [`fs.write ${dir}`], 'the sign-off alone cannot open a read-only sandbox');
   assert.deepEqual(await asks({ writable: true, network: true }), [], 'online: nothing to ask, the failure is real');
 
   // a script that catches the failed lookup and prints it exits 0: it still needs the network

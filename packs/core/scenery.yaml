@@ -8,8 +8,8 @@ version: 1
 
 
 size: { w: 64, h: 44, tile: 16 }
-characters: { scale: 1.6 }          # how big members, the CEO and the companion are drawn on the map (1 = one tile; the art leaves margin in its cell)
-home_slots: 16                 # plots laid out up front; members take them in order (stable when the crew grows)
+characters: { scale: 1.6 }          # how big members, the CEO and the assistant are drawn on the map (1 = one tile; the art leaves margin in its cell)
+home_slots: 16                 # plots laid out up front; members take them in order (stable when the team grows)
 
 layouts: [ring, scatter, street]
 
@@ -177,7 +177,7 @@ props:
 # Blocks: wall_<variant>_l/_m/_r (one per floor, edges outlined), roof_<variant>_l/_m/_r/_peak (rows step in by
 # one block until a peak closes them; flat roofs are one row), and overlay blocks drawn on top: door, window,
 # base strip, chimney and extras.
-landmark:                                # the centre of the plaza: ONE object made of a grid of sprites (b_plaza_<col>_<row>)
+landmark:                                # the centre of the lobby: ONE object made of a grid of sprites (b_plaza_<col>_<row>)
   grid: [2, 2]
 
 houses:

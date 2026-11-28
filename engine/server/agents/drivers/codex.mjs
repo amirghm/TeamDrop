@@ -5,12 +5,12 @@ import path from 'node:path';
 import { runJsonLines } from './proc.mjs';
 import { imagesOf, kindOf, targetOf } from '../steps.mjs';
 
-/** `-c` overrides (TOML values) that register the crew browser as an MCP server for this run. */
+/** `-c` overrides (TOML values) that register the team browser as an MCP server for this run. */
 const toml = (v) => JSON.stringify(String(v));
 export const mcpArgs = (mcp) => (mcp ? [
   '-c', `mcp_servers.${mcp.name}.command=${toml(mcp.command)}`,
   '-c', `mcp_servers.${mcp.name}.args=[${mcp.args.map(toml).join(', ')}]`,
-  '-c', `mcp_servers.${mcp.name}.default_tools_approval_mode="approve"`,   // the engine checks the signoffs on every call; Codex has no one to ask
+  '-c', `mcp_servers.${mcp.name}.default_tools_approval_mode="approve"`,   // the engine checks the sign-offs on every call; Codex has no one to ask
   '-c', `mcp_servers.${mcp.name}.env={${Object.entries(mcp.env).map(([k, v]) => `${k}=${toml(v)}`).join(', ')}}`,
 ] : []);
 /**
@@ -31,8 +31,8 @@ export function generatedImages(sessionId, since, env = null, max = 4) {
   } catch { return []; }
 }
 /**
- * The sandbox a member's fs.write signoffs give Codex. Any writable folder needs workspace-write: Codex only takes extra writable
- * folders in that mode, so a signoff for a folder other than the working folder used to leave the member read-only. workspace-write
+ * The sandbox a member's fs.write sign-offs give Codex. Any writable folder needs workspace-write: Codex only takes extra writable
+ * folders in that mode, so a sign-off for a folder other than the working folder used to leave the member read-only. workspace-write
  * always opens the working folder too, which is the member's own workbench (Claude Code and the other CLIs get the same).
  */
 export const sandboxOf = (writeDirs, cwd) => ({ writable: writeDirs.length > 0, addDirs: writeDirs.filter((d) => d !== cwd) });
@@ -41,7 +41,7 @@ const plan = (it) => (it.items ?? []).map((x) => ({ text: x.text ?? '', status: 
 /**
  * Network for the member's own shell commands, from a net.cli signoff. Codex keeps the network switch under workspace-write only
  * (read-only always runs offline), so a member without a writable folder stays offline and is asked for one. The switch is set
- * both ways on every turn: a resumed session must lose the network when the signoff is revoked.
+ * both ways on every turn: a resumed session must lose the network when the sign-off is revoked.
  */
 export const networkArgs = (network, writable) => (writable ? ['-c', `sandbox_workspace_write.network_access=${network ? 'true' : 'false'}`] : []);
 /** What a command prints when the sandbox has no network (DNS fails first, then the connection). */
@@ -52,7 +52,7 @@ export async function run({ bin = 'codex', system, prompt, images = [], sessionI
   // --ignore-user-config: only what TeamDrop passes applies, never the CEO's own Codex plugins or MCP servers
   // (computer-use and browser plugins there could drive the CEO's real apps and bypass signoffs)
   const base = ['--json', '--skip-git-repo-check', '--ignore-user-config', ...images.flatMap(f=>['--image',f.path]), ...(web ? ['-c', 'tools.web_search=true'] : []), ...mcpArgs(mcp)];
-  // `codex exec resume` has no -s / --add-dir: a resumed session keeps whatever sandbox it was started with, so a signoff granted (or
+  // `codex exec resume` has no -s / --add-dir: a resumed session keeps whatever sandbox it was started with, so a sign-off granted (or
   // revoked) after the chat began never took effect. The same settings go in as config overrides, on every turn.
   const sandbox = ['-c', `sandbox_mode=${toml(writable ? 'workspace-write' : 'read-only')}`,
     ...(writable && addDirs.length ? ['-c', `sandbox_workspace_write.writable_roots=[${addDirs.map(toml).join(', ')}]`] : [])];

@@ -1,4 +1,4 @@
-// The crew browser: the rules (no Chrome needed), the real thing against a local page (needs Chrome, skipped without),
+// The team browser: the rules (no Chrome needed), the real thing against a local page (needs Chrome, skipped without),
 // the tool list every brain gets, and the MCP bridge Claude Code and Codex use.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -34,10 +34,10 @@ test('local and private addresses are always blocked; domains match like signoff
   assert.ok(hub.allowsHost(['*'], 'anything.org') && !hub.allowsHost([], 'example.com'));
 });
 
-test('a site without a signoff asks the CEO and never starts a browser', async () => {
+test('a site without a sign-off asks the CEO and never starts a browser', async () => {
   const ctx = crew(), asks = [];
   const open = (url) => hub.callTool(ctx, 'ada', 'browser_open', { url }, { onRequest: (a) => asks.push(a) });
-  await assert.rejects(open('https://www.example.com/pricing'), /no signoff for www\.example\.com/);
+  await assert.rejects(open('https://www.example.com/pricing'), /no sign-off for www\.example\.com/);
   assert.deepEqual(asks.map((a) => [a.capability, a.scope]), [['net.fetch', 'www.example.com']]);
   await assert.rejects(open('http://localhost:4317/api/boot'), /always blocked/);
   await assert.rejects(open('http://192.168.1.1/'), /always blocked/);
@@ -45,7 +45,7 @@ test('a site without a signoff asks the CEO and never starts a browser', async (
   await assert.rejects(open('file:///etc/passwd'), /only http and https/);
   await assert.rejects(hub.callTool(ctx, 'ada', 'browser_click', { id: 1 }), /no page is open yet/);
   await assert.rejects(hub.callTool(ctx, 'ada', 'browser_nope', {}), /unknown tool/);
-  assert.equal(asks.length, 1, 'only the real request became a signoff');
+  assert.equal(asks.length, 1, 'only the real request became a sign-off');
 });
 
 test('every brain gets the same browser tools', () => {
@@ -67,7 +67,7 @@ test('every brain gets the same browser tools', () => {
   });
 });
 
-test('Codex gets the browser as an MCP server it may use without asking (the engine checks the signoffs)', () => {
+test('Codex gets the browser as an MCP server it may use without asking (the engine checks the sign-offs)', () => {
   const args = mcpArgs({ name: 'td_browser', command: '/usr/bin/node', args: ['/x/browser-mcp.mjs'], env: { TD_URL: 'http://127.0.0.1:1', TD_ROLE: 'ada' } });
   assert.deepEqual(args.filter((a) => a !== '-c'), [
     'mcp_servers.td_browser.command="/usr/bin/node"',
@@ -123,7 +123,7 @@ test('the browser itself: pages, redirects, passwords and the live view (needs C
   const use = (name, args) => hub.callTool(ctx, 'ada', name, args, { emit: (m) => frames.push(m), onRequest: (a) => asks.push(a) });
   const home = `http://127.0.0.1:${page.address().port}/`;
 
-  await assert.rejects(use('browser_open', { url: home }), /no signoff for 127\.0\.0\.1/);
+  await assert.rejects(use('browser_open', { url: home }), /no sign-off for 127\.0\.0\.1/);
   grant(ctx, { role: 'ada', capability: 'net.fetch', scope: '127.0.0.1' });
   const read = await use('browser_open', { url: home });
   assert.match(read, /Page: Tea shop[\s\S]*Green tea, 12 EUR/);
@@ -141,7 +141,7 @@ test('the browser itself: pages, redirects, passwords and the live view (needs C
 
   // a granted site that redirects somewhere else may not take the browser there
   asks.length = 0;
-  await assert.rejects(use('browser_click', { id: 2 }), /no signoff for localhost[\s\S]*still on the previous page/);
+  await assert.rejects(use('browser_click', { id: 2 }), /no sign-off for localhost[\s\S]*still on the previous page/);
   assert.deepEqual(asks.map((a) => a.scope), ['localhost']);
   assert.match(await use('browser_read', {}), /Page: Tea shop/, 'and the member is still where it was');
 
@@ -177,7 +177,7 @@ test('net.session and net.act are per site, never for every site, and acting is 
   assert.equal((await call('GET', `${root}/world`)).status === 404 || true, true);
 });
 
-test('signed-in browsing: saved sign-ins, per-site signoffs, and approval before acting (needs Chrome)', { skip: !hub.findChrome() && 'no Chrome or Edge on this computer' }, async (t) => {
+test('signed-in browsing: saved sign-ins, per-site sign-offs, and approval before acting (needs Chrome)', { skip: !hub.findChrome() && 'no Chrome or Edge on this computer' }, async (t) => {
   process.env.TD_BROWSER_ALLOW_PRIVATE = '1';
   const seen = [];
   const page = http.createServer((req, res) => {
@@ -198,7 +198,7 @@ test('signed-in browsing: saved sign-ins, per-site signoffs, and approval before
   const use = (name, args) => hub.callTool(ctx, 'ada', name, args, { onRequest: (a) => asks.push(a) });
   const home = `http://127.0.0.1:${page.address().port}/`;
 
-  // nothing saved yet: a sign-in card is asked for in the chat (the signoff comes with it)
+  // nothing saved yet: a sign-in card is asked for in the chat (the sign-off comes with it)
   await assert.rejects(use('browser_open', { url: home, signed_in: true }), /not signed in to 127\.0\.0\.1 for you yet/);
   assert.deepEqual(asks.map((a) => [a.capability, a.scope, a.signin]), [['net.session', '127.0.0.1', true]]);
   assert.equal(hub.signedInTo(ctx, 'ada', '127.0.0.1'), false);
@@ -211,7 +211,7 @@ test('signed-in browsing: saved sign-ins, per-site signoffs, and approval before
   assert.match(await use('browser_open', { url: home }), /cookie: none/, 'plain browsing never carries the sign-ins');
 
   asks.length = 0;
-  await assert.rejects(use('browser_open', { url: home, signed_in: true }), /no signoff for 127\.0\.0\.1 \(signed in\)/);
+  await assert.rejects(use('browser_open', { url: home, signed_in: true }), /no sign-off for 127\.0\.0\.1 \(signed in\)/);
   assert.deepEqual(asks.map((a) => a.capability), ['net.session'], 'a plain-browsing signoff does not cover signed-in use');
   grant(ctx, { role: 'ada', capability: 'net.session', scope: '127.0.0.1' });
   const signed = await use('browser_open', { url: home, signed_in: true });
@@ -238,7 +238,7 @@ test('signed-in browsing: saved sign-ins, per-site signoffs, and approval before
 
   // a plain page marks nothing as acting
   const plain = await hub.callTool(ctx, 'bo', 'browser_open', { url: home }, { onRequest: () => {} }).catch((e) => e.message);
-  assert.match(plain, /no signoff/, 'another member has no signoffs at all');
+  assert.match(plain, /no sign-off/, 'another member has no sign-offs at all');
 });
 
 test('frames, ads and trackers on a granted page are not loaded, and do not fail the page (needs Chrome)', { skip: !hub.findChrome() && 'no Chrome or Edge on this computer' }, async (t) => {
@@ -250,7 +250,7 @@ test('frames, ads and trackers on a granted page are not loaded, and do not fail
   grant(ctx, { role: 'ada', capability: 'net.fetch', scope: '127.0.0.1' });
   const out = await hub.callTool(ctx, 'ada', 'browser_open', { url: `http://127.0.0.1:${page.address().port}/` }, { onRequest: (a) => asks.push(a) });
   assert.match(out, /Page: Blog[\s\S]*A post/);
-  assert.deepEqual(asks, [], 'an ungranted frame is never a signoff request');
+  assert.deepEqual(asks, [], 'an ungranted frame is never a sign-off request');
 });
 
 test('the sign-in window saves what the CEO signs in to, and can forget it (headless here)', { skip: !hub.findChrome() && 'no Chrome or Edge on this computer' }, async (t) => {
@@ -412,7 +412,7 @@ test('a long redirect chain loads, and a popup\'s first redirect is checked too 
   await hub.callTool(ctx, 'ada', 'browser_open', { url: base });
   await hub.callTool(ctx, 'ada', 'browser_click', { id: 1 }).catch(() => {});
   await new Promise((r) => setTimeout(r, 800));
-  assert.equal(secretHits, 0, 'a popup\'s redirect to a site without a signoff never even reaches that site');
+  assert.equal(secretHits, 0, 'a popup\'s redirect to a site without a sign-off never even reaches that site');
 });
 
 test('the in-app browser frees only the CEO: the member keeps needing signoffs, and keeps its honest name (needs Chrome)', { skip: !hub.findChrome() && 'no Chrome or Edge on this computer' }, async (t) => {
@@ -434,11 +434,11 @@ test('the in-app browser frees only the CEO: the member keeps needing signoffs, 
   await hub.openInteractive(ctx, 'ada', { url: home });
   assert.ok(agents.length && agents.every((ua) => / TeamDrop\/1$/.test(ua)), 'the browser says who it is');
 
-  // the member is still held to its signoffs, even while the CEO's window is open
+  // the member is still held to its sign-offs, even while the CEO's window is open
   assert.match(await hub.callTool(ctx, 'ada', 'browser_read', {}), /\[1\] link "Other host"/);
-  await assert.rejects(hub.callTool(ctx, 'ada', 'browser_click', { id: 1 }), /no signoff for localhost/);
+  await assert.rejects(hub.callTool(ctx, 'ada', 'browser_click', { id: 1 }), /no sign-off for localhost/);
 
-  // the CEO is not: they can go to a site the member holds no signoff for
+  // the CEO is not: they can go to a site the member holds no sign-off for
   const moved = await hub.interact(ctx, 'ada', { type: 'goto', url: `http://localhost:${page.address().port}/two` });
   assert.match(moved.url, /localhost:\d+\/two$/);
 

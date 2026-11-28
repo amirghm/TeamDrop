@@ -1,5 +1,5 @@
 // OpenAI-compatible chat/completions driver (OpenRouter, OpenAI, Ollama, LM Studio, vLLM, Groq, ...).
-// Stateless: the engine sends the thread history. When the crew member has tools (engine/server/agents/tools.mjs)
+// Stateless: the engine sends the thread history. When the teammate has tools (engine/server/agents/tools.mjs)
 // the ENGINE runs the agent loop: model -> tool calls (checked against signoffs) -> results -> model.
 // The API key is an environment variable the CEO names in Settings, or the key itself saved there (see keys.mjs); it is never
 // stored in company files or written into a message.

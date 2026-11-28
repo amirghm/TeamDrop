@@ -1,4 +1,4 @@
-// Large live preview and interactive in-app browser for a crew member.
+// Large live preview and interactive in-app browser for a teammate.
 // View mode shows a big live stream of what the member sees; Interact mode forwards clicks, scroll, typing and
 // navigation straight into their Playwright page (and saves sign-ins to their vault) without opening an external Chrome app.
 import { useEffect, useRef, useState } from 'react';
@@ -176,10 +176,10 @@ export function BrowserModal() {
 
   return (
     <div className="modal-bg" onClick={() => void stopInteractive(true)}>
-      <div className="panel modal browser-modal" role="dialog" aria-label={`${member?.name ?? 'Crew'} browser`} onClick={(e) => e.stopPropagation()}>
+      <div className="panel modal browser-modal" role="dialog" aria-label={`${member?.name ?? 'Team'} browser`} onClick={(e) => e.stopPropagation()}>
         <header className="bm-head">
           <div className="bm-title">
-            <strong>{member?.name ?? 'Crew member'}’s browser</strong>
+            <strong>{member?.name ?? 'Teammate'}’s browser</strong>
             <span className={`chip bm-badge ${interactive ? 'live' : ''}`}>
               {signed ? '🔒 Signed in' : '🌐 Browsing'} · {interactive ? 'Interactive' : 'Preview'}
             </span>
@@ -240,7 +240,7 @@ export function BrowserModal() {
               ref={imgRef}
               className="bm-img"
               src={`data:image/jpeg;base64,${image}`}
-              alt={`${member?.name ?? 'Crew'} browser view`}
+              alt={`${member?.name ?? 'Team'} browser view`}
               draggable={false}
               onClick={onStageClick}
             />

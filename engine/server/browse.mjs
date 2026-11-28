@@ -1,5 +1,5 @@
 // Folder browsing for the CEO's folder picker. Lists folder NAMES only (never file contents), marks which
-// folders a signoff could actually be granted (the capability's never-list and "too broad" rules still apply), and can
+// folders a sign-off could actually be granted (the capability's never-list and "too broad" rules still apply), and can
 // open the operating system's own folder dialog. All options come from packs/core/permissions.yaml > browse.
 import fs from 'node:fs';
 import os from 'node:os';

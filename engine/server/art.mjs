@@ -68,7 +68,7 @@ export function sheetFiles(packs) {
 
 /**
  * The atlas index of a company: { revision, sheets: [{ group, image, frames: { name: {x, y, w, h, kind} } }] }.
- * Characters: the CEO and the companion have their own rows; agents take the agent rows in crew order.
+ * Characters: the CEO and the assistant have their own rows; agents take the agent rows in crew order.
  */
 export function atlasFor(ctx) {
   const cfg = ctx.packs.byKind.default_art?.default_art ?? {};

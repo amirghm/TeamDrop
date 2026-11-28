@@ -1,4 +1,4 @@
-// Crew memory: the notebook a member keeps between chats, the summary of each chat, and the recall tool that looks back
+// Team memory: the notebook a member keeps between chats, the summary of each chat, and the recall tool that looks back
 // at older chats (mocked HTTP, no network).
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -60,14 +60,14 @@ test('a new chat starts with the notebook and the latest other chats; a resumed 
   assert.deepEqual(M.applyMemory(ctx, ada, b.id, { remember: ['x'] }), []);
 });
 
-test('recall finds a member\'s own chats and the party rooms they spoke in, and reads one back', () => {
+test('recall finds a member\'s own chats and the project rooms they spoke in, and reads one back', () => {
   const { ctx, ada, bo } = crew();
   const mine = createThread(ctx, { role: ada, title: 'Newsletter' });
   appendEvent(ctx, mine.id, { type: 'ceo.message', text: 'Write the newsletter about the pricing change' });
   appendEvent(ctx, mine.id, { type: 'agent.text', role: ada, text: 'Here is a draft about the new pricing.' });
   const theirs = createThread(ctx, { role: bo, title: 'Secret pricing' });
   appendEvent(ctx, theirs.id, { type: 'ceo.message', text: 'pricing for Bo only' });
-  const party = P.saveParty(ctx, { name: 'Crew', goal: 'x', members: [bo, ada] });
+  const party = P.saveParty(ctx, { name: 'Team', goal: 'x', members: [bo, ada] });
   const room = P.createPartyChat(ctx, party.id);
   appendEvent(ctx, room.id, { type: 'ceo.message', text: 'Plan the pricing page' });
   appendEvent(ctx, room.id, { type: 'agent.text', role: ada, text: 'I will write the pricing copy.' });
@@ -82,7 +82,7 @@ test('recall finds a member\'s own chats and the party rooms they spoke in, and 
   const read = M.recall(ctx, ada, { chat: room.id });
   assert.match(read, /CEO: Plan the pricing page\n\nYou: I will write the pricing copy\./);
   assert.match(M.recall(ctx, ada, { chat: theirs.id }), /No chat/);
-  assert.ok(!M.recall(ctx, bo, {}).includes(room.id), 'a party room counts once the member spoke in it');
+  assert.ok(!M.recall(ctx, bo, {}).includes(room.id), 'a project room counts once the member spoke in it');
   assert.ok(engineTools({ ctx, role: ada, cwd: ctx.dir }).specs.some((s) => s.function.name === 'recall'), 'API brains get the recall tool');
   assert.deepEqual([kindOf('mcp__ov_browser__recall'), kindOf('td_browser.recall'), targetOf('td_browser.recall', { chat: 'c1' })], ['tool.search', 'tool.search', 'chat c1'], 'recall reads as a search for every brain');
   ctx.interactions.agent.browser = { ...ctx.interactions.agent.browser, enabled: false };

@@ -1,5 +1,5 @@
 # The default theme: the names, words, palette and sounds of a company. A user pack can override any of it
-# (~/.teamdrop/packs or <company>/packs), so the same engine can be a village, a space station or an office.
+# (~/.teamdrop/packs or <company>/packs), so the same engine can dress up any office.
 kind: theme
 id: default
 version: 1
@@ -11,7 +11,7 @@ agent_names: [Mira, Theo, Lena, Omar, Juno, Sana, Felix, Noor, Ravi, Elsa, Kai, 
 agent_voice: "friendly, clear and practical"
 
 buildings:
-  party_hall: Party Hall
+  party_hall: Meeting Room
 
 strings:
   signoff:
@@ -20,14 +20,14 @@ strings:
     allow_always: Always allow
     deny: Refuse
   chat:
-    open_member: "Chat with {name}"            # a member's portrait or name in a party chat
-    open_leader: "Chat with {name} (leader)"   # the same, for the party's leader
+    open_member: "Chat with {name}"            # a member's portrait or name in a project chat
+    open_leader: "Chat with {name} (leader)"   # the same, for the project's leader
   memory:
     noted: Kept in their notebook                # the notes a member added in a reply (shown under it in the chat)
   scripted:
-    companion: "Hi, I am {name}. I have no mind yet, so I can only say this: pick a brain for me in my settings (Claude Code, Codex or any OpenAI-compatible model) and I can really help. Meanwhile, open the Party Hall and form a party."
-    agent: "{name} waves but stays quiet. Pick a brain for {name} in their settings."
-    options: ["Open the Party Hall", "Open Settings"]
+    companion: "Hi, I am {name}. I have no mind yet, so I can only say this: pick a model for me in my settings (Gemini, Claude Code, Codex or any OpenAI-compatible model) and I can really help. Meanwhile, open the Meeting Room and start a project."
+    agent: "{name} waves but stays quiet. Pick a model for {name} in their settings."
+    options: ["Open the Meeting Room", "Open Settings"]
   balloon:
     thinking: "Hmm..."
     tests_pass: "Tests pass!"

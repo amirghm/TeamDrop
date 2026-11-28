@@ -1,5 +1,5 @@
-// One thread (a chat with a crew member, or a party's shared room): the saved events, the live turn, signoff cards,
-// answer options and the composer. In a party room every message shows who said it, like a group chat.
+// One thread (a chat with a teammate, or a project's shared room): the saved events, the live turn, signoff cards,
+// answer options and the composer. In a project room every message shows who said it, like a group chat.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../api';
 import { memberOf, toast, useStore } from '../store';
@@ -72,7 +72,7 @@ export function ThreadView({ wid, tid, canSend = true, placeholder }: { wid: str
       {canSend && !working && lastAgent?.meta?.options?.length > 0 && (
         <div className="options">{lastAgent.meta.options.map((o: string) => <button key={o} className="option" dir="auto" disabled={draft.busy} onClick={() => draft.send(o, true)}>▸ {o}</button>)}</div>
       )}
-      {canSend && <ChatComposer draft={draft} mentionMembers={mentionMembers} placeholder={placeholder ?? (party ? 'Message the party… (@Name picks who answers first, @all asks everyone)' : `Message ${m?.name ?? ''}…`)} working={working} onStop={() => { void api(`/companies/${wid}/threads/${tid}/stop`, { body: {} }).catch((e) => toast({ kind: 'error', title: e.message })); }} {...(party && asksEveryone(draft.text) ? { hint: <div className="composer-hint">@all asks all {members?.length ?? 0} members, one after the other</div> } : {})} {...(!party && thread?.bench ? { hint: <BenchLine wid={wid} thread={thread} begun={events.some((e: any) => e.type === 'ceo.message')} /> } : {})} />}
+      {canSend && <ChatComposer draft={draft} mentionMembers={mentionMembers} placeholder={placeholder ?? (party ? 'Message the project… (@Name picks who answers first, @all asks everyone)' : `Message ${m?.name ?? ''}…`)} working={working} onStop={() => { void api(`/companies/${wid}/threads/${tid}/stop`, { body: {} }).catch((e) => toast({ kind: 'error', title: e.message })); }} {...(party && asksEveryone(draft.text) ? { hint: <div className="composer-hint">@all asks all {members?.length ?? 0} members, one after the other</div> } : {})} {...(!party && thread?.bench ? { hint: <BenchLine wid={wid} thread={thread} begun={events.some((e: any) => e.type === 'ceo.message')} /> } : {})} />}
     </div>
   );
 }

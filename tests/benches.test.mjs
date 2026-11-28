@@ -55,7 +55,7 @@ test('workbenches: a Main bench by default, more on request, one default, each c
   assert.equal((await call('DELETE', `${root}/crew/${a.id}/benches/main`)).status, 400);
   assert.equal((await call('PUT', `${root}/crew/${a.id}/benches/nope`, { name: 'x' })).status, 404);
 
-  // every chat starts on one bench and stays there
+  // every chat starts on one desk and stays there
   const onSite = (await call('POST', `${root}/threads`, { role: a.id, bench: 'website' })).data;
   assert.equal(onSite.bench, 'website');
   const plain = (await call('POST', `${root}/threads`, { role: a.id })).data;
@@ -70,12 +70,12 @@ test('workbenches: a Main bench by default, more on request, one default, each c
   assert.equal((await call('GET', `${root}/threads/${onSite.id}`)).data.thread.bench, 'main');
   assert.equal((await call('PUT', `${root}/threads/${onSite.id}`, { bench: 'nope' })).status, 400, 'only the member\'s own benches');
 
-  // removing a bench: the default falls back to Main
+  // removing a desk: the default falls back to Main
   const gone = await call('DELETE', `${root}/crew/${a.id}/benches/website`);
   assert.deepEqual(gone.data.crew.find((c) => c.id === a.id).benches.map((x) => x.id), ['main']);
 });
 
-// Command signoffs: what the CEO approves must match the next call, and secrets stay out of the card.
+// Command sign-offs: what the CEO approves must match the next call, and secrets stay out of the card.
 test('a refused command becomes a short pattern, a bare program means any arguments, secrets are hidden', async () => {
   const { commandPattern, redact, checkScope, commandMatches } = await import('../engine/server/gate.mjs');
   const { deniedAccess } = await import('../engine/server/agents/drivers/claude.mjs');
@@ -87,8 +87,8 @@ test('a refused command becomes a short pattern, a bare program means any argume
   assert.equal(commandPattern('python3 stats.py --json'), 'python3 stats.py *');
   assert.equal(commandPattern('ls'), 'ls');
   const ask = deniedAccess('Bash', { command: curl, description: 'Swap the refresh token' }, '/tmp');
-  assert.equal(ask.scope, 'curl *', 'the signoff is a pattern that also matches the next call, never a cut-off command line');
-  assert.ok(!/supersecret|1\/\/0gtoken/.test(ask.why), 'secrets never reach the signoff card');
+  assert.equal(ask.scope, 'curl *', 'the sign-off is a pattern that also matches the next call, never a cut-off command line');
+  assert.ok(!/supersecret|1\/\/0gtoken/.test(ask.why), 'secrets never reach the sign-off card');
   assert.match(redact('Authorization: Bearer abc123 x'), /Bearer \S*•••/);
   const ctx = makeCompany();
   assert.equal(checkScope(ctx, 'cmd.run', 'curl'), 'curl *', 'allowing "curl" allows curl with any arguments');

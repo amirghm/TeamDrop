@@ -1,4 +1,4 @@
-// How a crew member's turn reads in the chat, the same for every brain (Claude Code, Codex, API models):
+// How a teammate's turn reads in the chat, the same for every brain (Claude Code, Codex, API models):
 // prose in a bubble (light Markdown), and between the prose a compact activity log of what they did —
 // thinking, a plan, each tool call with its status, time and an expandable result or edit.
 import { Fragment, useMemo, useState } from 'react';
@@ -18,8 +18,8 @@ export type Step =
 const VERB: Record<string, string> = { 'tool.read': 'Read', 'tool.search': 'Search', 'tool.web': 'Web', 'tool.edit': 'Edit', 'tool.write': 'Write', 'tool.run': 'Run' };
 const ENVELOPE = /```td[\s\S]*$/;
 
-/** One turn of a crew member: portrait + interleaved bubbles and activity. */
-/** @Name of a crew member shown in bold, so a hand-over stands out in a group chat. */
+/** One turn of a teammate: portrait + interleaved bubbles and activity. */
+/** @Name of a teammate shown in bold, so a hand-over stands out in a group chat. */
 const boldMentions = (text: string, names: string[]) => names.reduce((t, n) => t.replace(new RegExp(`@${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}_])`, 'giu'), (m) => `**${m}**`), text);
 
 export function AgentTurn({ role, steps, text, mood, did, noted, speaker, job, live, root, thread, mentions }: { role: string; mentions?: string[]; did?: string[]; noted?: string[]; steps?: Step[]; text?: string; mood?: string; speaker?: string; job?: string; live?: boolean; root?: string; thread?: string }) {
@@ -36,7 +36,7 @@ export function AgentTurn({ role, steps, text, mood, did, noted, speaker, job, l
     return out;
   }, [list]);
   const lastIsText = blocks[blocks.length - 1]?.kind === 'text';
-  // in a party room the speaker's name and portrait open that member's own chat (the map's 'talk' path)
+  // in a project room the speaker's name and portrait open that member's own chat (the map's 'talk' path)
   const hint = speaker && memberOf(role) ? str('chat.open_member', { name: speaker }, 'Chat with {name}') : '';
   const open = () => { play('ui.open'); emit('talk', role); };
   const portrait = <Portrait company={company} role={role} size={32} mood={live ? 'thinking' : mood} />;
