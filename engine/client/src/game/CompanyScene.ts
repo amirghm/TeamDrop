@@ -21,6 +21,8 @@ const bodyFont = () => BODY_FONT;
 const T = 16;                 // tile size in texture pixels
 const ZOOM = 3;
 const CEO_SPEED = 92;           // world pixels per second the CEO walks
+/** The CEO is drawn a little bigger than the team (the redrawn art stands a few pixels shorter). */
+const CEO_SIZE = 1.1;
 
 type Mode = 'home' | 'summoned' | 'gather' | 'task';
 type Npc = { homing?: boolean; askFrom?: Mode; mode: Mode; target: { x: number; y: number } | null; rest: number; slot: number; look: string; id: string; sprite: Phaser.GameObjects.Sprite; label: Phaser.GameObjects.Text; mark?: Phaser.GameObjects.Text; building: Phaser.GameObjects.Container; built: boolean; sign: Phaser.GameObjects.Text; home: { x: number; y: number }; data: any; frame: number; dir: Direction; lastX: number; lastY: number; working: boolean; queue?: any[]; wait?: number; base?: Mode; autoHome?: boolean; needs: Needs; seated?: boolean; idleErrand?: boolean; lift?: number; seat?: Pt; sofa?: number; lastActivity?: string; lookUntil?: number; lookDir?: Direction; greetAt?: number; stuckT?: number; chk?: Pt; chkT?: number; ghostUntil?: number; sideUntil?: number; sideVec?: Pt };
@@ -150,9 +152,10 @@ export class CompanyScene extends Phaser.Scene {
 
     // ceo + companion
     const start = this.startPosition && this.walkable(this.startPosition.x, this.startPosition.y) ? this.startPosition : { x: plan.spawn.x * T + 8, y: plan.spawn.y * T };
-    this.player = this.physics.add.sprite(start.x, start.y, 'ceo-down-2').setOrigin(0.5, 1).setScale(this.charScale / CHAR_TEX);
+    this.player = this.physics.add.sprite(start.x, start.y, 'ceo-down-2').setOrigin(0.5, 1).setScale(this.charScale / CHAR_TEX * CEO_SIZE);
     this.player.setCollideWorldBounds(true);
-    (this.player.body as Phaser.Physics.Arcade.Body).setSize(8 * CHAR_TEX / this.charScale, 6 * CHAR_TEX / this.charScale).setOffset((fs.w - 8 * CHAR_TEX / this.charScale) / 2, fs.h - 8 * CHAR_TEX / this.charScale);   // the collision box stays the size of a tile-sized walker
+    const box = CHAR_TEX / (this.charScale * CEO_SIZE);
+    (this.player.body as Phaser.Physics.Arcade.Body).setSize(8 * box, 6 * box).setOffset((fs.w - 8 * box) / 2, fs.h - 8 * box);   // the collision box stays the size of a tile-sized walker
     this.physics.add.collider(this.player, this.solids);
     const helperAt = this.post ?? { x: this.player.x - 14, y: this.player.y - 26 };
     this.helper = this.add.sprite(helperAt.x, helperAt.y, 'companion-down-2').setOrigin(0.5, 1).setScale(this.charScale / CHAR_TEX * (this.companionForm === 'creature' ? BEE_SCALE : 1)).setDepth(5000).setInteractive({ cursor: 'pointer' });
@@ -582,7 +585,7 @@ export class CompanyScene extends Phaser.Scene {
    */
   squash(target: Phaser.GameObjects.Sprite, factor: number, duration: number, extra: Partial<Phaser.Types.Tweens.TweenBuilderConfig> = {}) {
     if (target === this.helper) return;
-    const normal = this.charScale / CHAR_TEX;
+    const normal = this.charScale / CHAR_TEX * (target === this.player ? CEO_SIZE : 1);
     (target.getData('squash') as Phaser.Tweens.Tween | undefined)?.remove();
     target.setScale(normal);
     const tween = this.tweens.add({ ...extra, targets: target, scaleY: normal * factor, duration, yoyo: true,

@@ -58,8 +58,8 @@ export const FURNITURE = [
   { kind: 'pictures', x: 35, y: 4, w: 9, h: 2 },
   { kind: 'sofa', x: 36, y: 6, w: 8, h: 2, id: 'sofa' },
   { kind: 'sofa', x: 42, y: 8, w: 2, h: 3 },          // the sofa's short arm ends at y 11.2; rows 11-12 stay open: the way from the rug to the coffee bar
-  { kind: 'table', x: 38, y: 9, w: 3, h: 2, id: 'coffee_table' },
-  { kind: 'lamp', x: 34, y: 10, w: 2, h: 1 },          // only the lamp's foot: its shade hangs over the entrance
+  { kind: 'table', x: 38, y: 9, w: 3, h: 3, id: 'coffee_table' },      // painted to y 11.5 (its legs): the block reaches y 12, so nobody stands on its front edge
+  { kind: 'lamp', x: 34, y: 9, w: 1, h: 1 },           // only the floor lamp's pole (painted x 34.9, y 8-10.0): the way stays open over its shade (the bookshelf corner is behind it) and under its base (y 10.1-10.6) toward the armchair
   { kind: 'armchair', x: 35, y: 11, w: 2, h: 3 },     // painted from x 34.8 to 37.3 and y 10.7 (its back) to 13.8; column 37 stays open: the way between it and the coffee table (painted from x 37.7)
   { kind: 'catbed', x: 42, y: 13, w: 2, h: 1, id: 'cat_bed' },   // painted from y 12.5 to 14.2
   // the coffee bar: someone stands in the narrow strip left of it (x 44.5) and looks at the machine, or at the cups and the dripper below it
