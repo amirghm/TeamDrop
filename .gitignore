@@ -12,7 +12,10 @@ engine/client/dist/
 # private planning notes
 HACKATHON.md
 packs/core/art/default/*-guide.png
-# art in progress: the current sheets are still largely the placeholder art, and the drawing tool reads it.
-# Remove these lines only in the commit that adds fully new sheets.
+# art in progress: the ui, world and buildings sheets are still placeholder art (kept out of the repo, so a clone cannot run
+# the game until they are replaced). Remove this line only in the commit that adds fully new sheets.
 packs/core/art/default/*.png
+# the characters and their portraits are redrawn for TeamDrop (tools/character-office.mjs, tools/portrait-office.mjs)
+!packs/core/art/default/characters.png
+!packs/core/art/default/portraits.png
 tools/draw-office-art.mjs
