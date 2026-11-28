@@ -60,7 +60,7 @@ export const FURNITURE = [
   { kind: 'sofa', x: 42, y: 8, w: 2, h: 3 },          // the sofa's short arm ends at y 11.2; rows 11-12 stay open: the way from the rug to the coffee bar
   { kind: 'table', x: 38, y: 9, w: 3, h: 2, id: 'coffee_table' },
   { kind: 'lamp', x: 34, y: 10, w: 2, h: 1 },          // only the lamp's foot: its shade hangs over the entrance
-  { kind: 'armchair', x: 35, y: 11, w: 3, h: 3 },     // painted from y 10.7 (its back) to 13.8
+  { kind: 'armchair', x: 35, y: 11, w: 2, h: 3 },     // painted from x 34.8 to 37.3 and y 10.7 (its back) to 13.8; column 37 stays open: the way between it and the coffee table (painted from x 37.7)
   { kind: 'catbed', x: 42, y: 13, w: 2, h: 1, id: 'cat_bed' },   // painted from y 12.5 to 14.2
   // the coffee bar: someone stands in the narrow strip left of it (x 44.5) and looks at the machine, or at the cups and the dripper below it
   { kind: 'bar', x: 45, y: 7, w: 2, h: 7, id: 'coffee_bar', uses: [{ stand: { x: 44.5, y: 8.8 }, look: { x: 46, y: 8.8 } }, { stand: { x: 44.5, y: 11.3 }, look: { x: 46, y: 11.3 } }] },
