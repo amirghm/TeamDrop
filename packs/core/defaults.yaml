@@ -1,0 +1,7 @@
+# Engine-wide defaults.
+kind: defaults
+version: 1
+home:
+  env: TEAMDROP_HOME
+  fallback: "~/.teamdrop"             # companies and user packs live here, never in the repo
+theme: default                         # the theme a new company wears

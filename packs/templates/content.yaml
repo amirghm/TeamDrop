@@ -1,0 +1,13 @@
+kind: template
+id: content
+label: Content studio
+order: 2
+description: Ideas, drafts and edits for posts, videos or newsletters.
+crew:
+  - { job: Researcher, function: "Finds topics, facts and angles worth writing about." }
+  - { job: Writer,     function: "Drafts posts, scripts and newsletters in the CEO's voice." }
+  - { job: Editor,     function: "Tightens drafts, fixes tone and checks facts." }
+parties:                         # starter parties; members are the crew above, by position
+  - name: Content crew
+    goal: "One finished post, ready to publish: find the topic, write it, edit it."
+    members: [0, 1, 2]

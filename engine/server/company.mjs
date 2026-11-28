@@ -1,0 +1,203 @@
+// A company: one folder in <home>/companies/<id>/ with company.yaml (name, what it is for, the crew, settings), plus the
+// files the engine keeps beside it (grants.yaml, threads/, parties/, saves/, workbenches/, houses/). The context below is what
+// every other module reads: packs, the company document, the crew as plain member views, and the map plan.
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import spawn from 'cross-spawn';
+import YAML from 'yaml';
+import { loadPacks, packRoots, homeDir, readYaml, REPO, resolveTheme } from '../../tools/lib/packs.mjs';
+import { planScenery, newSeed } from '../../tools/lib/scenery.mjs';
+import { addCliDirs } from '../../tools/lib/cli-path.mjs';
+import { checkProject } from './benches.mjs';
+import { DATA_SCHEMA, isNewer, migrateDoc, newerMessage, schemaOf } from './schema.mjs';
+
+const core = loadPacks([path.join(REPO, 'packs', 'core')]);
+addCliDirs(core.byKind.providers?.providers?.bin_dirs);
+export const HOME = process.env.TEAMDROP_HOME ? path.resolve(process.env.TEAMDROP_HOME) : homeDir(core.byKind.defaults?.defaults);
+const companiesDir = () => path.join(HOME, 'companies');
+export const allPacks = () => loadPacks(packRoots(HOME));
+
+const bad = (msg, status = 400) => { throw Object.assign(new Error(msg), { status }); };
+const str = (v, n) => (typeof v === 'string' ? v.trim().slice(0, n) : '');
+export const slug = (s) => String(s ?? '').toLowerCase().normalize('NFKD').replace(/[^\w\s-]/g, '').trim().replace(/[\s_]+/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '').slice(0, 40);
+
+// ---------- providers on this machine ----------
+let detectedCache = null;
+/** Agent CLIs found on this machine (providers.yaml > drivers.<driver>.detect). Cached; `force` probes again. */
+export function detected(force = false) {
+  if (detectedCache && !force) return detectedCache;
+  const pack = allPacks().byKind.providers?.providers ?? {};
+  addCliDirs(pack.bin_dirs);
+  detectedCache = [];
+  for (const [id, p] of Object.entries(pack.providers ?? {})) {
+    const probe = Object.values(p.drivers ?? {}).find((d) => d?.detect)?.detect;
+    if (!probe) continue;
+    const r = spawn.sync(String(probe[0]), probe.slice(1).map(String), { encoding: 'utf8', timeout: 5000 });
+    if (r.status === 0) detectedCache.push({ id, label: p.label, version: String(r.stdout || r.stderr).trim().split('\n')[0] });
+  }
+  return detectedCache;
+}
+
+/** The message the CEO copies to an AI that was not found, so it can add itself in a user pack (providers.yaml > add_yourself). */
+export function addYourselfMessage() {
+  const pack = allPacks().byKind.providers?.providers ?? {};
+  const platform = { win32: 'Windows', darwin: 'macOS', linux: 'Linux' }[process.platform] ?? process.platform;
+  const known = Object.entries(pack.providers ?? {}).filter(([, p]) => p.drivers?.cli?.detect)
+    .map(([id, p]) => `${id}: ${p.label}, looks for "${p.drivers.cli.detect[0]}"${p.models?.source === 'command' ? ` and lists models with models.command ${JSON.stringify(p.models.command)}` : ''}`).join('; ');
+  const vars = { platform, packs_dir: path.join(HOME, 'packs').split(path.sep).join('/'), found: detected().map((d) => d.label).join(', ') || 'none', known };
+  return String(pack.add_yourself ?? '').replace(/\{(\w+)\}/g, (all, k) => vars[k] ?? all);
+}
+
+// ---------- listing and loading ----------
+export function listCompanies() {
+  if (!fs.existsSync(companiesDir())) return [];
+  return fs.readdirSync(companiesDir()).filter((id) => fs.existsSync(path.join(companiesDir(), id, 'company.yaml'))).map((id) => {
+    const w = readYaml(path.join(companiesDir(), id, 'company.yaml'));
+    return { id, name: w.name, about: w.about, created_at: w.created_at, ...(isNewer(w) ? { newer: true } : {}) };
+  }).sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
+}
+
+/** The plain view of one crew member that every module uses. */
+function memberView(m, order, packs, theme, doc) {
+  const role = m.role === 'companion' ? 'companion' : 'agent';
+  const def = packs.byKind.role?.[role] ?? {};
+  return {
+    id: m.id, role, order,
+    name: m.name || (role === 'companion' ? theme.companion?.name : null) || m.id,
+    job: m.job || def.job || '',
+    function: m.function || '',
+    avatar: m.avatar ? String(m.avatar).replace(/^portrait_/, '') : null,
+    voice: m.personality || (role === 'companion' ? theme.companion?.voice_style : theme.agent_voice) || 'a friendly voice',
+    look: role === 'companion' ? { form: m.form ?? theme.companion?.form ?? 'creature', species: m.species ?? theme.companion?.species ?? 'helper' } : null,
+    brain: m.brain ?? null,
+    benches: m.benches ?? [], default_bench: m.default_bench ?? 'main',
+    prompt: def.prompt ?? 'You are {name}.',
+    model_tier: def.model_tier ?? 'balanced',
+    home: m.home ?? `${m.name ?? m.id}'s house`,
+    company: doc.name,
+  };
+}
+
+const cache = new Map();
+export function companyCtx(id, { fresh = false } = {}) {
+  if (!/^[a-z0-9][a-z0-9-]{0,60}$/.test(String(id))) bad('bad company id');
+  const dir = path.join(companiesDir(), id);
+  if (!fs.existsSync(path.join(dir, 'company.yaml'))) bad('company not found', 404);
+  if (!fresh && cache.has(id)) return cache.get(id);
+  const packs = loadPacks(packRoots(HOME, dir));
+  let doc = readYaml(path.join(dir, 'company.yaml'));
+  if (isNewer(doc)) bad(newerMessage(doc), 409);       // never read or change data from a newer TeamDrop
+  if (doc.schema !== DATA_SCHEMA) { migrateOne(id); doc = readYaml(path.join(dir, 'company.yaml')); }   // a company copied in while the app runs
+  const theme = resolveTheme(packs.byKind, doc.theme ?? packs.byKind.defaults?.defaults?.theme ?? 'default') ?? {};
+  const crew = (doc.crew ?? []).map((m, i) => memberView(m, i, packs, theme, doc));
+  const ctx = {
+    home: HOME, id, dir, packs, doc, theme, crew,
+    interactions: packs.byKind.interactions?.interactions ?? {},
+    providers: packs.byKind.providers?.providers?.providers ?? {},
+    member: (mid) => crew.find((c) => c.id === mid) ?? null,
+    companionId: crew.find((c) => c.role === 'companion')?.id ?? null,
+  };
+  ctx.scenery = () => (ctx._plan ??= planOf(ctx));
+  cache.set(id, ctx);
+  return ctx;
+}
+
+/** Edit company.yaml through a function, then reload the context. */
+export function saveCompany(ctx, mutate) {
+  const file = path.join(ctx.dir, 'company.yaml');
+  const doc = readYaml(file);
+  mutate(doc);
+  writeDoc(ctx.dir, doc);
+  cache.delete(ctx.id);
+  return companyCtx(ctx.id);
+}
+/** company.yaml is written to a temporary file and renamed, so a crash or a full disk never leaves half a file. */
+const writeDoc = (dir, doc) => {
+  const file = path.join(dir, 'company.yaml'), tmp = `${file}.tmp-${process.pid}`;
+  fs.writeFileSync(tmp, `# An TeamDrop company. Edit freely while the game is closed.\n${YAML.stringify(doc)}`);
+  fs.renameSync(tmp, file);
+};
+
+/**
+ * Bring one company up to the current data format: its company.yaml is copied to <company>/backups/ first, then migrated.
+ * A company from a newer TeamDrop is left exactly as it is. Returns what happened.
+ */
+function migrateOne(id) {
+  const dir = path.join(companiesDir(), id), file = path.join(dir, 'company.yaml');
+  const doc = readYaml(file);
+  if (isNewer(doc)) return { id, status: 'newer', schema: schemaOf(doc) };
+  if (doc.schema === DATA_SCHEMA) return { id, status: 'current' };
+  const from = schemaOf(doc), steps = migrateDoc(doc);
+  fs.mkdirSync(path.join(dir, 'backups'), { recursive: true });
+  const backup = path.join(dir, 'backups', `company-schema${from}-${new Date().toISOString().replace(/[:.]/g, '-')}.yaml`);
+  fs.copyFileSync(file, backup);
+  writeDoc(dir, doc);
+  return { id, status: 'migrated', from, to: DATA_SCHEMA, steps: steps.map((m) => m.note), backup };
+}
+
+/** Run at start-up: every company on disk, once. A company that cannot be migrated is reported and left alone. */
+export function migrateCompanies() {
+  if (!fs.existsSync(companiesDir())) return [];
+  return fs.readdirSync(companiesDir()).filter((id) => fs.existsSync(path.join(companiesDir(), id, 'company.yaml'))).map((id) => {
+    try { return migrateOne(id); } catch (e) { return { id, status: 'error', error: e.message }; }
+  }).filter((r) => r.status !== 'current');
+}
+
+/** The map: houses for every agent around the plaza, seeded so two companies differ. */
+function planOf(ctx) {
+  const defs = ctx.packs.byKind.scenery?.scenery ?? {};
+  return planScenery(defs, { seed: ctx.doc.seed ?? ctx.id, mood: ctx.doc.mood ?? 'auto', biome: ctx.doc.biome ?? 'auto', homes: ctx.crew.filter((c) => c.role !== 'companion').length });
+}
+
+// ---------- the crew ----------
+const BRAIN = (b) => (b && typeof b === 'object' ? { provider: str(b.provider, 40) || 'none', ...(str(b.model, 120) ? { model: str(b.model, 120) } : {}), ...(str(b.name, 40) ? { name: str(b.name, 40) } : {}) } : undefined);
+/** A clean crew member from client input (name, job, description, personality, brain, folder). */
+export function cleanMember(input, taken, role = 'agent') {
+  const name = str(input.name, 40);
+  if (!name) bad('a crew member needs a name');
+  let id = slug(name) || role, n = 1;
+  while (taken.has(id)) id = `${slug(name) || role}-${++n}`;
+  taken.add(id);
+  const m = { id, role, name };
+  if (str(input.job, 40)) m.job = str(input.job, 40);
+  if (str(input.function, 400)) m.function = str(input.function, 400);
+  if (str(input.personality, 200)) m.personality = str(input.personality, 200);
+  if (str(input.avatar, 40)) m.avatar = str(input.avatar, 40).replace(/^portrait_/, '');
+  if (role === 'companion') { m.form = ['robot', 'creature', 'person'].includes(input.form) ? input.form : 'creature'; if (m.form === 'creature') m.species = slug(input.species) || 'helper'; }
+  const brain = BRAIN(input.brain); if (brain) m.brain = brain;
+  return m;
+}
+
+// ---------- creating a company ----------
+/**
+ * Found a company from the onboarding form: { name, about, template, project, companion: {name, form, species, brain}, crew: [{name, job, function}], brain }.
+ * `project` is an existing folder the crew works on together; without one the company gets its own <company>/project.
+ * The template adds its starter parties (members point at crew members by their index in the template's crew).
+ */
+export function createCompany(input) {
+  const packs = allPacks();
+  const theme = resolveTheme(packs.byKind, packs.byKind.defaults?.defaults?.theme ?? 'default') ?? {};
+  const name = str(input.name, 60);
+  if (!name) bad('give your company a name');
+  const template = packs.byKind.template?.[input.template] ?? packs.byKind.template?.blank ?? { crew: [], parties: [] };
+  let id = slug(name) || 'company', n = 1;
+  fs.mkdirSync(companiesDir(), { recursive: true });
+  while (fs.existsSync(path.join(companiesDir(), id))) id = `${slug(name) || 'company'}-${++n}`;
+  const project = input.project ? checkProject({ packs, dir: path.join(companiesDir(), id) }, String(input.project).trim()) : null;
+  const taken = new Set(['ceo']);
+  const brain = BRAIN(input.brain);
+  const companion = cleanMember({ ...theme.companion, ...(input.companion ?? {}), brain: input.companion?.brain ?? brain }, taken, 'companion');
+  // `slot` = the member's index in the template's crew, so starter parties still find them after edits in the form
+  const given = Array.isArray(input.crew) ? input.crew : (template.crew ?? []).map((c, i) => ({ ...c, name: theme.agent_names?.[i], slot: i }));
+  const bySlot = new Map();
+  const crew = given.slice(0, 30).filter((c) => str(c?.name, 40)).map((c) => { const m = cleanMember({ brain, ...c }, taken); if (Number.isInteger(c.slot)) bySlot.set(c.slot, m.id); return m; });
+  const dir = path.join(companiesDir(), id);
+  fs.mkdirSync(path.join(dir, 'workbenches'), { recursive: true });
+  if (!project) fs.mkdirSync(path.join(dir, 'project'), { recursive: true });
+  const doc = { id, name, about: str(input.about, 400), ...(project ? { project } : {}), template: template.id ?? 'blank', theme: theme.id ?? 'default', seed: newSeed(), created_at: new Date().toISOString(), schema: DATA_SCHEMA, crew: [companion, ...crew] };
+  writeDoc(dir, doc);
+  return { id, starters: (template.parties ?? []).map((p) => ({ name: p.name, goal: p.goal, members: (p.members ?? []).map((i) => bySlot.get(i)).filter(Boolean) })) };
+}
+
+export const newId = () => crypto.randomUUID();

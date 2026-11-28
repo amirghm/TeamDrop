@@ -1,0 +1,49 @@
+{
+  "name": "teamdrop",
+  "version": "0.1.0",
+  "description": "Drop a link. Get a team. Paste your company's website and meet a team of real AI agents that fits it, in an office in your brand's colors.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "node engine/dev.mjs",
+    "build": "vite build --config engine/client/vite.config.mjs",
+    "start": "node engine/server/index.mjs",
+    "validate": "node tools/td.mjs validate",
+    "typecheck": "tsc -p engine/client/tsconfig.json --noEmit",
+    "test": "node --test tests/*.test.mjs"
+  },
+  "dependencies": {
+    "@fontsource/jetbrains-mono": "5.3.0",
+    "@fontsource/lexend": "5.3.0",
+    "@fontsource/tiny5": "5.3.0",
+    "cross-spawn": "7.0.6",
+    "phaser": "4.2.1",
+    "playwright-core": "1.65.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-markdown": "^10.1.0",
+    "rehype-highlight": "^7.0.2",
+    "remark-gfm": "^4.0.1",
+    "ws": "^8.18.0",
+    "yaml": "2.6.1"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.3.8"
+  },
+  "keywords": [
+    "ai-agents",
+    "agent-team",
+    "gemini",
+    "tavily",
+    "gradium",
+    "vonage",
+    "phaser"
+  ]
+}

@@ -1,0 +1,76 @@
+# Permissions ("Signoffs"). Every crew member starts with NOTHING: an empty workbench inside the
+# company folder and the ability to talk. Anything else is a grant the CEO approves in the game.
+#
+# Flow: a crew member calls the engine tool `request_access(capability, scope, reason)` -> the game shows
+# a Signoff dialog (who, what, exact scope, why, risk) -> ceo picks one of `answers` -> the grant is
+# stored in <company>/grants.yaml and enforced by the engine on every tool call (and by the agent CLI's
+# own sandbox flags as a second layer). CEOs can review and revoke signoffs any time (Settings > Signoffs).
+kind: permissions
+version: 1
+
+answers:                               # `label` is the neutral text; a theme can reword it through signoff.<label_key>
+  - { id: once,    label_key: signoff.allow_once,    label: "Allow once",         hint: "this one time only" }
+  - { id: session, label_key: signoff.allow_session, label: "Allow this session", hint: "until the game closes" }
+  - { id: always,  label_key: signoff.allow_always,  label: "Always allow",       hint: "until you revoke it" }
+  - { id: deny,    label_key: signoff.deny,          label: "Refuse",             hint: "nothing is granted" }
+
+# The folder picker the CEO uses whenever a signoff names a folder (answering a
+# request). Only folder names are listed, never file contents; folders on a capability's never-list can't be chosen.
+browse:
+  hide_dotfolders: true
+  max_entries: 400
+  native_dialog: true                  # also offer the operating system's own folder dialog where there is one
+  roots:
+    - { name: Home,      path: "~" }
+    - { name: Desktop,   path: "~/Desktop" }
+    - { name: Documents, path: "~/Documents" }
+    - { name: Projects,  path: "~/Projects" }
+    - { name: Code,      path: "~/code" }
+    - { name: Dev,       path: "~/dev" }
+    - { name: Downloads, path: "~/Downloads" }
+
+defaults:
+  unknown_capability: deny
+  expire_always_after_days: null      # null = never; a company can set e.g. 90
+  ask_timeout_seconds: 300            # unanswered request = deny
+  audit_log: true                     # every call, allowed or denied, goes to <company>/audit.log
+
+capabilities:
+  fs.read:
+    label: "read files in"                 # "<name> asks to <label> <scope>"
+    risk: low
+    scope: path                       # absolute path or glob; must be inside a folder the CEO picked
+    never: ["~/.ssh/**", "~/.aws/**", "~/.config/**/token*", "**/*.p8", "**/*.pem", "**/.env*", "<company>/houses/**"]
+  fs.write:
+    label: "change files in"                 # "<name> asks to <label> <scope>"
+    risk: medium
+    scope: path
+    never: ["~/.ssh/**", "<company>/grants.yaml", "<company>/houses/**"]
+  cmd.run:
+    label: "run the command"                 # "<name> asks to <label> <scope>"
+    risk: high
+    scope: command                    # exact program + argument pattern, e.g. "ffmpeg *" or "python3 /path/stats.py --json"
+    max_seconds: 600
+    never: ["sudo *", "rm -rf *", "curl * | sh", "* > /dev/*"]
+  net.fetch:
+    label: "visit websites at"                 # "<name> asks to <label> <scope>"
+    risk: medium
+    scope: domain                     # e.g. "api.example.com", "*" means open web search
+  net.session:
+    label: "browse signed in as you at"        # the CEO signs in themselves (Settings > Signed-in browsing); members never see passwords
+    risk: high
+    scope: domain                     # one site, e.g. "youtube.com"; never "*"
+  net.act:
+    label: "act as you (post, send, buy, delete) at"
+    risk: high
+    scope: domain
+    seal: every_time                  # never "always": the CEO approves this time or for the session
+  net.cli:
+    label: "let its own commands reach the internet"   # a sandboxed CLI brain (Codex): its shell gets the whole network
+    risk: high
+    scope: any                        # always "*": Codex's sandbox opens the network for every site or for none
+    seal: every_time                  # never "always": with secrets in its environment, a networked shell can send them anywhere
+  secret.use:
+    label: "use the secret"             # from the member's vault; the CEO adds secrets in the member's settings
+    risk: high
+    scope: name                       # a secret name like "YT_CLIENT_SECRET"; the value is never shown in the chat
