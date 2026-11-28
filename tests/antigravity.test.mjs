@@ -87,6 +87,22 @@ test('a failed agy run throws an error when no response text was emitted', async
   await assert.rejects(run({ system: 's', prompt: 'p', cwd: dir, onEvent() {} }), /authentication required/);
 });
 
+test('a backend hiccup ("empty conversation id") is retried before the CEO sees an error', async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'agy-retry-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const count = path.join(dir, 'count');
+  const ok = JSON.stringify({ event: 'result', result: { status: 'SUCCESS', conversation_id: 'c2', response: 'Fine now' } });
+  const bad = JSON.stringify({ event: 'result', result: { status: 'ERROR', error: 'failed to start conversation: backend returned an empty conversation id' } });
+  fs.writeFileSync(path.join(dir, 'agy'),
+    `#!/bin/sh\nn=$(cat ${count} 2>/dev/null || echo 0)\nn=$((n+1))\necho $n > ${count}\nif [ $n -lt 2 ]; then echo '${bad}'; else echo '${ok}'; fi\n`, { mode: 0o755 });
+  const old = process.env.PATH;
+  process.env.PATH = `${dir}${path.delimiter}${old}`;
+  t.after(() => { process.env.PATH = old; });
+  const r = await run({ system: 's', prompt: 'p', cwd: dir, onEvent() {} });
+  assert.equal(r.text, 'Fine now');
+  assert.equal(fs.readFileSync(count, 'utf8').trim(), '2', 'it ran twice');
+});
+
 test('runner dispatches antigravity teammates and persists the conversation id', async (t) => {
   const bin = path.join(home, 'agy-bin');
   fs.mkdirSync(bin, { recursive: true });

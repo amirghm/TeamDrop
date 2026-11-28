@@ -47,56 +47,68 @@ export async function run({ bin = 'agy', system, prompt, sessionId, cwd, addDirs
   }
   const allDirs = mcpDir ? [...addDirs, mcpDir] : addDirs;
 
+  // the CLI's backend sometimes answers a new conversation with nothing ("empty conversation id"): that is a hiccup, not an answer,
+  // so a turn that has produced nothing yet is started again (a few times) before the CEO ever sees an error
+  const HICCUP = /empty conversation id|failed to start conversation/i;
   try {
-    await runJsonLines({
-      cmd: bin,
-      args: argsFor({ system, prompt, sessionId, model, addDirs: allDirs, writable, settingsFile }),
-      cwd,
-      env,
-      signal,
-      onLine: (line) => {
-        const m = line[line.event] ?? line;
-        if (m.conversation_id) sid = m.conversation_id;
+    for (let attempt = 0; ; attempt++) {
+      let error = null;
+      try {
+        await runJsonLines({
+          cmd: bin,
+          args: argsFor({ system, prompt, sessionId, model, addDirs: allDirs, writable, settingsFile }),
+          cwd,
+          env,
+          signal,
+          onLine: (line) => {
+            const m = line[line.event] ?? line;
+            if (m.conversation_id) sid = m.conversation_id;
 
-        if (line.event === 'step_update') {
-          if (m.step_type === 'agent_response' && m.text_delta) {
-            text += m.text_delta;
-            onEvent({ type: 'delta', text: m.text_delta });
-          } else if (m.step_type === 'tool' || m.step_type === 'subagent') {
-            const id = `agy-${m.step_index}`;
-            const info = m.tool_info ?? m.tool_call ?? m.subagent ?? {};
-            const rawName = info.name ?? info.tool_name ?? m.tool_name ?? info.subagent_name ?? m.step_type;
-            const params = info.parameters ?? {};
-            const isMcp = rawName === 'call_mcp_tool' && params.ServerName && params.ToolName;
-            const name = isMcp ? `${params.ServerName}.${params.ToolName}` : rawName;
-            const target = isMcp
-              ? (params.ServerName === mcp?.name ? targetOf(params.ToolName, params.Arguments ?? {}) : str(params.Arguments ?? '').slice(0, 240))
-              : str(info.arguments ?? info.parameters ?? info.task_description ?? '').slice(0, 240);
-            if (!open.has(id)) {
-              open.add(id);
-              onEvent({ type: 'tool', id, kind: kindOf(name), name, target });
+            if (line.event === 'step_update') {
+              if (m.step_type === 'agent_response' && m.text_delta) {
+                text += m.text_delta;
+                onEvent({ type: 'delta', text: m.text_delta });
+              } else if (m.step_type === 'tool' || m.step_type === 'subagent') {
+                const id = `agy-${m.step_index}`;
+                const info = m.tool_info ?? m.tool_call ?? m.subagent ?? {};
+                const rawName = info.name ?? info.tool_name ?? m.tool_name ?? info.subagent_name ?? m.step_type;
+                const params = info.parameters ?? {};
+                const isMcp = rawName === 'call_mcp_tool' && params.ServerName && params.ToolName;
+                const name = isMcp ? `${params.ServerName}.${params.ToolName}` : rawName;
+                const target = isMcp
+                  ? (params.ServerName === mcp?.name ? targetOf(params.ToolName, params.Arguments ?? {}) : str(params.Arguments ?? '').slice(0, 240))
+                  : str(info.arguments ?? info.parameters ?? info.task_description ?? '').slice(0, 240);
+                if (!open.has(id)) {
+                  open.add(id);
+                  onEvent({ type: 'tool', id, kind: kindOf(name), name, target });
+                }
+                if (m.state === 'DONE' || m.state === 'ERROR') {
+                  const errMsg = typeof info.error === 'object' && info.error !== null ? (info.error.message ?? JSON.stringify(info.error)) : info.error;
+                  onEvent({
+                    type: 'tool_result',
+                    id,
+                    ok: m.state !== 'ERROR' && info.error == null,
+                    name,
+                    target,
+                    output: str(errMsg ?? info.output ?? info.result ?? '').slice(0, 4000),
+                  });
+                }
+              }
+            } else if (line.event === 'result') {
+              if (['ERROR', 'INVALID', 'CANCELED'].includes(m.status)) {
+                failed = str(m.error) || `Antigravity ended with ${m.status}`;
+              } else if (m.response) {
+                final = m.response;
+              }
             }
-            if (m.state === 'DONE' || m.state === 'ERROR') {
-              const errMsg = typeof info.error === 'object' && info.error !== null ? (info.error.message ?? JSON.stringify(info.error)) : info.error;
-              onEvent({
-                type: 'tool_result',
-                id,
-                ok: m.state !== 'ERROR' && info.error == null,
-                name,
-                target,
-                output: str(errMsg ?? info.output ?? info.result ?? '').slice(0, 4000),
-              });
-            }
-          }
-        } else if (line.event === 'result') {
-          if (['ERROR', 'INVALID', 'CANCELED'].includes(m.status)) {
-            failed = str(m.error) || `Antigravity ended with ${m.status}`;
-          } else if (m.response) {
-            final = m.response;
-          }
-        }
-      },
-    });
+          },
+        });
+      } catch (e) { error = e; }
+      const message = error?.message ?? (failed && !text && !final ? failed : '');
+      if (!(HICCUP.test(message) && !text && !final && !open.size && attempt < 3 && !signal?.aborted)) { if (error) throw error; break; }
+      failed = '';
+      await new Promise((r) => setTimeout(r, 1200 * (attempt + 1)));
+    }
   } finally {
     if (mcpDir) fs.rmSync(mcpDir, { recursive: true, force: true });
   }
