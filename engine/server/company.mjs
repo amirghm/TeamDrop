@@ -193,7 +193,9 @@ export function cleanMember(input, taken, role = 'agent') {
 
 // ---------- creating a company ----------
 /**
- * Found a company from the onboarding form: { name, about, template, project, companion: {name, form, species, brain}, crew: [{name, job, function}], brain }.
+ * Found a company: { name, website, about, slogan, mission, brand, template, project, companion: {name, form, species, brain},
+ *   crew: [{name, job, function, personality}], projects: [{name, goal, members: [crew index]}], brain }.
+ * `projects` (a draft read from the website) replaces the template's starter projects.
  * `project` is an existing folder the team works on together; without one the company gets its own <company>/project.
  * The template adds its starter projects (members point at teammates by their index in the template's crew).
  */
@@ -211,7 +213,8 @@ export function createCompany(input) {
   const brain = BRAIN(input.brain);
   const companion = cleanMember({ ...theme.companion, ...(input.companion ?? {}), brain: input.companion?.brain ?? brain }, taken, 'companion');
   // `slot` = the member's index in the template's crew, so starter projects still find them after edits in the form
-  const given = Array.isArray(input.crew) ? input.crew : (template.crew ?? []).map((c, i) => ({ ...c, name: theme.agent_names?.[i], slot: i }));
+  const own = Array.isArray(input.projects);
+  const given = Array.isArray(input.crew) ? input.crew.map((c, i) => (own && !Number.isInteger(c?.slot) ? { ...c, slot: i } : c)) : (template.crew ?? []).map((c, i) => ({ ...c, name: theme.agent_names?.[i], slot: i }));
   const bySlot = new Map();
   const crew = given.slice(0, 30).filter((c) => str(c?.name, 40)).map((c) => { const m = cleanMember({ brain, ...c }, taken); if (Number.isInteger(c.slot)) bySlot.set(c.slot, m.id); return m; });
   const dir = path.join(companiesDir(), id);
@@ -219,7 +222,7 @@ export function createCompany(input) {
   if (!project) fs.mkdirSync(path.join(dir, 'project'), { recursive: true });
   const doc = { id, name, about: '', ...cleanProfile(input), ...(project ? { project } : {}), template: template.id ?? 'blank', theme: theme.id ?? 'default', seed: newSeed(), created_at: new Date().toISOString(), schema: DATA_SCHEMA, crew: [companion, ...crew] };
   writeDoc(dir, doc);
-  return { id, starters: (template.parties ?? []).map((p) => ({ name: p.name, goal: p.goal, members: (p.members ?? []).map((i) => bySlot.get(i)).filter(Boolean) })) };
+  return { id, starters: (own ? input.projects.slice(0, 4) : (template.parties ?? [])).map((p) => ({ name: p.name, goal: p.goal, members: (p.members ?? []).map((i) => bySlot.get(i)).filter(Boolean) })) };
 }
 
 export const newId = () => crypto.randomUUID();

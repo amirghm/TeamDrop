@@ -1,5 +1,6 @@
 // TeamDrop local server. Binds to 127.0.0.1 only; every API call and the WebSocket need the per-launch token
 // (injected into the page it serves), and Host must be localhost (DNS-rebinding guard).
+import './env-init.mjs';
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -8,6 +9,8 @@ import { pipeline } from 'node:stream/promises';
 import { WebSocketServer } from 'ws';
 import { HOME, allPacks, listCompanies, companyCtx, saveCompany, createCompany, cleanMember, cleanProfile, detected, migrateCompanies, addYourselfMessage } from './company.mjs';
 import { atlasFor, sheetImage } from './art.mjs';
+import { readSite } from './site.mjs';
+import { designCompany } from './designer.mjs';
 import { listThreads, createThread, deleteThread, getThread, updateThread, readEvents, appendEvent, accessMessage } from './threads.mjs';
 import { runTurn, stopTurn, stopAllTurns, activeTurnCount, brainOf, isWorking, requestAccess, openSignoffs } from './agents/runner.mjs';
 import { openShared } from './party-files.mjs';
@@ -107,6 +110,15 @@ route('GET', '/api/art/:sheet', ({ p, res }) => {
   if (!image) fail('unknown sheet', 404);
   res.writeHead(200, { 'content-type': 'image/png', 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff' });
   res.end(image);
+});
+
+// drop a link: read the company's website and let Gemini draft the company (profile, team, starter projects).
+// Nothing is saved: the client shows the draft, then founds the company with POST /api/companies.
+route('POST', '/api/drop', async ({ req }) => {
+  const b = await body(req);
+  const site = await readSite(b.website);
+  const draft = await designCompany(site);
+  return { site: { url: site.url, host: site.host, title: site.title, logo: site.logo, image: site.image }, draft };
 });
 
 // companies
