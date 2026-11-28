@@ -1,0 +1,13 @@
+node_modules/
+.DS_Store
+# companies and secrets never live in the repo (they are in $TEAMDROP_HOME, ~/.teamdrop by default)
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+.teamdrop-dev.json
+.claude/
+engine/client/dist/
+# private planning notes
+HACKATHON.md
