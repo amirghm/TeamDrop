@@ -22,7 +22,7 @@ const T = 16;                 // tile size in texture pixels
 const ZOOM = 3;
 
 type Mode = 'home' | 'summoned' | 'gather' | 'task';
-type Npc = { homing?: boolean; askFrom?: Mode; mode: Mode; target: { x: number; y: number } | null; rest: number; slot: number; look: string; id: string; sprite: Phaser.GameObjects.Sprite; label: Phaser.GameObjects.Text; mark?: Phaser.GameObjects.Text; building: Phaser.GameObjects.Container; built: boolean; sign: Phaser.GameObjects.Text; home: { x: number; y: number }; data: any; frame: number; dir: Direction; lastX: number; lastY: number; working: boolean; queue?: any[]; wait?: number; base?: Mode; autoHome?: boolean; needs: Needs; seated?: boolean; idleErrand?: boolean; lift?: number };
+type Npc = { homing?: boolean; askFrom?: Mode; mode: Mode; target: { x: number; y: number } | null; rest: number; slot: number; look: string; id: string; sprite: Phaser.GameObjects.Sprite; label: Phaser.GameObjects.Text; mark?: Phaser.GameObjects.Text; building: Phaser.GameObjects.Container; built: boolean; sign: Phaser.GameObjects.Text; home: { x: number; y: number }; data: any; frame: number; dir: Direction; lastX: number; lastY: number; working: boolean; queue?: any[]; wait?: number; base?: Mode; autoHome?: boolean; needs: Needs; seated?: boolean; idleErrand?: boolean; lift?: number; seat?: Pt };
 
 export class CompanyScene extends Phaser.Scene {
   company: any;
@@ -395,13 +395,15 @@ export class CompanyScene extends Phaser.Scene {
     // higher, so the back covers them from the chest down and their head and shoulders show above it
     const art = this.deskArt(desk, i), chair = art?.cell.chair;
     const bx = chair ? art!.left + (chair.x + chair.w / 2) * art!.scale : desk.seat.x * T + 8;
-    const by = chair ? art!.top + (chair.y + chair.h * 0.72) * art!.scale : desk.seat.y * T + 12, lift = chair ? chair.h * 0.3 * art!.scale : 0;
+    const by = chair ? art!.top + (chair.y + chair.h * 0.72) * art!.scale : desk.seat.y * T + 12, lift = chair ? chair.h * 0.12 * art!.scale : 0;
+    // they sit only to work: between tasks they stand beside their chair (home), in front of the desk's corner
+    const seat = { x: bx, y: by }, stand = { x: bx + 20, y: by + 8 };
     const building = this.add.container(0, 0).setDepth(by - 1);
     const sign = this.add.text((desk.x + desk.w / 2) * T, desk.y * T - 8, '', this.labelStyle(pal, 6)).setOrigin(0.5).setDepth(9999);
-    const sprite = this.add.sprite(bx, by, `npc-${c.id}-down-2`).setOrigin(0.5, 1).setScale(this.charScale / CHAR_TEX).setDepth(by).setInteractive({ cursor: 'pointer' });
+    const sprite = this.add.sprite(bx + 20, by + 8, `npc-${c.id}-down-2`).setOrigin(0.5, 1).setScale(this.charScale / CHAR_TEX).setDepth(by + 8).setInteractive({ cursor: 'pointer' });
     sprite.on('pointerdown', (p: Phaser.Input.Pointer) => { if (!this.isOnCanvas(p)) return; this.tryTalk(c.id); });
-    const label = this.add.text(bx, by + 2, '', this.labelStyle(pal, 6)).setOrigin(0.5, 0).setDepth(9999);
-    this.npcs.set(c.id, { mode: 'home', target: null, rest: 1500 + (i * 977) % 3000, slot: i, id: c.id, look: JSON.stringify(c.look ?? null), sprite, label, building, built: true, sign, home: { x: bx, y: by }, data: c, frame: 2, dir: 'up', lastX: bx, lastY: by, working: false, needs: freshNeeds(), lift });
+    const label = this.add.text(bx + 20, by + 10, '', this.labelStyle(pal, 6)).setOrigin(0.5, 0).setDepth(9999);
+    this.npcs.set(c.id, { mode: 'home', target: null, rest: 1500 + (i * 977) % 3000, slot: i, id: c.id, look: JSON.stringify(c.look ?? null), sprite, label, building, built: true, sign, home: stand, seat, data: c, frame: 2, dir: 'down', lastX: stand.x, lastY: stand.y, working: false, needs: freshNeeds(), lift });
   }
 
   addHome(c: any, slot: { x: number; y: number }, pal: any, i: number) {
@@ -551,8 +553,9 @@ export class CompanyScene extends Phaser.Scene {
   }
   setWorking(role: string, working: boolean) {
     const member = this.npcs.get(role); if (member) member.working = working;
+    if (this.deskScreens.has(role)) this.screenOf(role).dirty = true;      // the monitors wake up (or go to the screensaver)
     // work comes first: a teammate on a break (an idle errand) goes straight back to the desk
-    if (member && working && member.mode === 'task' && member.base === 'home' && member.idleErrand) { member.queue = []; member.mode = 'home'; member.base = undefined; member.idleErrand = false; member.target = { ...member.home }; member.homing = true; }
+    if (member && working && member.mode === 'task' && member.base === 'home' && member.idleErrand) { member.queue = []; member.mode = 'home'; member.base = undefined; member.idleErrand = false; member.target = { ...(member.seat ?? member.home) }; member.homing = true; }
     this.resetRotation(role);
   }
   /** Only one tilt per member; every swing starts and ends upright. */
@@ -833,7 +836,7 @@ export class CompanyScene extends Phaser.Scene {
   /** Is a point on a desk chair (in the office)? Routes go around other people's chairs. */
   onChair(x: number, y: number) {
     if (this.plan?.kind !== 'office') return false;
-    for (const n of this.npcs.values()) if (Math.abs(x - n.home.x) < 16 && y > n.home.y - 18 && y < n.home.y + 14) return true;
+    for (const n of this.npcs.values()) if (n.seat && Math.abs(x - n.seat.x) < 16 && y > n.seat.y - 18 && y < n.seat.y + 14) return true;
     return false;
   }
   /** The nearest point someone can stand on, searching outward from `p` (below it first: in front of a desk or a sofa). */
@@ -1183,12 +1186,14 @@ export class CompanyScene extends Phaser.Scene {
     for (const n of this.npcs.values()) {
       const dp = Phaser.Math.Distance.Between(this.player.x, this.player.y, n.sprite.x, n.sprite.y);
       const office = this.plan.kind === 'office', atDesk = Math.hypot(n.sprite.x - n.home.x, n.sprite.y - n.home.y) < 1.5;
-      const busy = n.mode === 'home' && dp < 30 * sp && !n.homing && !atDesk;   // standing by the CEO, unless sent home
+      const atSeat = !!n.seat && Math.hypot(n.sprite.x - n.seat.x, n.sprite.y - n.seat.y) < 1.5;
+      const busy = n.mode === 'home' && dp < 30 * sp && !n.homing && !atDesk && !atSeat;   // standing by the CEO, unless sent home
       decay(n.needs, dt, n.working);
       if (n.queue?.length || n.mode === 'task') this.tickTask(n, dt);
       if (n.mode === 'summoned' && !n.askFrom && (dp > 40 * sp || justStopped)) n.target = this.spotFor(n);
-      // working: back to the desk to sit and type
-      if (office && n.working && n.mode === 'home' && !atDesk && !n.target) { n.target = { ...n.home }; n.homing = true; }
+      // working: to the desk, sit down and type; done: get up and stand beside the chair
+      if (office && n.seat && n.working && n.mode === 'home' && !atSeat && !n.target) { n.target = { ...n.seat }; n.homing = true; }
+      if (office && n.seat && !n.working && n.mode === 'home' && atSeat && !n.target) n.target = { ...n.home };
       if (!n.target && n.mode === 'home' && !busy && !n.working) {
         n.rest -= dt;
         if (n.rest <= 0) {
@@ -1197,7 +1202,7 @@ export class CompanyScene extends Phaser.Scene {
           else if (!atDesk) { n.target = { ...n.home }; n.homing = true; }
           else {
             // idle at the desk: see to a need (a coffee, the sofa, the fish, a chat with a colleague at their desk)
-            const partners = [...this.npcs.values()].filter((o) => o !== n && o.mode === 'home' && !o.working && o.seated).map((o) => o.id);
+            const partners = [...this.npcs.values()].filter((o) => o !== n && o.mode === 'home' && !o.working && !o.target && Math.hypot(o.sprite.x - o.home.x, o.sprite.y - o.home.y) < 1.5).map((o) => o.id);
             const next = nextActivity(n.needs, { partners });
             if (next) { this.runCommands(n.id, next.steps); n.idleErrand = true; }
           }
@@ -1214,12 +1219,13 @@ export class CompanyScene extends Phaser.Scene {
       n.dir = walking ? movementDirection(mx, my, n.dir)
         : table ? movementDirection((table.x + table.w / 2) * T - n.sprite.x, (table.y + table.h / 2) * T - n.sprite.y, n.dir)
         : dp < 30 * sp ? movementDirection(this.player.x - n.sprite.x, this.player.y - n.sprite.y, n.dir) : n.dir;
-      // in the office a teammate at the desk sits on the chair, facing the screens; typing while working
-      n.seated = office && n.mode === 'home' && !n.target && !walking && atDesk;
+      // in the office a working teammate sits on the chair, facing the screens and typing; idle at the desk they face the room
+      n.seated = office && n.mode === 'home' && !n.target && !walking && atSeat;
       if (n.seated) n.dir = 'up';
+      else if (office && atDesk && !walking && dp >= 30 * sp && n.mode === 'home') n.dir = 'down';
       const f = n.seated ? (n.working ? walkFrame(this.walkT, 230) : IDLE_FRAME) : n.working || walking ? walkFrame(this.walkT, 140) : IDLE_FRAME;
       n.frame = f; n.sprite.setTexture(`npc-${n.id}-${n.dir}-${f}`).setDepth(n.sprite.y);
-      // seated: drawn higher on the chair; typing: the head nods a little with the keys
+      // seated: drawn a little up on the chair; typing: the head nods a little with the keys
       const up = n.seated ? (n.lift ?? 0) + (n.working && f % 2 ? 0.8 : 0) : 0;
       n.sprite.setOrigin(0.5, 1 + up / Math.max(1, n.sprite.displayHeight));
       n.lastX = n.sprite.x; n.lastY = n.sprite.y;
