@@ -13,6 +13,7 @@ export function Hud({ onExit }: { onExit: () => void }) {
         <button type="button" className="hud-profile" title="Edit your profile" onClick={() => open('settings')}><Portrait role="ceo" size={40} /></button>
         <div>
           <div className="hud-title"><span className="ellip" dir="auto">{company.company.name}</span></div>
+          {company.company.slogan && <div className="hud-sub hud-slogan"><span className="ellip" dir="auto">{company.company.slogan}</span></div>}
           <div className="hud-sub"><span className="ellip" dir="auto">{company.profile?.name || 'You'}</span><small className="hud-rank"> · CEO</small></div>
         </div>
       </div>

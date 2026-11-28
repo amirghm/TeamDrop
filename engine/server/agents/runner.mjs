@@ -49,6 +49,20 @@ export function brainOf(ctx, id) {
   return { provider: b.provider, driver, spec, bin: spec.detect?.[0] ? String(spec.detect[0]) : undefined, model: b.model || inst.models?.[tier] || p?.models?.tiers?.[tier], cfg: (({ key, missing }) => ({ ...inst, api_key: key ?? undefined, key_missing: missing ?? undefined }))(keyFor(ctx, inst)), label: p?.label ?? b.provider };
 }
 
+/** What every teammate knows about the company they work for (the company profile). */
+export function companyContext(doc) {
+  const brand = doc.brand ?? {};
+  const lines = [
+    doc.about && `What it does: ${doc.about}`,
+    doc.slogan && `Slogan: ${doc.slogan}`,
+    doc.mission && `Mission: ${doc.mission}`,
+    doc.website && `Website: ${doc.website}`,
+    brand.voice && `Brand voice: ${brand.voice}`,
+    brand.colors?.length && `Brand colors: ${brand.colors.join(', ')}`,
+  ].filter(Boolean);
+  return lines.length ? `About ${doc.name}:\n${lines.map((l) => `- ${l}`).join('\n')}\nKeep your work true to this company: its product, its customers and its voice.` : `${doc.name} has not described itself yet. Ask the CEO what the company does when it matters.`;
+}
+
 function systemPrompt(ctx, id, benchId, scope = {}, threadId = null) {
   const m = ctx.member(id);
   const crew = ctx.crew.filter((c) => c.id !== id).map((c) => `${c.name} (${c.job}${c.function ? `: ${c.function}` : ''})`).join('; ') || 'nobody yet';
@@ -60,7 +74,7 @@ function systemPrompt(ctx, id, benchId, scope = {}, threadId = null) {
   const benchNote = mine.length ? `Your desks (you can read and change files on all of them, in any chat): ${mine.map((b) => `${b.name} (${b.path})`).join('; ')}. This chat's active workbench is ${active.name} (${active.path}): start there and put new files there unless the CEO says otherwise.` : '';
   const signoffs = grantsOf(ctx, id).map((g) => `${g.capability} ${g.scope}`).join('; ') || 'none';
   const env = ctx.interactions.envelope ?? {};
-  return [base, profileContext(ctx.home), memoryContext(ctx, id, threadId), benchNote, `Your sign-offs (access): ${signoffs}. You have no other access; if you need more, ask for it in the "access" list so the CEO can grant it.`,
+  return [base, companyContext(ctx.doc), profileContext(ctx.home), memoryContext(ctx, id, threadId), benchNote, `Your sign-offs (access): ${signoffs}. You have no other access; if you need more, ask for it in the "access" list so the CEO can grant it.`,
     env.instructions ?? '', vaultHelp(ctx, id), commandHelp(ctx, id, scope)].filter(Boolean).join('\n\n');
 }
 

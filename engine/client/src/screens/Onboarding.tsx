@@ -1,9 +1,10 @@
-// Founding a company: one short form. Name it, say what it is for, pick its shared drive (the one place the whole team
+// Founding a company: one short form. Name it, describe it (the company profile), pick its shared drive (the one place the whole team
 // works on), pick a start (a team and a starter project), name your assistant and pick the brain everyone thinks with.
 // Everything can be changed later in the game.
 import { useEffect, useState } from 'react';
 import { api } from '../api';
 import { play } from '../audio/sfx';
+import { CompanyProfileFields, emptyProfile } from '../ui/CompanyProfile';
 
 type Agent = { name: string; job: string; function: string; slot?: number };
 
@@ -11,7 +12,7 @@ export function Onboarding({ boot, onDone, onCancel }: { boot: any; onDone: (id:
   const templates: any[] = boot.templates;
   const names: string[] = boot.theme.agent_names ?? [];
   const [name, setName] = useState('');
-  const [about, setAbout] = useState('');
+  const [profile, setProfile] = useState(emptyProfile());
   const [template, setTemplate] = useState(templates[0]?.id ?? 'blank');
   const [crew, setCrew] = useState<Agent[]>([]);
   const [companion, setCompanion] = useState({ name: boot.theme.companion?.name ?? 'Dot', form: boot.theme.companion?.form ?? 'creature', species: boot.theme.companion?.species ?? 'helper' });
@@ -33,7 +34,7 @@ export function Onboarding({ boot, onDone, onCancel }: { boot: any; onDone: (id:
   const found = async () => {
     setBusy(true); setError('');
     try {
-      const r = await api('/companies', { body: { name, about, template, crew, companion, brain: { provider: brain }, project: ownFolder ? project : null } });
+      const r = await api('/companies', { body: { name, ...profile, template, crew, companion, brain: { provider: brain }, project: ownFolder ? project : null } });
       play('trial.passed'); onDone(r.id);
     } catch (e: any) { setError(e.message); play('ui.error'); } finally { setBusy(false); }
   };
@@ -44,12 +45,13 @@ export function Onboarding({ boot, onDone, onCancel }: { boot: any; onDone: (id:
 
         <section>
           <label>Name<input className="field" dir="auto" autoFocus value={name} maxLength={60} placeholder="e.g. Lantern Tea Co." onChange={(e) => setName(e.target.value)} /></label>
-          <label>What is it for?<textarea className="field" dir="auto" rows={2} value={about} maxLength={400} placeholder="The project, company or activity your team works on. Every teammate reads this." onChange={(e) => setAbout(e.target.value)} /></label>
+          <CompanyProfileFields value={profile} onChange={setProfile} />
+          <p className="muted small">Every teammate reads this.</p>
         </section>
 
         <section>
           <h3>Shared drive</h3>
-          <p className="muted small">The one folder the whole team works on. Everyone can read it; changing files in it needs your sign-off. Each member also gets a desk of their own, and a private house for their keys.</p>
+          <p className="muted small">The one folder the whole team works on. Everyone can read it; changing files in it needs your sign-off. Each teammate also gets a desk of their own, and a private locker for their keys.</p>
           <label className="radio"><input type="radio" name="project" checked={!ownFolder} onChange={() => setOwnFolder(false)} /> A new folder inside the company</label>
           <label className="radio"><input type="radio" name="project" checked={ownFolder} onChange={() => setOwnFolder(true)} /> A folder on this computer (a repo, a shared drive…)</label>
           {ownFolder && (

@@ -610,3 +610,9 @@ select.field.small { padding-right: 26px; }
 .agent-balloon.speech:hover { outline: none; }
 @keyframes speech-in { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .agent-balloon.speech { animation: none; } }
+/* the company profile's brand colors */
+.brand-colors { display: grid; gap: 4px; }
+.brand-colors .row { gap: 6px; align-items: center; }
+.brand-color { display: inline-flex; align-items: center; gap: 2px; }
+.brand-color input[type="color"] { width: 34px; height: 28px; padding: 0; border: 2px solid var(--ink); background: none; cursor: pointer; }
+.hud-slogan { font-style: italic; }

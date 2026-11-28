@@ -1,6 +1,7 @@
 // Company settings: name and purpose, model endpoints (OpenAI-compatible; the key is read from an environment variable
 // you name, never stored), the shared drive, the desks folder, the sign-offs you granted, and sound.
 import { IconButton } from './IconButton';
+import { CompanyProfileFields, profileOf } from './CompanyProfile';
 import { useEffect, useState } from 'react';
 import { api } from '../api';
 import { emit, setState, toast, useStore } from '../store';
@@ -20,7 +21,7 @@ export function Settings() {
   const wid = useStore((s) => s.companyId)!;
   const company = useStore((s) => s.company);
   const [s, setS] = useState<any>(null);
-  const [w, setW] = useState({ name: company.company.name, about: company.company.about });
+  const [w, setW] = useState({ name: company.company.name, ...profileOf(company.company) });
   const [profile, setProfile] = useState({ name: company.profile?.name ?? '', about: company.profile?.about ?? '' });
   const [saving, setSaving] = useState(false);
   useEffect(() => { api(`/companies/${wid}/settings`).then(setS).catch((e) => toast({ kind: 'error', title: e.message })); }, [wid]);
@@ -57,9 +58,10 @@ export function Settings() {
         <p className="muted small">Shared across your companies in this data folder. Your team uses this as context when you work together.</p>
         <h3>Company</h3>
         <label>Name<input className="field" dir="auto" value={w.name} maxLength={60} onChange={(e) => setW({ ...w, name: e.target.value })} /></label>
-        <label>What it is for<textarea className="field" dir="auto" rows={2} value={w.about} maxLength={400} placeholder="The project, company or activity this company runs. Every teammate reads this." onChange={(e) => setW({ ...w, about: e.target.value })} /></label>
+        <CompanyProfileFields value={w} onChange={(next) => setW({ ...w, ...next })} />
+        <p className="muted small">Every teammate reads this.</p>
 
-        <h3>Brains</h3>
+        <h3>Models</h3>
         <p className="muted">Found on this computer: {s.detected.map((d: any) => d.label).join(', ') || 'no agent CLI'} <button className="link" onClick={async () => { const d = await api('/detect', { body: {} }).catch(() => null); if (d) setS({ ...s, detected: d }); }}>look again</button>. Pick each member's brain in their settings (⚙).</p>
         <AddYourBrain onFound={(d) => setS({ ...s, detected: d })} />
         <h4>Model endpoints (OpenAI-compatible)</h4>

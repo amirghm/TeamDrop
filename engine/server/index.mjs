@@ -6,7 +6,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { pipeline } from 'node:stream/promises';
 import { WebSocketServer } from 'ws';
-import { HOME, allPacks, listCompanies, companyCtx, saveCompany, createCompany, cleanMember, detected, migrateCompanies, addYourselfMessage } from './company.mjs';
+import { HOME, allPacks, listCompanies, companyCtx, saveCompany, createCompany, cleanMember, cleanProfile, detected, migrateCompanies, addYourselfMessage } from './company.mjs';
 import { atlasFor, sheetImage } from './art.mjs';
 import { listThreads, createThread, deleteThread, getThread, updateThread, readEvents, appendEvent, accessMessage } from './threads.mjs';
 import { runTurn, stopTurn, stopAllTurns, activeTurnCount, brainOf, isWorking, requestAccess, openSignoffs } from './agents/runner.mjs';
@@ -52,7 +52,7 @@ function companyView(ctx) {
   const scenery = k.scenery?.scenery ?? {};
   const profile = readProfile(HOME);
   return {
-    company: { id: ctx.id, name: ctx.doc.name, about: ctx.doc.about ?? '', project: (({ path: p, chosen, exists }) => ({ path: p, chosen, exists }))(projectOf(ctx)) },
+    company: { id: ctx.id, name: ctx.doc.name, about: ctx.doc.about ?? '', slogan: ctx.doc.slogan ?? '', mission: ctx.doc.mission ?? '', website: ctx.doc.website ?? '', brand: ctx.doc.brand ?? {}, project: (({ path: p, chosen, exists }) => ({ path: p, chosen, exists }))(projectOf(ctx)) },
     profile,
     crew: ctx.crew.map((c) => {
       const b = brainOf(ctx, c.id);
@@ -118,12 +118,12 @@ route('POST', '/api/companies', async ({ req }) => {
 });
 route('GET', '/api/companies/:id/company', ({ p }) => companyView(W(p)));
 route('PUT', '/api/companies/:id', async ({ p, req }) => {
-  const b = await body(req), ctx = W(p);
+  const b = await body(req), ctx = W(p), profile = cleanProfile(b);
   const folder = b.bench_base === undefined ? undefined : b.bench_base ? checkBench(ctx, String(b.bench_base).trim()) : null;
   const project = b.project === undefined ? undefined : b.project ? checkProject(ctx, String(b.project).trim()) : null;
   const next = saveCompany(ctx, (d) => {
     if (trim(b.name, 60)) d.name = trim(b.name, 60);
-    if (b.about !== undefined) d.about = trim(b.about, 400) ?? '';
+    Object.assign(d, profile);
     if (folder !== undefined) { if (folder) d.benches = { base: folder }; else delete d.benches; }
     if (project !== undefined) { if (project) d.project = project; else delete d.project; }
   });

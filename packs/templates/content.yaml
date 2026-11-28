@@ -8,6 +8,6 @@ crew:
   - { job: Writer,     function: "Drafts posts, scripts and newsletters in the CEO's voice." }
   - { job: Editor,     function: "Tightens drafts, fixes tone and checks facts." }
 parties:                         # starter projects; members are the team above, by position
-  - name: Content crew
+  - name: Content team
     goal: "One finished post, ready to publish: find the topic, write it, edit it."
     members: [0, 1, 2]

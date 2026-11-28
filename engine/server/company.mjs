@@ -20,6 +20,28 @@ export const allPacks = () => loadPacks(packRoots(HOME));
 
 const bad = (msg, status = 400) => { throw Object.assign(new Error(msg), { status }); };
 const str = (v, n) => (typeof v === 'string' ? v.trim().slice(0, n) : '');
+
+/**
+ * The company profile, cleaned: what it does (`about`), its slogan, mission and website, and its brand (colors, voice,
+ * logo). Only the fields given are returned, so a partial update leaves the others alone; an empty string clears one.
+ */
+export function cleanProfile(input = {}) {
+  const out = {};
+  const url = (v) => { const s = str(v, 300); if (!s) return ''; const u = /^https?:\/\//i.test(s) ? s : `https://${s}`; try { const p = new URL(u); return /^https?:$/.test(p.protocol) && p.hostname.includes('.') ? p.href : bad(`not a website: ${s}`); } catch { return bad(`not a website: ${s}`); } };
+  if (input.about !== undefined) out.about = str(input.about, 400);
+  if (input.slogan !== undefined) out.slogan = str(input.slogan, 120);
+  if (input.mission !== undefined) out.mission = str(input.mission, 400);
+  if (input.website !== undefined) out.website = url(input.website);
+  if (input.brand !== undefined) {
+    const b = input.brand ?? {}, brand = {};
+    const colors = (Array.isArray(b.colors) ? b.colors : []).map((c) => String(c).trim().toLowerCase()).filter((c) => /^#[0-9a-f]{6}$/.test(c));
+    if (colors.length) brand.colors = [...new Set(colors)].slice(0, 6);
+    if (str(b.voice, 200)) brand.voice = str(b.voice, 200);
+    if (b.logo) brand.logo = url(b.logo);
+    out.brand = brand;
+  }
+  return out;
+}
 export const slug = (s) => String(s ?? '').toLowerCase().normalize('NFKD').replace(/[^\w\s-]/g, '').trim().replace(/[\s_]+/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '').slice(0, 40);
 
 // ---------- providers on this machine ----------
@@ -54,7 +76,7 @@ export function listCompanies() {
   if (!fs.existsSync(companiesDir())) return [];
   return fs.readdirSync(companiesDir()).filter((id) => fs.existsSync(path.join(companiesDir(), id, 'company.yaml'))).map((id) => {
     const w = readYaml(path.join(companiesDir(), id, 'company.yaml'));
-    return { id, name: w.name, about: w.about, created_at: w.created_at, ...(isNewer(w) ? { newer: true } : {}) };
+    return { id, name: w.name, about: w.about, slogan: w.slogan ?? '', created_at: w.created_at, ...(isNewer(w) ? { newer: true } : {}) };
   }).sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
 }
 
@@ -195,7 +217,7 @@ export function createCompany(input) {
   const dir = path.join(companiesDir(), id);
   fs.mkdirSync(path.join(dir, 'workbenches'), { recursive: true });
   if (!project) fs.mkdirSync(path.join(dir, 'project'), { recursive: true });
-  const doc = { id, name, about: str(input.about, 400), ...(project ? { project } : {}), template: template.id ?? 'blank', theme: theme.id ?? 'default', seed: newSeed(), created_at: new Date().toISOString(), schema: DATA_SCHEMA, crew: [companion, ...crew] };
+  const doc = { id, name, about: '', ...cleanProfile(input), ...(project ? { project } : {}), template: template.id ?? 'blank', theme: theme.id ?? 'default', seed: newSeed(), created_at: new Date().toISOString(), schema: DATA_SCHEMA, crew: [companion, ...crew] };
   writeDoc(dir, doc);
   return { id, starters: (template.parties ?? []).map((p) => ({ name: p.name, goal: p.goal, members: (p.members ?? []).map((i) => bySlot.get(i)).filter(Boolean) })) };
 }
