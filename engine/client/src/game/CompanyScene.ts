@@ -56,6 +56,7 @@ export class CompanyScene extends Phaser.Scene {
   get space(): number { return Math.max(1, 1 + (this.charScale - 1) * 0.75); }
   walkTo: { x: number; y: number } | null = null;
   /** The CEO's clicked walk: the route's turns still to reach, and how long the CEO has been stuck on the way. */
+  logoImg: HTMLImageElement | null = null;
   walkPath: Pt[] = []; walkStuck = 0; playerNav?: NavigationGrid;
   /** The secretary walks routes like a teammate (moveMember), through this stand-in. */
   helperWalker: { id: string; sprite: Phaser.GameObjects.Sprite; target: Pt | null } | null = null; helperRetry = 0;
@@ -99,7 +100,7 @@ export class CompanyScene extends Phaser.Scene {
   create() {
     this.labelDirection = document.createElement('bdi');
     this.npcs.clear(); this.routes.clear(); this.unsub = []; this.near = null; this.walkTo = null; this.homeRects = []; this.barriers.clear(); this.helperTask = null; this.helperReturn = false;
-    this.navigation = undefined; this.playerNav = undefined; this.deskScreens.clear(); this.peek = null; this.screenClock = 0; this.sofaTaken = []; this.walkPath = []; this.helperWalker = null; this.routeJobs.clear(); this.failedRoutes.clear(); this.ceoMoving = false;
+    this.navigation = undefined; this.playerNav = undefined; this.logoImg = null; this.deskScreens.clear(); this.peek = null; this.screenClock = 0; this.sofaTaken = []; this.walkPath = []; this.helperWalker = null; this.routeJobs.clear(); this.failedRoutes.clear(); this.ceoMoving = false;
     this.companionOffset = undefined;
     this.playerDir = this.companionDir = 'down';
     this.atlasRev = generatedRevision();
@@ -330,6 +331,7 @@ export class CompanyScene extends Phaser.Scene {
       if (!this.sys?.isActive?.()) return;
       if (this.textures.exists('company-logo')) this.textures.remove('company-logo');
       this.textures.addImage('company-logo', img);
+      this.logoImg = img;      // the monitors' screensaver shows it too
       const k = badge / Math.max(img.width, img.height);
       plate.clear().fillStyle(0xffffff, 1).fillRoundedRect(bx - badge / 2, mid - badge / 2, badge, badge, 4);
       initial.destroy();
@@ -1043,7 +1045,7 @@ export class CompanyScene extends Phaser.Scene {
       if (st.dirty || !st.feed) { st.feed = feedOf(st.steps, st.working || !!this.npcs.get(role)?.working); st.dirty = false; }
       st.slots.forEach((s, j) => {
         const view = viewFor(st.feed, st.browser, j, st.slots.length);
-        paintScreen(s.tex.getContext(), s.tex.width, s.tex.height, view, st.feed, st.browser, { t, brand, initial });
+        paintScreen(s.tex.getContext(), s.tex.width, s.tex.height, view, st.feed, st.browser, { t, brand, initial, logo: this.logoImg, slot: j });
         s.tex.refresh();
       });
     }
@@ -1053,7 +1055,7 @@ export class CompanyScene extends Phaser.Scene {
       const st = this.screenOf(pk.role), n = this.npcs.get(pk.role);
       const view = st.browser?.active ? 'browser' : st.feed?.working ? 'terminal' : 'idle';
       const ctx = pk.tex.getContext(), w = pk.tex.width, h = pk.tex.height;
-      paintScreen(ctx, w, h, view, st.feed, st.browser, { t, brand, initial, big: true });
+      paintScreen(ctx, w, h, view, st.feed, st.browser, { t, brand, initial, big: true, logo: this.logoImg });
       if (view === 'idle' && n) {
         // between tasks the big screen shows how they are doing: their needs
         const needs: Array<[string, number]> = [['☕ coffee', n.needs.thirst], ['⚡ energy', n.needs.energy], ['🎲 fun', n.needs.fun], ['💬 company', n.needs.social]];

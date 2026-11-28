@@ -54,7 +54,7 @@ const wrap = (ctx: CanvasRenderingContext2D, text: string, width: number) => {
 };
 
 /** Paint one screen. `t` (ms) animates the cursor and the screensaver; `big` is the readable peek. */
-export function paintScreen(ctx: CanvasRenderingContext2D, w: number, h: number, view: View, feed: ScreenFeed | undefined, browser: BrowserView, opts: { t: number; brand: string; initial: string; big?: boolean }) {
+export function paintScreen(ctx: CanvasRenderingContext2D, w: number, h: number, view: View, feed: ScreenFeed | undefined, browser: BrowserView, opts: { t: number; brand: string; initial: string; big?: boolean; logo?: HTMLImageElement | null; slot?: number }) {
   const { t, brand, big } = opts, pad = big ? 14 : 3, fs = big ? 13 : Math.max(5, Math.round(h / 9)), lh = Math.round(fs * 1.35);
   ctx.save(); ctx.clearRect(0, 0, w, h);
   if (view === 'browser' && browser) {
@@ -65,11 +65,21 @@ export function paintScreen(ctx: CanvasRenderingContext2D, w: number, h: number,
     ctx.fillStyle = '#dfe1e6'; ctx.fillRect(0, 0, w, bar);
     if (big) { ctx.fillStyle = '#fff'; ctx.fillRect(10, 5, w - 20, bar - 10); ctx.fillStyle = '#333'; ctx.font = `12px ${MONO}`; ctx.textBaseline = 'middle'; ctx.fillText(browser.url.slice(0, 80), 16, bar / 2); }
   } else if (view === 'idle') {
-    // the screensaver: the brand colour, softly moving, with the company's initial drifting across
+    // the screensaver: the brand colour, softly moving, with the company's logo (its initial, until the logo is there) drifting
+    // across; each monitor of a desk drifts on its own path (`slot`), so two screens never show the same picture
     const g = ctx.createLinearGradient(0, 0, w, h); g.addColorStop(0, '#11131a'); g.addColorStop(1, brand);
     ctx.globalAlpha = 0.55 + 0.15 * Math.sin(t / 1800); ctx.fillStyle = g; ctx.fillRect(0, 0, w, h); ctx.globalAlpha = 1;
-    ctx.fillStyle = 'rgba(255,255,255,0.75)'; ctx.font = `bold ${Math.round(h * 0.38)}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText(opts.initial, w / 2 + Math.sin(t / 2300) * w * 0.25, h / 2 + Math.cos(t / 3100) * h * 0.18);
+    const ph = (opts.slot ?? 0) * 2.4, cx = w / 2 + Math.sin(t / 2300 + ph) * w * 0.2, cy = h / 2 + Math.cos(t / 3100 + ph * 1.3) * h * 0.13;
+    const logo = opts.logo && opts.logo.width ? opts.logo : null;
+    if (logo) {
+      // on a light plate, so a dark logo shows on the dark screen
+      const side = h * 0.52, k = side / Math.max(logo.width, logo.height), lw = logo.width * k, lh = logo.height * k, pad = Math.max(2, side * 0.12), r = Math.max(2, side * 0.16);
+      ctx.fillStyle = 'rgba(255,255,255,0.94)'; ctx.beginPath(); ctx.roundRect(cx - lw / 2 - pad, cy - lh / 2 - pad, lw + 2 * pad, lh + 2 * pad, r); ctx.fill();
+      ctx.drawImage(logo, cx - lw / 2, cy - lh / 2, lw, lh);
+    } else {
+      ctx.fillStyle = 'rgba(255,255,255,0.75)'; ctx.font = `bold ${Math.round(h * 0.38)}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(opts.initial, cx, cy);
+    }
   } else if (view === 'editor' && feed) {
     ctx.fillStyle = '#1e1f26'; ctx.fillRect(0, 0, w, h);
     const tab = big ? 24 : Math.max(4, Math.round(h * 0.14));
