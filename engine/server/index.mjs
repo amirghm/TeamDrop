@@ -11,7 +11,7 @@ import { HOME, allPacks, listCompanies, companyCtx, saveCompany, createCompany, 
 import { atlasFor, sheetImage } from './art.mjs';
 import { readSite } from './site.mjs';
 import { designCompany } from './designer.mjs';
-import { officeArt, deskCells, companyLogo } from './office-art.mjs';
+import { officeArt, deskCells, companyLogo, logoForCompany, saveLogoUpload } from './office-art.mjs';
 import { claudeAuthStatus, startClaudeLogin, sendClaudeLoginCode, claudeLoginState } from './agents/claude-auth.mjs';
 import { listThreads, createThread, deleteThread, getThread, updateThread, readEvents, appendEvent, accessMessage } from './threads.mjs';
 import { runTurn, stopTurn, stopAllTurns, activeTurnCount, brainOf, isWorking, requestAccess, openSignoffs } from './agents/runner.mjs';
@@ -42,9 +42,9 @@ const sockets = new Map(); // companyId -> Set<ws>
 const emitTo = (id) => (msg) => { for (const ws of sockets.get(id) ?? []) if (ws.readyState === 1) ws.send(JSON.stringify(msg)); };
 const json = (res, code, body) => { res.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store' }); res.end(JSON.stringify(body)); };
 const fail = (msg, status = 400) => { throw Object.assign(new Error(msg), { status }); };
-async function body(req) {
+async function body(req, limit = 1e6) {
   let s = '';
-  for await (const c of req) { s += c; if (s.length > 1e6) fail('body too large', 413); }
+  for await (const c of req) { s += c; if (s.length > limit) fail('body too large', 413); }
   try { return s ? JSON.parse(s) : {}; } catch { fail('invalid JSON'); }
 }
 const trim = (v, n) => (typeof v === 'string' ? v.trim().slice(0, n) : undefined);
@@ -64,7 +64,7 @@ function companyView(ctx) {
   const scenery = k.scenery?.scenery ?? {};
   const profile = readProfile(HOME);
   return {
-    company: { id: ctx.id, name: ctx.doc.name, about: ctx.doc.about ?? '', slogan: ctx.doc.slogan ?? '', mission: ctx.doc.mission ?? '', website: ctx.doc.website ?? '', brand: ctx.doc.brand ?? {}, project: (({ path: p, chosen, exists }) => ({ path: p, chosen, exists }))(projectOf(ctx)) },
+    company: { id: ctx.id, name: ctx.doc.name, about: ctx.doc.about ?? '', slogan: ctx.doc.slogan ?? '', mission: ctx.doc.mission ?? '', website: ctx.doc.website ?? '', brand: ctx.doc.brand ?? {}, logo_revision: ctx.doc.logo_file ?? ctx.doc.brand?.logo ?? '', project: (({ path: p, chosen, exists }) => ({ path: p, chosen, exists }))(projectOf(ctx)) },
     profile,
     crew: ctx.crew.map((c) => {
       const b = brainOf(ctx, c.id);
@@ -153,20 +153,22 @@ route('GET', '/api/companies/:id/office/:asset', ({ p, res }) => {
   res.writeHead(200, { 'content-type': 'image/png', 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff' });
   res.end(png);
 });
-// the company's logo from its website (cached; 404 when it has none), for the lobby's wall
+// The logo used by Company settings, the lobby sign and the desk screens.
 route('GET', '/api/companies/:id/logo', async ({ p, res }) => {
-  const ctx = W(p), logo = await companyLogo(ctx.doc.brand?.logo, { home: HOME });
+  const logo = await logoForCompany(W(p));
   if (!logo) fail('no logo', 404);
-  res.writeHead(200, { 'content-type': logo.mime, 'cache-control': 'private, max-age=3600', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'" });
+  res.writeHead(200, { 'content-type': logo.mime, 'cache-control': 'private, no-store', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'" });
   res.end(logo.bytes);
 });
 route('PUT', '/api/companies/:id', async ({ p, req }) => {
-  const b = await body(req), ctx = W(p), profile = cleanProfile(b);
+  const b = await body(req, 3_000_000), ctx = W(p), profile = cleanProfile(b);   // room for a 2 MB logo encoded as base64
   const folder = b.bench_base === undefined ? undefined : b.bench_base ? checkBench(ctx, String(b.bench_base).trim()) : null;
   const project = b.project === undefined ? undefined : b.project ? checkProject(ctx, String(b.project).trim()) : null;
+  const logo = b.logo_upload === undefined ? undefined : saveLogoUpload(ctx, b.logo_upload);
   const next = saveCompany(ctx, (d) => {
     if (trim(b.name, 60)) d.name = trim(b.name, 60);
     Object.assign(d, profile);
+    if (logo) d.logo_file = logo;
     if (folder !== undefined) { if (folder) d.benches = { base: folder }; else delete d.benches; }
     if (project !== undefined) { if (project) d.project = project; else delete d.project; }
   });

@@ -400,6 +400,11 @@ select.field.small { padding-right: 26px; }
 .modal.settings { padding: 20px 22px; }
 .modal.settings h3 { margin: 26px 0 8px; } .modal.settings h3:first-of-type { margin-top: 14px; }
 .modal.settings p { margin: 0 0 8px; }
+.company-logo-field { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+.company-logo-preview { display: grid; place-items: center; flex: 0 0 64px; height: 64px; padding: 6px; background: #fffaf0; border: 1px solid color-mix(in srgb, var(--ink) 30%, transparent); border-radius: 6px; }
+.company-logo-preview img { width: 100%; height: 100%; min-height: 0; object-fit: contain; }
+.company-logo-actions { display: grid; gap: 5px; }
+.modal.settings .company-logo-actions p { margin: 0; }
 .brains { table-layout: fixed; } .brains td { padding: 6px 4px; } .brains td:first-child { width: 30%; } .brains td select, .brains td input { width: 100%; min-width: 0; text-overflow: ellipsis; }
 .modal p.muted + p.muted { margin-top: -2px; }
 .modal.confirm p { white-space: pre-line; margin: 0; }

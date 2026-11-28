@@ -9,7 +9,7 @@ export type BrowserModalTarget = { role: string; interactive?: boolean; url?: st
 export type ActivityNote = { text: string; at: number; error?: boolean; party?: string; thread?: string };
 /** A request for access still waiting for the CEO. The member walks over and asks in a balloon over their head. */
 export type OpenSignoff = { id: string; thread: string; role: string; capability: string; scope: string; why?: string; risk?: string; signin?: boolean };
-export type Modal = null | 'parties' | 'settings' | 'member' | 'add' | 'request' | 'browser';
+export type Modal = null | 'parties' | 'settings' | 'company-settings' | 'member' | 'add' | 'request' | 'browser';
 
 type State = {
   companyId: string | null;

@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { decodePng, encodePng } from '../../tools/lib/pngcodec.mjs';
 import { gradeImage } from './grade.mjs';
 import { brandRegions } from './office.mjs';
+import { imageType } from './attachments.mjs';
 
 export const ART_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../packs/core/art/office');
 const GRADE_VERSION = 1;
@@ -43,6 +44,39 @@ export function officeArt(asset, colors = [], { home } = {}) {
 /** Where each desk sprite sits in desks.png: [{ x, y, w, h }]. */
 export function deskCells() {
   try { return JSON.parse(fs.readFileSync(path.join(ART_DIR, 'desks.json'), 'utf8')).cells ?? []; } catch { return []; }
+}
+
+const MAX_LOGO_BYTES = 2 * 1024 * 1024;
+const logoPath = (ctx, revision) => path.join(ctx.dir, `logo-${revision}.image`);
+
+/** Write the image before updating company.yaml, so the active revision always points to a complete file. */
+export function saveLogoUpload(ctx, upload) {
+  const bytes = typeof upload === 'string' ? Buffer.from(upload, 'base64') : Buffer.alloc(0);
+  if (bytes.length > MAX_LOGO_BYTES) throw Object.assign(new Error('Use a logo under 2 MB.'), { status: 413 });
+  if (!imageType(bytes)) throw Object.assign(new Error('Choose a PNG, JPEG, WebP, or GIF image.'), { status: 400 });
+  const revision = crypto.createHash('sha256').update(bytes).digest('hex');
+  const file = logoPath(ctx, revision);
+  if (!fs.existsSync(file)) {
+    const temp = `${file}.${crypto.randomUUID()}.tmp`;
+    try {
+      fs.writeFileSync(temp, bytes, { flag: 'wx', mode: 0o600 });
+      fs.renameSync(temp, file);
+    } finally { fs.rmSync(temp, { force: true }); }
+  }
+  return revision;
+}
+
+/** An uploaded logo takes precedence over the logo discovered from the company's website. */
+export async function logoForCompany(ctx) {
+  const revision = ctx.doc.logo_file;
+  if (typeof revision === 'string' && /^[a-f0-9]{64}$/.test(revision)) {
+    const file = logoPath(ctx, revision);
+    if (fs.existsSync(file)) {
+      const bytes = fs.readFileSync(file), mime = imageType(bytes);
+      if (mime) return { mime, bytes };
+    }
+  }
+  return companyLogo(ctx.doc.brand?.logo, { home: ctx.home });
 }
 
 /**

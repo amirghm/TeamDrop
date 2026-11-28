@@ -36,9 +36,9 @@ export async function officeImage(company: string, asset: 'office' | 'desks' | '
   const res = await authenticatedFetch(`/api/companies/${encodeURIComponent(company)}/office/${asset}`);
   if (!res.ok) throw new Error('Office art unavailable'); return res.blob();
 }
-/** The company's logo from its website, or null when it has none. */
+/** The company's uploaded or website logo, or null when it has none. */
 export async function companyLogo(company: string): Promise<Blob | null> {
-  const res = await authenticatedFetch(`/api/companies/${encodeURIComponent(company)}/logo`);
+  const res = await authenticatedFetch(`/api/companies/${encodeURIComponent(company)}/logo`, { cache: 'no-store' });
   return res.ok ? res.blob() : null;
 }
 export async function artImage(name: string) {

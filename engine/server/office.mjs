@@ -58,7 +58,7 @@ export const FURNITURE = [
   { kind: 'pictures', x: 35, y: 4, w: 9, h: 2 },
   { kind: 'sofa', x: 36, y: 6, w: 8, h: 2, id: 'sofa' },
   { kind: 'sofa', x: 42, y: 8, w: 2, h: 3 },          // the sofa's short arm ends at y 11.2; rows 11-12 stay open: the way from the rug to the coffee bar
-  { kind: 'table', x: 38, y: 9, w: 3, h: 3, id: 'coffee_table' },      // painted to y 11.5 (its legs): the block reaches y 12, so nobody stands on its front edge
+  { kind: 'table', x: 38, y: 9, w: 3, h: 3, id: 'coffee_table', uses: [{ stand: { x: 38.6, y: 12.4 }, look: { x: 39, y: 10.3 } }, { stand: { x: 40.4, y: 12.4 }, look: { x: 40, y: 10.3 } }] },      // two places to stand, in front of it; painted to y 11.5 (its legs): the block reaches y 12, so nobody stands on its front edge
   { kind: 'lamp', x: 34, y: 9, w: 1, h: 1 },           // only the floor lamp's pole (painted x 34.9, y 8-10.0): the way stays open over its shade (the bookshelf corner is behind it) and under its base (y 10.1-10.6) toward the armchair
   { kind: 'armchair', x: 35, y: 11, w: 2, h: 3 },     // painted from x 34.8 to 37.3 and y 10.7 (its back) to 13.8; column 37 stays open: the way between it and the coffee table (painted from x 37.7)
   { kind: 'catbed', x: 42, y: 13, w: 2, h: 1, id: 'cat_bed' },   // painted from y 12.5 to 14.2
@@ -95,7 +95,7 @@ export const MEETING_LAYOUTS = [[T2], [L, R], [L, T2, R], [T1, T3, B1, B3], [L, 
 export const LOUNGE_SEATS = [{ x: 37, y: 8 }, { x: 39, y: 8 }, { x: 41, y: 8 }, { x: 41, y: 10 }, { x: 38, y: 13 }];
 export const SPAWN = { x: 24, y: 12 };
 /** Where teammates rest by the lounge sofa, in tiles: standing in front of its cushions, facing the room. */
-export const SOFA = { seats: [{ x: 36.9, y: 8.8 }, { x: 39.1, y: 8.8 }, { x: 41.3, y: 8.8 }] };
+export const SOFA = { seats: [{ x: 36.9, y: 8.45 }, { x: 39.1, y: 8.45 }, { x: 41.3, y: 8.45 }] };
 /** The reception counter as painted (its top and front, in tiles): drawn again over whoever stands behind it. */
 export const COUNTER_FRONT = { x: 20, y: 6.15, w: 8, h: 2.45 };
 /** Where the secretary (the assistant) waits for the CEO: behind the reception counter. */

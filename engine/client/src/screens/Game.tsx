@@ -92,6 +92,7 @@ export function Game({ wid, onExit }: { wid: string; onExit: () => void }) {
       on('talk', (role) => setState({ talkingTo: role })),
       on('scene-ready', announceAsking),          // a scene (re)started: tell it who is asking
       on('parties', () => setState({ modal: 'parties', partyEdit: null })),
+      on('company-settings', () => setState({ modal: 'company-settings', partyEdit: null })),
     ];
     const stopBadge = initNotifications();
     return () => { close(); offs.forEach((o) => o()); stopBadge(); };
@@ -113,7 +114,7 @@ export function Game({ wid, onExit }: { wid: string; onExit: () => void }) {
       {company && talkingTo && <MemberPanel key={`${wid}:${talkingTo}`} id={talkingTo} />}
       {company && partyId && <PartyPanel key={`${wid}:${partyId}`} id={partyId} hidden={!!talkingTo} />}
       {company && modal === 'parties' && <PartyHall />}
-      {company && modal === 'settings' && <Settings />}
+      {company && (modal === 'settings' || modal === 'company-settings') && <Settings focusCompany={modal === 'company-settings'} />}
       {company && modal === 'request' && <RequestDialog />}
       {company && modal === 'browser' && <BrowserModal />}
       {company && modal === 'member' && talkingTo && <MemberSettings key={`settings:${talkingTo}`} id={talkingTo} />}

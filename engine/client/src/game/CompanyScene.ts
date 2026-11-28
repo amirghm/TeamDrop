@@ -12,7 +12,7 @@ import { homeGeometry, propGeometry } from './geometry';
 import { clearWalk, NavigationGrid, type RouteSearch } from './navigation';
 import { SolidIndex } from './solids';
 import { companionPosition } from './companion-position';
-import { decay, freshNeeds, nextActivity, type Needs } from './sim';
+import { decay, freshNeeds, nextActivity, timeGreetings, type Needs } from './sim';
 import { feedOf, paintScreen, viewFor, type BrowserView, type ScreenFeed } from './screens';
 import { BODY_FONT } from '../theme';
 import { officeImage, companyLogo } from '../api';
@@ -23,6 +23,9 @@ const ZOOM = 3;
 const CEO_SPEED = 92;           // world pixels per second the CEO walks
 /** The CEO is drawn a little bigger than the team (the redrawn art stands a few pixels shorter). */
 const CEO_SIZE = 1.1;
+/** Things reached along a strip one tile wide (the coffee bar and the aquarium, between the sofa and the bar): one person at a time. */
+const LANE = new Set(['coffee_bar', 'fish_tank']);
+const inLane = (p: { x: number; y: number }) => p.x > 694 && p.x < 730 && p.y > 40 && p.y < 212;
 
 type Mode = 'home' | 'summoned' | 'gather' | 'task';
 type Npc = { homing?: boolean; askFrom?: Mode; mode: Mode; target: { x: number; y: number } | null; rest: number; slot: number; look: string; id: string; sprite: Phaser.GameObjects.Sprite; label: Phaser.GameObjects.Text; mark?: Phaser.GameObjects.Text; building: Phaser.GameObjects.Container; built: boolean; sign: Phaser.GameObjects.Text; home: { x: number; y: number }; data: any; frame: number; dir: Direction; lastX: number; lastY: number; working: boolean; queue?: any[]; wait?: number; base?: Mode; autoHome?: boolean; needs: Needs; seated?: boolean; idleErrand?: boolean; lift?: number; seat?: Pt; sofa?: number; lastActivity?: string; lookUntil?: number; lookDir?: Direction; greetAt?: number; stuckT?: number; chk?: Pt; chkT?: number; ghostUntil?: number; sideUntil?: number; sideVec?: Pt };
@@ -59,6 +62,9 @@ export class CompanyScene extends Phaser.Scene {
   walkTo: { x: number; y: number } | null = null;
   /** The CEO's clicked walk: the route's turns still to reach, and how long the CEO has been stuck on the way. */
   logoImg: HTMLImageElement | null = null;
+  private logoWall?: Phaser.GameObjects.Container;
+  /** Who is using the strip to the coffee bar / aquarium (a head-on meeting in it would freeze both): the others wait at their desks. */
+  lane: { id: string; since: number; acting: boolean; until: number } | null = null;
   walkPath: Pt[] = []; walkStuck = 0; playerNav?: NavigationGrid;
   /** The secretary walks routes like a teammate (moveMember), through this stand-in. */
   helperWalker: { id: string; sprite: Phaser.GameObjects.Sprite; target: Pt | null } | null = null; helperRetry = 0;
@@ -102,8 +108,9 @@ export class CompanyScene extends Phaser.Scene {
   create() {
     this.labelDirection = document.createElement('bdi');
     this.npcs.clear(); this.routes.clear(); this.unsub = []; this.near = null; this.walkTo = null; this.homeRects = []; this.barriers.clear(); this.helperTask = null; this.helperReturn = false;
-    this.navigation = undefined; this.playerNav = undefined; this.logoImg = null; this.deskScreens.clear(); this.peek = null; this.screenClock = 0; this.sofaTaken = []; this.walkPath = []; this.helperWalker = null; this.routeJobs.clear(); this.failedRoutes.clear(); this.ceoMoving = false;
+    this.navigation = undefined; this.playerNav = undefined; this.logoImg = null; this.lane = null; this.deskScreens.clear(); this.peek = null; this.screenClock = 0; this.sofaTaken = []; this.walkPath = []; this.helperWalker = null; this.routeJobs.clear(); this.failedRoutes.clear(); this.ceoMoving = false;
     this.companionOffset = undefined;
+    this.logoWall = undefined;
     this.playerDir = this.companionDir = 'down';
     this.atlasRev = generatedRevision();
     const pal = this.company.theme.palette ?? {};
@@ -208,7 +215,10 @@ export class CompanyScene extends Phaser.Scene {
         // Generated art changes props and collision geometry as well as character textures.
         const homes = (x: any) => JSON.stringify(x.crew.map((c: any) => [c.id, c.role]));
         if (JSON.stringify(w.art) !== JSON.stringify(this.company.art) || JSON.stringify(w.office) !== JSON.stringify(this.company.office) || homes(w) !== homes(this.company) || generatedRevision() !== this.atlasRev) { this.scene.restart({ company: w, position: {x:this.player.x,y:this.player.y} }); return; }
-        this.company = w; this.refresh();
+        const old = this.company.company, next = w.company;
+        this.company = w;
+        if (this.plan.logo && (old.name !== next.name || old.slogan !== next.slogan || old.website !== next.website || old.logo_revision !== next.logo_revision)) this.buildLogoWall(this.plan);
+        this.refresh();
       }),
       on('attention', (ids: string[]) => { this.attention = new Set(ids); this.refresh(); }),
       on('asking', (ids: string[]) => this.setAsking(ids)),
@@ -294,28 +304,36 @@ export class CompanyScene extends Phaser.Scene {
       this.setMapLabel(sign, this.company.theme.buildings?.party_hall ?? 'Meeting Room');
       sign.on('pointerdown', (p: Phaser.Input.Pointer) => { if (!this.isOnCanvas(p)) return; play('ui.open'); emit('parties'); });
     }
-    if (plan.logo) this.buildLogoWall(plan);
+    const logo = plan.logo;
+    if (logo) {
+      const zone = this.add.zone((logo.x + logo.w / 2) * T, (logo.y + logo.h / 2) * T, logo.w * T, logo.h * T).setInteractive({ cursor: 'pointer' });
+      zone.on('pointerdown', (p: Phaser.Input.Pointer) => { if (!this.isOnCanvas(p)) return; play('ui.open'); emit('company-settings'); });
+      this.buildLogoWall(plan);
+    }
   }
   /**
-   * The lobby's wall panel: the company's logo (from its website; its initial on a brand-colored badge until it arrives,
-   * or when it has none), its name in the main brand color, its slogan, and its website underneath.
+   * The lobby's wall panel: the company logo or initial, its name in the main brand color, its slogan, and its website.
    */
   buildLogoWall(plan: any) {
+    this.logoWall?.destroy();
+    this.logoImg = null;
+    const wall = this.logoWall = this.add.container(0, 0).setDepth(3);
     const logo = plan.logo, c = this.company.company, pal = this.company.theme.palette ?? {};
     const brand = this.company.office?.brand?.[0] ?? pal.ink ?? '#1b1622';
     // the painted panel's white board (the plan's block covers its frame too)
     const left = logo.x * T + 3, top = logo.y * T + 1, right = (logo.x + logo.w) * T - 3, bottom = (logo.y + logo.h) * T - 1, mid = (top + bottom) / 2;
     const badge = 24, bx = left + 9 + badge / 2;
     const tint = Phaser.Display.Color.HexStringToColor(brand).color;
-    const plate = this.add.graphics().setDepth(3);
+    const plate = this.add.graphics();
     plate.fillStyle(tint, 1).fillRoundedRect(bx - badge / 2, mid - badge / 2, badge, badge, 4);
-    const initial = this.add.text(bx, mid, (c.name || '?').trim().charAt(0).toUpperCase(), { fontFamily: bodyFont(), fontSize: '14px', fontStyle: 'bold', color: '#ffffff', resolution: 4 }).setOrigin(0.5).setDepth(4);
+    const initial = this.add.text(bx, mid, (c.name || '?').trim().charAt(0).toUpperCase(), { fontFamily: bodyFont(), fontSize: '14px', fontStyle: 'bold', color: '#ffffff', resolution: 4 }).setOrigin(0.5);
     // beside the badge, three lines centred on it: the name, the slogan (one line), the website
     const tx = bx + badge / 2 + 7, w = right - 6 - tx;
     let host = '';
     if (c.website) { host = String(c.website); try { host = new URL(host).hostname; } catch { /* shown as it was entered */ } host = host.replace(/^www\./, ''); }
     const lines = 1 + (c.slogan ? 1 : 0) + (host ? 1 : 0), y0 = mid - (15 + (lines - 1) * 9) / 2;
-    const name = this.add.text(tx, y0, c.name, { fontFamily: bodyFont(), fontSize: '12px', fontStyle: 'bold', color: brand, resolution: 4 }).setOrigin(0, 0).setDepth(3);
+    const name = this.add.text(tx, y0, c.name, { fontFamily: bodyFont(), fontSize: '12px', fontStyle: 'bold', color: brand, resolution: 4 }).setOrigin(0, 0);
+    wall.add([plate, initial, name]);
     if (name.width > w) name.setScale(w / name.width);
     // one line: shrunk to fit, down to a size that still reads, then cut short with an ellipsis
     const oneLine = (t: Phaser.GameObjects.Text, text: string) => {
@@ -324,22 +342,22 @@ export class CompanyScene extends Phaser.Scene {
       while (t.width * k > w && words.length > 1) { words = words.slice(0, -1); t.setText(words.join(' ').replace(/[,.;:–-]+$/, '') + '…'); }
     };
     let y = y0 + 16;
-    if (c.slogan) { const sl = this.add.text(tx, y, c.slogan, { fontFamily: bodyFont(), fontSize: '6px', color: '#5b5560', resolution: 6 }).setOrigin(0, 0).setDepth(3); oneLine(sl, c.slogan); y += 9; }
-    if (host) { const site = this.add.text(tx, y, host, { fontFamily: bodyFont(), fontSize: '6px', fontStyle: 'bold', color: brand, resolution: 6 }).setOrigin(0, 0).setDepth(3).setAlpha(0.85); oneLine(site, host); }
-    // the real logo, when the website has one: it takes the badge's place
+    if (c.slogan) { const sl = this.add.text(tx, y, c.slogan, { fontFamily: bodyFont(), fontSize: '6px', color: '#5b5560', resolution: 6 }).setOrigin(0, 0); wall.add(sl); oneLine(sl, c.slogan); y += 9; }
+    if (host) { const site = this.add.text(tx, y, host, { fontFamily: bodyFont(), fontSize: '6px', fontStyle: 'bold', color: brand, resolution: 6 }).setOrigin(0, 0).setAlpha(0.85); wall.add(site); oneLine(site, host); }
+    // The logo takes the badge's place. Ignore a response for a wall that was redrawn while the image loaded.
     void companyLogo(c.id).then(async (blob) => {
-      if (!blob || !this.sys?.isActive?.()) return;
+      if (!blob || !wall.active) return;
       const url = URL.createObjectURL(blob), img = new Image(); img.src = url;
       try { await img.decode(); } catch { return; } finally { URL.revokeObjectURL(url); }
-      if (!this.sys?.isActive?.()) return;
+      if (!wall.active) return;
       if (this.textures.exists('company-logo')) this.textures.remove('company-logo');
       this.textures.addImage('company-logo', img);
       this.logoImg = img;      // the monitors' screensaver shows it too
       const k = badge / Math.max(img.width, img.height);
       plate.clear().fillStyle(0xffffff, 1).fillRoundedRect(bx - badge / 2, mid - badge / 2, badge, badge, 4);
       initial.destroy();
-      this.add.image(bx, mid, 'company-logo').setScale(k).setDepth(4);
-    });
+      wall.add(this.add.image(bx, mid, 'company-logo').setScale(k));
+    }).catch(() => {});
   }
   /** The painted office and the desk sprites, graded toward the brand by the server. They arrive after the scene starts. */
   async loadOfficeArt(plan: any) {
@@ -789,19 +807,26 @@ export class CompanyScene extends Phaser.Scene {
     }
     return this.nearestStand({ x: c.x, y: c.y + 8 }) ?? { x: c.x, y: c.y + 8 };
   }
-  propSpot(kind: string, from: Pt): { stand: Pt; prop: Pt } | null {
+  propSpot(kind: string, from: Pt, role = ''): { stand: Pt; prop: Pt } | null {
     const all = [...(this.plan.props ?? []), ...(this.plan.ground_props ?? [])] as any[];
-    // a prop with its own place to stand (the coffee machine, the aquarium) is used from there, looking at it
-    let best: any = null, bestD = Infinity;
-    for (const p of all) if (p.t === kind && p.stand) { const d = Math.hypot(p.stand.x * T - from.x, p.stand.y * T - from.y); if (d < bestD) { bestD = d; best = p; } }
-    if (best) {
-      const stand = { x: best.stand.x * T, y: best.stand.y * T };
-      if (this.walkable(stand.x, stand.y)) return { stand, prop: { x: best.look.x * T, y: best.look.y * T } };
-    }
+    // a prop with its own places to stand (the coffee machine, the cups, the aquarium, the coffee table) is used from there, looking
+    // at it: the nearest place nobody is at or walking to, else the nearest
+    const taken = (s: Pt) => [...this.npcs.values()].some((o) => o.id !== role && (Math.hypot(o.sprite.x - s.x, o.sprite.y - s.y) < 14 || (o.target && Math.hypot(o.target.x - s.x, o.target.y - s.y) < 8)));
+    const mine = all.filter((p) => p.t === kind && p.stand && this.walkable(p.stand.x * T, p.stand.y * T))
+      .sort((a, b) => Math.hypot(a.stand.x * T - from.x, a.stand.y * T - from.y) - Math.hypot(b.stand.x * T - from.x, b.stand.y * T - from.y));
+    const best = mine.find((p) => !taken({ x: p.stand.x * T, y: p.stand.y * T })) ?? mine[0];
+    if (best) return { stand: { x: best.stand.x * T, y: best.stand.y * T }, prop: { x: best.look.x * T, y: best.look.y * T } };
     const prop = nearestProp(all, kind, from, T);
     if (!prop) return null;
     const stand = standSpots(prop, T).find((p) => this.walkable(p.x, p.y)) ?? { x: prop.x, y: prop.y + T };
     return { stand, prop };
+  }
+  /** Is the strip to the coffee bar / aquarium free for `role`? (Frees it when its user is done and has walked out of it.) */
+  laneFree(role: string): boolean {
+    const l = this.lane; if (!l || l.id === role) return true;
+    const h = this.npcs.get(l.id), now = this.walkT;      // the scene's own clock (frame time), which also runs when the tab is in the background
+    if (!h || h.mode !== 'task' || now - l.since > 40000 || (l.acting && now > l.until && !inLane(h.sprite))) { this.lane = null; return true; }
+    return false;
   }
   placeFor(role: string, to: any, from: Pt): (Pt & { look?: Pt }) | null {
     const slot = this.slotOf(role);
@@ -810,7 +835,7 @@ export class CompanyScene extends Phaser.Scene {
       case 'ceo': return this.ringSpot({ x: this.player.x, y: this.player.y }, 22, slot);
       case 'home': { if (role === this.companionId) return this.post ?? this.ringSpot({ x: this.player.x, y: this.player.y }, 22, 0); const n = this.npcs.get(role); return n ? this.wanderTarget(n) : null; }
       case 'member': { const o = this.npcs.get(to.id); return o ? this.ringSpot({ x: o.home.x, y: o.home.y }, 16, slot) : null; }
-      case 'prop': { const s = this.propSpot(String(to.ref), from); return s ? { ...s.stand, look: s.prop } : null; }
+      case 'prop': { const s = this.propSpot(String(to.ref), from, role); return s ? { ...s.stand, look: s.prop } : null; }
     }
     return null;
   }
@@ -832,8 +857,15 @@ export class CompanyScene extends Phaser.Scene {
       case 'walk_to': { const t = this.placeFor(role, cmd.to, from); return t ? { target: t } : {}; }
       case 'go_home': { const t = this.placeFor(role, { kind: 'home' }, from); return t ? { target: t } : {}; }
       case 'point_to': { const t = this.placeFor(role, cmd.to, from); return t ? { target: t, after: { do: '_point', at: t.look ?? t } } : {}; }
-      case 'interact': { const s = this.propSpot(String(cmd.with), from); return s ? { target: s.stand, after: { do: '_act', anim: cmd.anim, ms: cmd.ms, face: s.prop, fx: cmd.fx } } : {}; }
-      case '_act': this.faceToward(role, cmd.face); this.react(role, { anim: cmd.anim, ms: cmd.ms, ...(cmd.fx === 'steam' ? { particles: 'steam' } : {}) }); this.flair(role, cmd.fx, cmd.face, Number(cmd.ms) || 2000); return { wait: Number(cmd.ms) || 2000 };
+      case 'interact': {
+        const kind = String(cmd.with), lane = LANE.has(kind) && this.npcs.has(role);
+        // the strip to the bar fits one: whoever comes later waits where they are (at their desk), not in the strip. (A user who gets stuck frees it after 40 s, see laneFree, so the wait always ends.)
+        if (lane && !this.laneFree(role) && (cmd._tries ?? 0) < 400) return { wait: 600, after: { ...cmd, _tries: (cmd._tries ?? 0) + 1 } };
+        const s = this.propSpot(kind, from, role);
+        if (lane) this.lane = s ? { id: role, since: this.walkT, acting: false, until: 0 } : this.lane;
+        return s ? { target: s.stand, after: { do: '_act', anim: cmd.anim, ms: cmd.ms, face: s.prop, fx: cmd.fx, lane } } : {};
+      }
+      case '_act': if (cmd.lane && this.lane?.id === role) { this.lane.acting = true; this.lane.until = this.walkT + (Number(cmd.ms) || 2000); } this.faceToward(role, cmd.face); this.react(role, { anim: cmd.anim, ms: cmd.ms, ...(cmd.fx === 'steam' ? { particles: 'steam' } : {}) }); this.flair(role, cmd.fx, cmd.face, Number(cmd.ms) || 2000); return { wait: Number(cmd.ms) || 2000 };
       case '_sit': { const i = this.freeSofaSeat(from); if (i < 0) return {}; this.sofaTaken[i] = role; const st = this.plan.sofa.seats[i]; return { target: { x: st.x * T, y: st.y * T }, after: { do: '_sat', seat: i, ms: cmd.ms } }; }
       case '_sat': { const n = this.npcs.get(role); if (n) n.sofa = cmd.seat; return { wait: Number(cmd.ms) || 7000 }; }
       case '_stand': this.leaveSofa(role); return {};
@@ -992,7 +1024,7 @@ export class CompanyScene extends Phaser.Scene {
       if (!this.vpGreeted) {
         this.vpGreeted = true;
         const name = this.company.company.name;
-        const lines = [`Welcome to ${name}!`, 'Hi boss! 👋', 'Good to see you!', 'The team is on it.', 'Need anything?'];
+        const lines = [`Welcome to ${name}!`, 'Hi boss! 👋', ...timeGreetings(), 'Good to see you!', 'The team is on it.', 'Need anything?'];
         this.balloon(this.companionId, lines[Math.floor(Math.random() * lines.length)], 2200);
       }
       return;
@@ -1287,7 +1319,7 @@ export class CompanyScene extends Phaser.Scene {
       if (office && n.mode === 'home' && atDesk && !n.working && dp < 55 * sp && (n.greetAt ?? 0) < this.walkT) {
         n.greetAt = this.walkT + 30000 + Math.random() * 20000;
         this.react(n.id, { anim: 'wave', ms: 1200 });
-        this.balloon(n.id, ['Hi boss!', 'Morning!', 'Need me?', 'Hey there 👋'][Math.floor(Math.random() * 4)], 1800);
+        this.balloon(n.id, (() => { const l = ['Hi boss!', ...timeGreetings(), 'Need me?', 'Hey there 👋']; return l[Math.floor(Math.random() * l.length)]; })(), 1800);
       }
       if (n.queue?.length || n.mode === 'task') this.tickTask(n, dt);
       if (n.mode === 'summoned' && (dp > 40 * sp || justStopped)) n.target = this.spotFor(n);
@@ -1305,7 +1337,7 @@ export class CompanyScene extends Phaser.Scene {
           else {
             // idle at the desk: see to a need (a coffee, the sofa, the fish, a chat with a colleague at their desk)
             const partners = [...this.npcs.values()].filter((o) => o !== n && o.mode === 'home' && !o.working && !o.target && Math.hypot(o.sprite.x - o.home.x, o.sprite.y - o.home.y) < 1.5).map((o) => o.id);
-            const next = nextActivity(n.needs, { partners, last: n.lastActivity });
+            const next = nextActivity(n.needs, { partners, last: n.lastActivity, avoid: this.laneFree(n.id) ? [] : [...LANE] });
             if (next) {
               n.lastActivity = next.id;
               this.runCommands(n.id, next.steps); n.idleErrand = true;
@@ -1346,12 +1378,12 @@ export class CompanyScene extends Phaser.Scene {
         : table ? movementDirection((table.x + table.w / 2) * T - n.sprite.x, (table.y + table.h / 2) * T - n.sprite.y, n.dir)
         : dp < 30 * sp ? movementDirection(this.player.x - n.sprite.x, this.player.y - n.sprite.y, n.dir) : n.dir;
       // in the office a working teammate sits on the chair, facing the screens and typing; idle at the desk they face the room
-      const onSofa = n.sofa !== undefined && !n.target && !walking;
+      const onSofa = n.sofa !== undefined && !n.target;      // a nudge from a neighbour does not turn them away from the room
       n.seated = office && n.mode === 'home' && !n.target && !walking && atSeat;
       if (onSofa) n.dir = 'down';                     // resting by the sofa: standing in front of it, facing us (the sofa behind them)
       else if (n.seated) n.dir = 'up';
       else if (office && atDesk && !walking && dp >= 30 * sp && n.mode === 'home') n.dir = (n.lookUntil ?? 0) > this.walkT && n.lookDir ? n.lookDir : 'down';
-      const f = n.seated ? (n.working ? walkFrame(this.walkT, 230) : IDLE_FRAME) : n.working || walking ? walkFrame(this.walkT, 140) : IDLE_FRAME;
+      const f = onSofa ? IDLE_FRAME : n.seated ? (n.working ? walkFrame(this.walkT, 230) : IDLE_FRAME) : n.working || walking ? walkFrame(this.walkT, 140) : IDLE_FRAME;
       n.frame = f; n.sprite.setTexture(`npc-${n.id}-${n.dir}-${f}`).setDepth(n.sprite.y);
       // seated: drawn a little up on the chair; typing: the head nods a little with the keys
       const up = n.seated ? (n.lift ?? 0) + (n.working && f % 2 ? 0.8 : 0) : 0;

@@ -2,8 +2,8 @@
 // you name, never stored), the shared drive, the desks folder, the sign-offs you granted, and sound.
 import { IconButton } from './IconButton';
 import { CompanyProfileFields, profileOf } from './CompanyProfile';
-import { useEffect, useState } from 'react';
-import { api } from '../api';
+import { useEffect, useRef, useState } from 'react';
+import { api, companyLogo } from '../api';
 import { emit, setState, toast, useStore } from '../store';
 import { play, setSfxVolume } from '../audio/sfx';
 import { notify, notifyPrefs, setNotifyPrefs } from '../notify';
@@ -17,14 +17,22 @@ const looksLikeEnvName = (s: string) => /^[A-Z_][A-Z0-9_]{1,63}$/.test(String(s)
 const tail = (p: string) => { const parts = p.split('/').filter(Boolean); return parts.length > 3 ? `…/${parts.slice(-2).join('/')}` : p; };
 const close = () => setState({ modal: null });
 
-export function Settings() {
+export function Settings({ focusCompany = false }: { focusCompany?: boolean }) {
   const wid = useStore((s) => s.companyId)!;
   const company = useStore((s) => s.company);
   const [s, setS] = useState<any>(null);
   const [w, setW] = useState({ name: company.company.name, ...profileOf(company.company) });
+  const [logo, setLogo] = useState<File | null>(null);
   const [profile, setProfile] = useState({ name: company.profile?.name ?? '', about: company.profile?.about ?? '' });
   const [saving, setSaving] = useState(false);
+  const companyHeading = useRef<HTMLHeadingElement>(null);
+  const ready = !!s;
   useEffect(() => { api(`/companies/${wid}/settings`).then(setS).catch((e) => toast({ kind: 'error', title: e.message })); }, [wid]);
+  useEffect(() => {
+    if (!ready || !focusCompany) return;
+    companyHeading.current?.focus({ preventScroll: true });
+    companyHeading.current?.scrollIntoView({ block: 'start' });
+  }, [ready, focusCompany]);
   if (!s) return null;
   const endpoints: any[] = s.providers.filter((p: any) => p.id === 'openai-compatible');
   const presets = s.catalog.find((c: any) => c.id === 'openai-compatible')?.presets ?? {};
@@ -38,11 +46,12 @@ export function Settings() {
     if (saving) return;
     setSaving(true);
     try {
+      const logoUpload = logo ? await readLogo(logo) : undefined;
       // the key box takes a key or a variable name: untouched keeps what is saved, emptied forgets it, anything typed is sent for the server to sort out
       const providers = s.providers.map(({ key_input, has_key, ...q }: any) => (key_input === undefined ? q : key_input === '' ? { ...q, api_key_env: '', remove_key: true } : { ...q, api_key: key_input }));
       await api(`/companies/${wid}/settings`, { method: 'PUT', body: { providers } });
       const savedProfile = await api('/profile', { method: 'PUT', body: profile });
-      const next = await api(`/companies/${wid}`, { method: 'PUT', body: w });
+      const next = await api(`/companies/${wid}`, { method: 'PUT', body: { ...w, logo_upload: logoUpload } });
       const updated = { ...next, profile: savedProfile };
       setState({ company: updated, modal: null }); emit('company', updated); play('seal.approved');
     } catch (e: any) { toast({ kind: 'error', title: e.message }); play('ui.error'); }
@@ -50,13 +59,14 @@ export function Settings() {
   };
   return (
     <div className="modal-bg" onPointerDown={(e) => e.stopPropagation()} onClick={close}>
-      <div className="modal panel settings" onPointerDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()}>
-        <header className="row between"><div className="settings-brand"><BrandIcon size={44} /><div><h2>Settings</h2><span className="muted small">TeamDrop · v{APP_VERSION}</span></div></div><IconButton icon="close" title="Close" onClick={close} /></header>
+      <div className="modal panel settings" role="dialog" aria-modal="true" aria-labelledby="settings-heading" onPointerDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()}>
+        <header className="row between"><div className="settings-brand"><BrandIcon size={44} /><div><h2 id="settings-heading">Settings</h2><span className="muted small">TeamDrop · v{APP_VERSION}</span></div></div><IconButton icon="close" title="Close" onClick={close} /></header>
         <h3>Your profile</h3>
         <label>Your name<input className="field" dir="auto" autoComplete="nickname" value={profile.name} maxLength={80} placeholder="What should the team call you?" onChange={event => setProfile({ ...profile, name: event.target.value })} /></label>
         <label><span id="profile-about-label">About me</span><textarea dir="auto" aria-labelledby="profile-about-label" className="field" rows={3} value={profile.about} maxLength={2000} placeholder="Your role, interests, and how you like to work." onChange={event => setProfile({ ...profile, about: event.target.value })} /></label>
         <p className="muted small">Shared across your companies in this data folder. Your team uses this as context when you work together.</p>
-        <h3>Company</h3>
+        <h3 ref={companyHeading} tabIndex={-1}>Company</h3>
+        <CompanyLogoField companyId={wid} revision={company.company.logo_revision} file={logo} onChange={setLogo} disabled={saving} />
         <label>Name<input className="field" dir="auto" value={w.name} maxLength={60} onChange={(e) => setW({ ...w, name: e.target.value })} /></label>
         <CompanyProfileFields value={w} onChange={(next) => setW({ ...w, ...next })} />
         <p className="muted small">Every teammate reads this.</p>
@@ -92,6 +102,67 @@ export function Settings() {
       </div>
     </div>
   );
+}
+
+const LOGO_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'];
+
+function CompanyLogoField({ companyId, revision, file, onChange, disabled }: {
+  companyId: string; revision: string; file: File | null; onChange: (file: File | null) => void; disabled: boolean;
+}) {
+  const input = useRef<HTMLInputElement>(null);
+  const [preview, setPreview] = useState('');
+  const [error, setError] = useState('');
+  useEffect(() => {
+    let cancelled = false, url = '';
+    setPreview('');
+    const pending = file ? Promise.resolve(file) : revision ? companyLogo(companyId) : Promise.resolve(null);
+    void pending.then((blob) => {
+      if (cancelled || !blob) return;
+      url = URL.createObjectURL(blob);
+      setPreview(url);
+    }).catch(() => { if (!cancelled) setError('Could not load the company logo.'); });
+    return () => { cancelled = true; if (url) URL.revokeObjectURL(url); };
+  }, [companyId, revision, file]);
+
+  const choose = (next: File | undefined) => {
+    if (!next) return;
+    if (next.size > 2 * 1024 * 1024) { setError('Use a logo that is 2 MB or smaller.'); return; }
+    if (!LOGO_TYPES.includes(next.type)) { setError('Choose a PNG, JPEG, WebP, or GIF image.'); return; }
+    setError('');
+    onChange(next);
+  };
+
+  return <div className="company-logo-field">
+    <div className="company-logo-preview">
+      {preview && <img src={preview} alt="Company logo" onError={() => { setPreview(''); setError('Could not display the company logo.'); }} />}
+      {!preview && <span aria-hidden="true">{(file || revision) ? '—' : '+'}</span>}
+    </div>
+    <div className="company-logo-actions">
+      <b>Company logo</b>
+      <div className="row wrap">
+        <button type="button" className="btn small" disabled={disabled} onClick={() => input.current?.click()}>{file || revision ? 'Change logo' : 'Upload logo'}</button>
+        {file && <button type="button" className="link small" disabled={disabled} onClick={() => { setError(''); onChange(null); }}>Undo selection</button>}
+      </div>
+      {error && <p className="error small" role="alert">{error}</p>}
+    </div>
+    <input ref={input} type="file" hidden accept={LOGO_TYPES.join(',')} onChange={(e) => { choose(e.target.files?.[0]); e.target.value = ''; }} />
+  </div>;
+}
+
+async function readLogo(file: File): Promise<string> {
+  const url = URL.createObjectURL(file);
+  try {
+    const image = new Image();
+    image.src = url;
+    await image.decode();
+  } catch { throw new Error('Could not read that logo. Choose a different image.'); }
+  finally { URL.revokeObjectURL(url); }
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result).split(',', 2)[1]);
+    reader.onerror = () => reject(new Error('Could not read the logo file.'));
+    reader.readAsDataURL(file);
+  });
 }
 
 /** The company's shared drive: shared by the whole team (read for everyone, writes by signoff). */

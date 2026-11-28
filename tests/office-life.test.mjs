@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { clientModule } from './helpers/client.mjs';
 
-const { decay, nextActivity, freshNeeds, ACTIVITIES, LOW } = await clientModule('engine/client/src/game/sim.ts');
+const { decay, nextActivity, freshNeeds, ACTIVITIES, LOW, timeGreetings } = await clientModule('engine/client/src/game/sim.ts');
 const { NavigationGrid, clearWalk } = await clientModule('engine/client/src/game/navigation.ts');
 const { feedOf, viewFor } = await clientModule('engine/client/src/game/screens.ts');
 const { decodePng } = await import('../tools/lib/pngcodec.mjs');
@@ -119,13 +119,13 @@ process.stdin.once('data', (d) => { if (String(d).trim() === 'good-code') { requ
   assert.equal((await claudeAuthStatus({ bin })).loggedIn, true);
 });
 
-test('a coffee talk sends both teammates to the coffee bar with lines that answer each other; a break is never the one just done', () => {
+test('a coffee talk sends both teammates to the coffee table with lines that answer each other; a break is never the one just done', () => {
   const needs = () => ({ thirst: 90, energy: 90, fun: 90, social: 5 });
   // rand picks the first option: coffee_talk among coffee_talk / chat / reception when a colleague is free
   const talk = nextActivity(needs(), { partners: ['stella'], rand: () => 0, last: '' });
   assert.equal(talk.id, 'coffee_talk');
   assert.equal(talk.partner, 'stella');
-  for (const steps of [talk.steps, talk.partnerSteps]) assert.ok(steps.some((s) => s.do === 'interact' && s.with === 'coffee_bar'), 'both go to the coffee bar');
+  for (const steps of [talk.steps, talk.partnerSteps]) assert.ok(steps.some((s) => s.do === 'interact' && s.with === 'coffee_table'), 'both go to the coffee table: room for two (the bar\'s strip fits one)');
   const said = (steps) => steps.find((s) => s.do === 'say')?.text;
   assert.ok(said(talk.steps) && said(talk.partnerSteps) && said(talk.steps) !== said(talk.partnerSteps), 'a question and an answer');
   assert.equal(talk.partnerSteps[0].do, 'wait', 'the colleague follows a moment later, so the answer comes after the question');
@@ -142,4 +142,27 @@ test('a coffee talk sends both teammates to the coffee bar with lines that answe
   assert.equal(again.id, 'stretch');
   const ids = new Set(ACTIVITIES.map((a) => a.id));
   for (const id of ['coffee', 'sofa', 'dance', 'fish', 'print', 'coffee_talk']) assert.ok(ids.has(id), id);
+});
+
+test('what somebody is using right now is left for another time: a thirsty teammate takes the mug, not the bar, while the bar is busy', () => {
+  const thirsty = () => ({ thirst: 5, energy: 90, fun: 90, social: 90 });
+  const free = nextActivity(thirsty(), { rand: () => 0 });
+  assert.equal(free.id, 'coffee', 'the bar, when it is free');
+  const busy = nextActivity(thirsty(), { rand: () => 0, avoid: ['coffee_bar', 'fish_tank'] });
+  assert.equal(busy.id, 'mug', 'the coffee table instead');
+  assert.ok(busy.steps.every((s) => s.with !== 'coffee_bar'));
+  const bored = nextActivity({ thirst: 90, energy: 90, fun: 5, social: 90 }, { rand: () => 0, avoid: ['fish_tank', 'coffee_bar'] });
+  assert.ok(bored && bored.id !== 'fish', 'not the aquarium while it is in use');
+});
+
+test('greetings follow the time of day, not always "good morning"', () => {
+  const says = (h) => timeGreetings(h).join(' ').toLowerCase();
+  assert.match(says(9), /morning/); assert.doesNotMatch(says(9), /afternoon|evening|midnight/);
+  assert.match(says(14), /afternoon/); assert.doesNotMatch(says(14), /morning|evening/);
+  assert.match(says(19), /evening/); assert.doesNotMatch(says(19), /morning|afternoon/);
+  for (const h of [23, 0, 3]) { assert.match(says(h), /midnight|late|still up/); assert.doesNotMatch(says(h), /morning|afternoon|evening/); }
+  assert.doesNotMatch(says(new Date(2026, 10, 28, 15, 0)), /morning/, 'a Date works too');
+  // the reception chat uses them: at night nobody says "morning"
+  const lines = (h) => { const r = ACTIVITIES.find((a) => a.id === 'reception'); return r.steps((xs) => xs[0]).find((st) => st.do === 'say').text; };
+  assert.ok(lines(), 'the reception greets');
 });
