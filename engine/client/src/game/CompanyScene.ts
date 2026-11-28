@@ -1187,8 +1187,9 @@ export class CompanyScene extends Phaser.Scene {
     }
   }
 
-  update(_t: number, dt: number) {
+  update(_t: number, frameMs: number) {
     if (!this.player) return;
+    const dt = Math.min(frameMs, 50);      // after a hidden tab or a long stall the first frame is huge: never let everyone leap along the route
     this.planningInFrame = true;
     const typing = document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
     const k = this.keys;
