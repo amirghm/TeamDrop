@@ -1299,7 +1299,8 @@ export class CompanyScene extends Phaser.Scene {
       // in the office a working teammate sits on the chair, facing the screens and typing; idle at the desk they face the room
       const onSofa = n.sofa !== undefined && !n.target && !walking;
       n.seated = office && n.mode === 'home' && !n.target && !walking && atSeat;
-      if (onSofa || n.seated) n.dir = 'up';          // resting by the sofa: standing in front of it, facing it
+      if (onSofa) n.dir = 'down';                     // resting by the sofa: standing in front of it, facing us (the sofa behind them)
+      else if (n.seated) n.dir = 'up';
       else if (office && atDesk && !walking && dp >= 30 * sp && n.mode === 'home') n.dir = 'down';
       const f = n.seated ? (n.working ? walkFrame(this.walkT, 230) : IDLE_FRAME) : n.working || walking ? walkFrame(this.walkT, 140) : IDLE_FRAME;
       n.frame = f; n.sprite.setTexture(`npc-${n.id}-${n.dir}-${f}`).setDepth(n.sprite.y);
