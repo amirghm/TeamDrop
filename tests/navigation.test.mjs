@@ -287,3 +287,15 @@ test('two teammates who meet do not hold each other in place: one gives way, by 
   scene.separate();
   assert.deepEqual([[a.sprite.x, a.sprite.y], [b.sprite.x, b.sprite.y]], [[100, 100], [104, 100]]);
 });
+
+test('a waypoint someone stands on counts as reached, so nobody circles a person on their route for ever', () => {
+  const scene = sceneWithHouse(); scene.homeRects = []; scene.companionForm = 'person';
+  scene.player = { x: 5000, y: 5000 }; scene.helper = { x: 5000, y: 5000 };
+  const walker = { ...member(200, 100, { x: 20, y: 100 }), id: 'walker' }; walker.sprite.visible = true;
+  const blocker = { ...member(100, 100, null), id: 'blocker' }; blocker.sprite.visible = true;
+  scene.npcs.set('walker', walker); scene.npcs.set('blocker', blocker);
+  // the route's first waypoint is exactly where the blocker stands, then on to the goal
+  scene.routes.set('walker', { target: { x: 20, y: 100 }, at: 0, points: [{ x: 100, y: 100 }, { x: 20, y: 100 }] });
+  for (let i = 0; i < 400; i++) { walker.sprite.setPosition(walker.sprite.x, walker.sprite.y); scene.moveMember(walker, 2); }
+  assert.ok(walker.sprite.x < 100, 'past the blocker, on the way to the goal');
+});

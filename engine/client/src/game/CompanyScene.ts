@@ -671,6 +671,9 @@ export class CompanyScene extends Phaser.Scene {
     if (!route) return;
     while (route.points.length) {
       const at = route.points[0], dx = at.x - n.sprite.x, dy = at.y - n.sprite.y, d = Math.hypot(dx, dy);
+      // a waypoint (or the goal) that someone is standing on cannot be reached, and pushing past them only circles it: once
+      // close, it counts as reached, and the walk goes on to the next one
+      if (d < (route.points.length > 1 ? 30 : 18) && d > distance && this.personAt(at, n.id)) { route.points.shift(); continue; }
       if (d > distance) {
         n.sprite.setPosition(n.sprite.x + dx / d * distance, n.sprite.y + dy / d * distance);
         return;
@@ -679,6 +682,13 @@ export class CompanyScene extends Phaser.Scene {
     }
     if (n.target && Math.hypot(n.target.x - route.target.x, n.target.y - route.target.y) <= 1) n.target = null;
     this.routes.delete(n.id);
+  }
+  /** Is someone (a teammate, the CEO or the VP, not `selfId`) standing on this point? */
+  personAt(p: Pt, selfId: string) {
+    const R = 11 * this.space, near = (x: number, y: number) => Math.hypot(x - p.x, (y - p.y) * 1.8) < R;
+    for (const o of this.npcs.values()) if (o.id !== selfId && o.sprite.visible !== false && near(o.sprite.x, o.sprite.y)) return true;
+    if (this.player && near(this.player.x, this.player.y)) return true;
+    return !selfId.startsWith('vp:') && this.companionForm !== 'creature' && !!this.helper && near(this.helper.x, this.helper.y);
   }
   /** Round-robin searches keep a crowded following crew from blocking animation or starving one member. */
   planRoutes(nodes = 1024, milliseconds = 2) {
@@ -822,7 +832,7 @@ export class CompanyScene extends Phaser.Scene {
       if (n.mode !== 'task') return;
       // after a while away from home, a short pause and the walk back, before the usual pottering
       if (n.base === 'home' && !n.autoHome && Phaser.Math.Distance.Between(n.sprite.x, n.sprite.y, n.home.x, n.home.y) > 40) { n.autoHome = true; n.queue = [{ do: 'wait', ms: 2500 }, { do: 'go_home' }]; return; }
-      n.mode = n.base ?? 'home'; n.base = undefined; n.autoHome = false; n.idleErrand = false;
+      n.mode = n.base ?? 'home'; n.base = undefined; n.autoHome = false; n.idleErrand = false; n.rest = 7000 + Math.random() * 8000;     // a while at the desk before the next break
       return;
     }
     const r = this.beginStep(n.id, step, { x: n.sprite.x, y: n.sprite.y });
@@ -1244,6 +1254,8 @@ export class CompanyScene extends Phaser.Scene {
       decay(n.needs, dt, n.working);
       if (n.queue?.length || n.mode === 'task') this.tickTask(n, dt);
       if (n.mode === 'summoned' && (dp > 40 * sp || justStopped)) n.target = this.spotFor(n);
+      // at the meeting: back to the seat if something moved them off it (a route that failed, a push)
+      if (n.mode === 'gather' && !n.target) { const seat = this.spotFor(n); if (seat && Math.hypot(seat.x - n.sprite.x, seat.y - n.sprite.y) > 6) n.target = seat; }
       // working: to the desk, sit down and type; done: get up and stand beside the chair
       if (office && n.seat && n.working && n.mode === 'home' && !atSeat && !n.target) { n.target = { ...n.seat }; n.homing = true; }
       if (office && n.seat && !n.working && n.mode === 'home' && atSeat && !n.target) n.target = { ...n.home };

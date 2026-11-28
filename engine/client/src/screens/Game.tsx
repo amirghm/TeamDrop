@@ -78,7 +78,8 @@ export function Game({ wid, onExit }: { wid: string; onExit: () => void }) {
       }
       // a project's chat starts: its team meets around the meeting table; when it is done they go back to their desks
       if (m.type === 'party.gather') { meetings.set(m.thread, m.members); emit('gather', { ids: m.members }); }
-      if (m.type === 'party.done') { const ids = meetings.get(m.thread) ?? m.members; meetings.delete(m.thread); setTimeout(() => emit('meeting-over', { ids }), 3500); }
+      // the meeting ends with the project's turns, however they end (done, or an error): everyone goes back to their desk
+      if (m.type === 'party.done' || m.type === 'party.idle') { const ids = meetings.get(m.thread) ?? m.members; meetings.delete(m.thread); if (ids?.length) setTimeout(() => emit('meeting-over', { ids }), 3500); }
       if (m.type === 'browser') handleBrowser(m);
       if (m.type === 'profile') setState(s => ({ company: s.company ? { ...s.company, profile: m.profile } : s.company }));
       if (m.type === 'signin') emit('signin', m);

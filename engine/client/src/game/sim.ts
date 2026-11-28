@@ -7,7 +7,7 @@ export type Need = 'thirst' | 'energy' | 'fun' | 'social';
 export type Needs = Record<Need, number>;          // 0 (urgent) .. 100 (fine)
 
 /** How fast each need runs down, per second, while idle; working tires faster. */
-export const DECAY: Needs = { thirst: 0.9, energy: 0.5, fun: 0.75, social: 0.7 };
+export const DECAY: Needs = { thirst: 0.28, energy: 0.16, fun: 0.24, social: 0.2 };
 export const WORK_DECAY = 1.6;
 /** Below this a need sends its teammate off to see to it. */
 export const LOW = 50;
@@ -27,20 +27,20 @@ const say = (text: string) => ({ do: 'say', text });
 const TALKS = [['Ready for the demo?', 'Almost, one more fix.'], ['That bug was nasty.', 'Fixed. Tests are green!'], ['Seen the new design?', 'Love it!'], ['Break time?', 'Always.'], ['Plans tonight?', 'Dinner with friends.'], ['How is your task going?', 'Better than expected!'], ['Coffee is on me.', 'You are the best ☕']];
 let talk: string[] = TALKS[0];
 export const ACTIVITIES: Activity[] = [
-  { id: 'coffee', need: 'thirst', gain: 75, steps: (p) => [{ do: 'interact', with: 'coffee_bar', anim: 'gaze', ms: 3200, fx: 'steam' }, say(p(['☕', 'Coffee time.', 'Ahh, fresh brew.', 'One more cup…']))] },
-  { id: 'mug', need: 'thirst', gain: 45, steps: () => [{ do: 'interact', with: 'coffee_table', anim: 'bow', ms: 2000, fx: 'steam' }] },
-  { id: 'coffee_talk', need: 'social', gain: 60, also: { thirst: 55 }, partner: true,
+  { id: 'coffee', need: 'thirst', gain: 90, steps: (p) => [{ do: 'interact', with: 'coffee_bar', anim: 'gaze', ms: 3200, fx: 'steam' }, say(p(['☕', 'Coffee time.', 'Ahh, fresh brew.', 'One more cup…']))] },
+  { id: 'mug', need: 'thirst', gain: 55, steps: () => [{ do: 'interact', with: 'coffee_table', anim: 'bow', ms: 2000, fx: 'steam' }] },
+  { id: 'coffee_talk', need: 'social', gain: 80, also: { thirst: 60 }, partner: true,
     steps: (p) => { talk = p(TALKS); return [{ do: 'interact', with: 'coffee_bar', anim: 'gaze', ms: 3000, fx: 'steam' }, say(talk[0]), { do: 'wait', ms: 2200 }]; },
     theirs: () => [{ do: 'wait', ms: 900 }, { do: 'interact', with: 'coffee_bar', anim: 'gaze', ms: 3000, fx: 'steam' }, say(talk[1]), { do: 'wait', ms: 1200 }] },
-  { id: 'sofa', need: 'energy', gain: 75, steps: (p) => [{ do: '_sit', ms: 8000 }, say(p(['Recharged!', 'Ahh, that was nice.', 'Back to it.'])), { do: '_stand' }] },
-  { id: 'stretch', need: 'energy', gain: 30, steps: () => [{ do: 'emote', kind: 'bow' }, { do: 'emote', kind: 'cheer' }] },
-  { id: 'dance', need: 'fun', gain: 65, steps: (p) => [{ do: 'interact', with: 'coffee_table', anim: 'dance', ms: 5200, fx: 'music' }, say(p(['What a tune!', '🎶', 'Still got it.']))] },
-  { id: 'fish', need: 'fun', gain: 55, steps: (p) => [{ do: 'interact', with: 'fish_tank', anim: 'gaze', ms: 4200, fx: 'bubbles' }, say(p(['🐟', 'So calm.', 'That one is new!']))] },
-  { id: 'books', need: 'fun', gain: 50, steps: () => [{ do: 'interact', with: 'bookshelf', anim: 'think', ms: 3800 }] },
-  { id: 'cat', need: 'fun', gain: 45, steps: (p) => [{ do: 'interact', with: 'cat_bed', anim: 'sniff', ms: 2400 }, say(p(['Hi kitty!', 'Where is the cat?', 'Purr…']))] },
-  { id: 'print', need: 'fun', gain: 40, steps: (p) => [{ do: 'interact', with: 'printer', anim: 'bow', ms: 3200, fx: 'paper' }, say(p(['Printing…', 'Got my pages.', 'Warm off the press!']))] },
-  { id: 'chat', need: 'social', gain: 65, partner: true, steps: (p, partner) => [{ do: 'walk_to', to: { kind: 'member', id: partner } }, say(p(CHAT)), { do: '_reply', who: partner, text: p(REPLY) }, { do: 'wait', ms: 1200 }] },
-  { id: 'reception', need: 'social', gain: 40, steps: (p) => [{ do: 'interact', with: 'reception', anim: 'wave', ms: 2500 }, say(p(['Morning!', 'Any visitors today?', 'Hey there!']))] },
+  { id: 'sofa', need: 'energy', gain: 90, steps: (p) => [{ do: '_sit', ms: 8000 }, say(p(['Recharged!', 'Ahh, that was nice.', 'Back to it.'])), { do: '_stand' }] },
+  { id: 'stretch', need: 'energy', gain: 40, steps: () => [{ do: 'emote', kind: 'bow' }, { do: 'emote', kind: 'cheer' }] },
+  { id: 'dance', need: 'fun', gain: 80, steps: (p) => [{ do: 'interact', with: 'coffee_table', anim: 'dance', ms: 5200, fx: 'music' }, say(p(['What a tune!', '🎶', 'Still got it.']))] },
+  { id: 'fish', need: 'fun', gain: 70, steps: (p) => [{ do: 'interact', with: 'fish_tank', anim: 'gaze', ms: 4200, fx: 'bubbles' }, say(p(['🐟', 'So calm.', 'That one is new!']))] },
+  { id: 'books', need: 'fun', gain: 65, steps: () => [{ do: 'interact', with: 'bookshelf', anim: 'think', ms: 3800 }] },
+  { id: 'cat', need: 'fun', gain: 60, steps: (p) => [{ do: 'interact', with: 'cat_bed', anim: 'sniff', ms: 2400 }, say(p(['Hi kitty!', 'Where is the cat?', 'Purr…']))] },
+  { id: 'print', need: 'fun', gain: 50, steps: (p) => [{ do: 'interact', with: 'printer', anim: 'bow', ms: 3200, fx: 'paper' }, say(p(['Printing…', 'Got my pages.', 'Warm off the press!']))] },
+  { id: 'chat', need: 'social', gain: 80, partner: true, steps: (p, partner) => [{ do: 'walk_to', to: { kind: 'member', id: partner } }, say(p(CHAT)), { do: '_reply', who: partner, text: p(REPLY) }, { do: 'wait', ms: 1200 }] },
+  { id: 'reception', need: 'social', gain: 55, steps: (p) => [{ do: 'interact', with: 'reception', anim: 'wave', ms: 2500 }, say(p(['Morning!', 'Any visitors today?', 'Hey there!']))] },
 ];
 const CHAT = ['How is it going?', 'Coffee later?', 'Saw the new build?', 'Nice work today!', 'Lunch plans?', 'Did you pet the cat?'];
 const REPLY = ['Going well!', 'Sure, in a bit.', 'Looks great!', 'Thanks! 😊', 'Ramen?', 'Of course 🐱'];
