@@ -257,3 +257,33 @@ test('crew share cached obstacle edges and unreachable spots are not searched ev
   assert.equal(retries, 0, 'a failed destination has a short cooldown');
   n.target = { x: 220, y: 100 }; scene.moveMember(n, 1); assert.equal(retries, 1, 'a changed destination is tried immediately');
 });
+
+test('two teammates who meet do not hold each other in place: one gives way, by who has the right of way', () => {
+  const scene = sceneWithHouse(); scene.homeRects = []; scene.companionForm = 'person'; scene.walkT = 0;
+  scene.player = { x: 5000, y: 5000 }; scene.helper = { x: 5000, y: 5000 };
+  const npc = (id, x, y, extra = {}) => { const n = { ...member(x, y, extra.target ?? null), id, seat: { x: 40, y: 40 }, ...extra }; n.sprite.visible = true; scene.npcs.set(id, n); return n; };
+  const apart = (a, b) => Math.hypot(a.sprite.x - b.sprite.x, (a.sprite.y - b.sprite.y) * 1.8);
+  // equals, head on: only the first of them moves out of the way; the other holds its line
+  let a = npc('a', 100, 100, { target: { x: 200, y: 100 } }), b = npc('b', 108, 100, { target: { x: 0, y: 100 } });
+  scene.separate();
+  assert.deepEqual([b.sprite.x, b.sprite.y], [108, 100], 'the second holds its place');
+  assert.ok(a.sprite.x !== 100 || a.sprite.y !== 100, 'the first gives way');
+  assert.ok(apart(a, b) > 13 * scene.space - 1.5, 'and they are apart again');
+  // someone on the way to their desk has the right of way over someone walking an errand
+  scene.npcs.clear();
+  a = npc('a', 100, 100, { target: { x: 200, y: 100 } }); b = npc('b', 108, 100, { homing: true, target: { x: 0, y: 100 } });
+  scene.separate();
+  assert.deepEqual([b.sprite.x, b.sprite.y], [108, 100], 'the one going to work keeps its line');
+  assert.ok(a.sprite.x !== 100 || a.sprite.y !== 100, 'the errand walker gives way');
+  // a seated teammate never moves
+  scene.npcs.clear();
+  a = npc('a', 100, 100, { seated: true }); b = npc('b', 106, 100, { target: { x: 0, y: 100 } });
+  scene.separate();
+  assert.deepEqual([a.sprite.x, a.sprite.y], [100, 100]);
+  assert.ok(apart(a, b) > 13 * scene.space - 1.5);
+  // someone passing through (stuck too long) is not pushed and does not push
+  scene.npcs.clear(); scene.walkT = 1000;
+  a = npc('a', 100, 100, { ghostUntil: 2500, target: { x: 0, y: 0 } }); b = npc('b', 104, 100);
+  scene.separate();
+  assert.deepEqual([[a.sprite.x, a.sprite.y], [b.sprite.x, b.sprite.y]], [[100, 100], [104, 100]]);
+});

@@ -23,7 +23,7 @@ const ZOOM = 3;
 const CEO_SPEED = 92;           // world pixels per second the CEO walks
 
 type Mode = 'home' | 'summoned' | 'gather' | 'task';
-type Npc = { homing?: boolean; askFrom?: Mode; mode: Mode; target: { x: number; y: number } | null; rest: number; slot: number; look: string; id: string; sprite: Phaser.GameObjects.Sprite; label: Phaser.GameObjects.Text; mark?: Phaser.GameObjects.Text; building: Phaser.GameObjects.Container; built: boolean; sign: Phaser.GameObjects.Text; home: { x: number; y: number }; data: any; frame: number; dir: Direction; lastX: number; lastY: number; working: boolean; queue?: any[]; wait?: number; base?: Mode; autoHome?: boolean; needs: Needs; seated?: boolean; idleErrand?: boolean; lift?: number; seat?: Pt; sofa?: number; lastActivity?: string };
+type Npc = { homing?: boolean; askFrom?: Mode; mode: Mode; target: { x: number; y: number } | null; rest: number; slot: number; look: string; id: string; sprite: Phaser.GameObjects.Sprite; label: Phaser.GameObjects.Text; mark?: Phaser.GameObjects.Text; building: Phaser.GameObjects.Container; built: boolean; sign: Phaser.GameObjects.Text; home: { x: number; y: number }; data: any; frame: number; dir: Direction; lastX: number; lastY: number; working: boolean; queue?: any[]; wait?: number; base?: Mode; autoHome?: boolean; needs: Needs; seated?: boolean; idleErrand?: boolean; lift?: number; seat?: Pt; sofa?: number; lastActivity?: string; stuckT?: number; chk?: Pt; chkT?: number; ghostUntil?: number; sideUntil?: number; sideVec?: Pt };
 
 export class CompanyScene extends Phaser.Scene {
   company: any;
@@ -74,8 +74,8 @@ export class CompanyScene extends Phaser.Scene {
   /** What each teammate's monitors show (screens.ts): the live turn, the page they browse, and the desk's screen canvases. */
   deskScreens = new Map<string, { steps: any[]; working: boolean; feed?: ScreenFeed; dirty: boolean; browser: BrowserView; slots: Array<{ tex: Phaser.Textures.CanvasTexture; img: Phaser.GameObjects.Image }> }>();
   screenClock = 0;
-  /** The lounge sofa's seats: who has each (reserved from the walk there), and the cushion drawn over the one sitting on it. */
-  sofaTaken: Array<string | null> = []; sofaOverlays: Phaser.GameObjects.Image[] = [];
+  /** Where teammates rest by the lounge sofa: who has each spot (reserved from the walk there). */
+  sofaTaken: Array<string | null> = [];
   /** The big readable view of one teammate's screen, opened by clicking their desk's monitors. */
   peek: { role: string; tex: Phaser.Textures.CanvasTexture; box: Phaser.GameObjects.Container; at: Pt } | null = null;
   cat?: Phaser.GameObjects.Sprite;
@@ -99,7 +99,7 @@ export class CompanyScene extends Phaser.Scene {
   create() {
     this.labelDirection = document.createElement('bdi');
     this.npcs.clear(); this.routes.clear(); this.unsub = []; this.near = null; this.walkTo = null; this.homeRects = []; this.barriers.clear(); this.helperTask = null; this.helperReturn = false;
-    this.navigation = undefined; this.playerNav = undefined; this.deskScreens.clear(); this.peek = null; this.screenClock = 0; this.sofaTaken = []; this.sofaOverlays = []; this.walkPath = []; this.helperWalker = null; this.routeJobs.clear(); this.failedRoutes.clear(); this.ceoMoving = false;
+    this.navigation = undefined; this.playerNav = undefined; this.deskScreens.clear(); this.peek = null; this.screenClock = 0; this.sofaTaken = []; this.walkPath = []; this.helperWalker = null; this.routeJobs.clear(); this.failedRoutes.clear(); this.ceoMoving = false;
     this.companionOffset = undefined;
     this.playerDir = this.companionDir = 'down';
     this.atlasRev = generatedRevision();
@@ -350,13 +350,6 @@ export class CompanyScene extends Phaser.Scene {
       for (const k of ['office-bg', 'office-desks', 'office-chairs']) if (this.textures.exists(k)) this.textures.remove(k);
       this.textures.addImage('office-bg', bg);
       this.add.image(0, 0, 'office-bg').setOrigin(0).setDisplaySize(plan.w * T, plan.h * T).setDepth(0);
-      // the lounge sofa's seat again, over a teammate sitting on it (shown only then): the cushion hides their lower half
-      const sofa = plan.sofa;
-      if (sofa) sofa.seats.forEach((st: Pt, i: number) => {
-        const x0 = (st.x - sofa.overlay.w / 2) * T, y0 = sofa.overlay.y * T, w0 = sofa.overlay.w * T, h0 = sofa.overlay.h * T, k = bg.width / (plan.w * T);
-        this.textures.get('office-bg').add(`sofa-${i}`, 0, x0 * k, y0 * k, w0 * k, h0 * k);
-        this.sofaOverlays[i] = this.add.image(x0, y0, 'office-bg', `sofa-${i}`).setOrigin(0).setScale(1 / k).setVisible(false);
-      });
       // the reception counter again, on top, sorted by its front edge: the VP standing behind it is hidden from the waist down
       const f = plan.counter_front, px = bg.width / (plan.w * T);
       if (f) {
@@ -1117,33 +1110,58 @@ export class CompanyScene extends Phaser.Scene {
     this.cat.setScale(catScale * (this.catSleeping ? 1.08 : 1), catScale * breath).setTexture(`cat-${this.catDir}-${IDLE_FRAME}`).setDepth(this.cat.y);
   }
 
-  /** Soft collision: members never stand inside each other, the CEO or a walking companion. */
+  /**
+   * How hard a teammate resists being pushed aside by another: someone on the way to their desk (to work) has the right of
+   * way, someone standing is in between, someone walking an errand gives way. A seated teammate does not move at all. The
+   * tiny part by index only keeps two equals apart.
+   */
+  resistance(n: Npc, index: number) {
+    if (n.seated) return Infinity;
+    const toDesk = n.homing || n.working || (!!n.target && !!n.seat && Math.hypot(n.target.x - n.seat.x, n.target.y - n.seat.y) < 4);
+    return (toDesk ? 3 : n.target ? 1.5 : 2.2) + index * 0.001;
+  }
+  /**
+   * Soft collision: nobody stands inside another. Two teammates who meet do not push each other half and half (that holds both
+   * in place: each one's route pulls straight back): the one with less resistance gives way, sideways as well as back, and for
+   * equals the same one always does. A teammate who has not got anywhere for a while sidesteps, then passes through the others
+   * for a moment (see update()).
+   */
   separate() {
-    const MIN = 13 * this.space, SQUASH = 1.8;               // feet are wide and flat: y distances count more
-    const movers = [...this.npcs.values()].filter((n) => n.sprite.visible !== false && !n.seated);
-    const fixed: { x: number; y: number }[] = [{ x: this.player.x, y: this.player.y }, ...[...this.npcs.values()].filter((n) => n.seated).map((n) => ({ x: n.sprite.x, y: n.sprite.y }))];
+    const MIN = 13 * this.space, SQUASH = 1.8, now = this.walkT;               // feet are wide and flat: y distances count more
+    const all = [...this.npcs.values()].filter((n) => n.sprite.visible !== false);
+    const fixed: { x: number; y: number }[] = [{ x: this.player.x, y: this.player.y }, ...all.filter((n) => n.seated).map((n) => ({ x: n.sprite.x, y: n.sprite.y }))];
     if (this.companionForm !== 'creature') fixed.push({ x: this.helper.x, y: this.helper.y });
-    const push = (n: Npc, px: number, py: number) => {
-      const x = n.sprite.x + px, y = n.sprite.y + py;
-      if (clearWalk(n.sprite, { x, y }, (x, y) => this.walkable(x, y))) n.sprite.setPosition(x, y);
+    const walk = (x: number, y: number) => this.walkable(x, y);
+    /** Move `n` by `amount` along (ux, uy) (away from the other), with a sideways part toward the side that has room. */
+    const give = (n: Npc, ux: number, uy: number, amount: number) => {
+      if (amount <= 0.01) return;
+      const px = -uy, py = ux, room = (sx: number) => (walk(n.sprite.x + px * 7 * sx, n.sprite.y + py * 7 * sx) ? 1 : 0);
+      const side = room(1) >= room(-1) ? 1 : -1;
+      const tries: Array<[number, number]> = [[ux + px * side * 0.9, uy + py * side * 0.9], [ux, uy], [px * side, py * side], [px * -side, py * -side]];
+      for (const [vx, vy] of tries) {
+        const len = Math.hypot(vx, vy) || 1, x = n.sprite.x + (vx / len) * amount, y = n.sprite.y + (vy / len) * amount / SQUASH * 1.0;
+        if (clearWalk(n.sprite, { x, y }, walk)) { n.sprite.setPosition(x, y); return; }
+      }
     };
+    const movers = all.filter((n) => !n.seated && !((n.ghostUntil ?? 0) > now));
     for (let i = 0; i < movers.length; i++) {
       const a = movers[i];
       for (let j = i + 1; j < movers.length; j++) {
         const b = movers[j];
-        let dx = a.sprite.x - b.sprite.x, dy = (a.sprite.y - b.sprite.y) * SQUASH;
-        let d = Math.hypot(dx, dy);
+        let dx = a.sprite.x - b.sprite.x, dy = (a.sprite.y - b.sprite.y) * SQUASH, d = Math.hypot(dx, dy);
         if (d >= MIN) continue;
-        if (d < 0.01) { dx = a.id < b.id ? 1 : -1; dy = 0; d = 1; }   // exactly stacked: split sideways
-        const k = (MIN - d) / 2 / d;
-        push(a, dx * k, (dy * k) / SQUASH); push(b, -dx * k, (-dy * k) / SQUASH);
+        if (d < 0.01) { dx = 1; dy = 0; d = 1; }                                   // exactly stacked: split sideways
+        const ux = dx / d, uy = dy / d, over = MIN - d;
+        const ia = [...this.npcs.keys()].indexOf(a.id), ib = [...this.npcs.keys()].indexOf(b.id), ra = this.resistance(a, ia), rb = this.resistance(b, ib);
+        // a's share of the giving way: all of it when it resists less by a clear margin (or is the lower index among equals)
+        const ka = Math.abs(ra - rb) < 0.5 ? (ia < ib ? 1 : 0) : rb / (ra + rb) > 0.5 ? 1 : 0;
+        give(a, ux, uy, over * ka); give(b, -ux, -uy, over * (1 - ka));
       }
       for (const f of fixed) {
         let dx = a.sprite.x - f.x, dy = (a.sprite.y - f.y) * SQUASH, d = Math.hypot(dx, dy);
         if (d >= MIN) continue;
         if (d < 0.01) { dx = 1; dy = 0; d = 1; }
-        const k = (MIN - d) / d;
-        push(a, dx * k, (dy * k) / SQUASH);
+        give(a, dx / d, dy / d, MIN - d);
       }
     }
   }
@@ -1254,6 +1272,24 @@ export class CompanyScene extends Phaser.Scene {
         this.moveMember(n, speed);
       }
       if (n.homing && !n.target) n.homing = false;
+      // not getting anywhere (others in the way): sidestep after a moment, then pass through them for a moment
+      n.chkT = (n.chkT ?? 0) + dt;
+      if (n.chkT >= 400) {
+        const moved = n.chk ? Math.hypot(n.sprite.x - n.chk.x, n.sprite.y - n.chk.y) : 99;
+        n.stuckT = n.target && !n.seated && moved < 2 ? (n.stuckT ?? 0) + n.chkT : 0;
+        n.chk = { x: n.sprite.x, y: n.sprite.y }; n.chkT = 0;
+        if (n.stuckT >= 800 && !((n.sideUntil ?? 0) > this.walkT) && n.target) {
+          const dx = n.target.x - n.sprite.x, dy = n.target.y - n.sprite.y, len = Math.hypot(dx, dy) || 1, px = -dy / len, py = dx / len;
+          const room = (k: number) => this.walkable(n.sprite.x + px * k * 8, n.sprite.y + py * k * 8);
+          n.sideVec = room(1) || !room(-1) ? { x: px, y: py } : { x: -px, y: -py }; n.sideUntil = this.walkT + 600;
+          this.routes.delete(n.id);
+        }
+        if (n.stuckT >= 2000) { n.ghostUntil = this.walkT + 1500; n.stuckT = 0; this.routes.delete(n.id); }
+      }
+      if ((n.sideUntil ?? 0) > this.walkT && n.sideVec) {
+        const x = n.sprite.x + n.sideVec.x * 34 * dt / 1000, y = n.sprite.y + n.sideVec.y * 34 * dt / 1000;
+        if (clearWalk(n.sprite, { x, y }, (px, py) => this.walkable(px, py))) n.sprite.setPosition(x, y);
+      }
       const mx = n.sprite.x - n.lastX, my = n.sprite.y - n.lastY;
       const walking = Math.hypot(mx, my) > 0.01;
       const table = n.mode === 'gather' && !n.target ? this.plan.meeting?.table : null;       // seated in a meeting: face the table
@@ -1262,14 +1298,13 @@ export class CompanyScene extends Phaser.Scene {
         : dp < 30 * sp ? movementDirection(this.player.x - n.sprite.x, this.player.y - n.sprite.y, n.dir) : n.dir;
       // in the office a working teammate sits on the chair, facing the screens and typing; idle at the desk they face the room
       const onSofa = n.sofa !== undefined && !n.target && !walking;
-      n.seated = onSofa || (office && n.mode === 'home' && !n.target && !walking && atSeat);
-      if (onSofa) n.dir = 'down';
-      else if (n.seated) n.dir = 'up';
+      n.seated = office && n.mode === 'home' && !n.target && !walking && atSeat;
+      if (onSofa || n.seated) n.dir = 'up';          // resting by the sofa: standing in front of it, facing it
       else if (office && atDesk && !walking && dp >= 30 * sp && n.mode === 'home') n.dir = 'down';
       const f = n.seated ? (n.working ? walkFrame(this.walkT, 230) : IDLE_FRAME) : n.working || walking ? walkFrame(this.walkT, 140) : IDLE_FRAME;
       n.frame = f; n.sprite.setTexture(`npc-${n.id}-${n.dir}-${f}`).setDepth(n.sprite.y);
       // seated: drawn a little up on the chair; typing: the head nods a little with the keys
-      const up = n.seated && !onSofa ? (n.lift ?? 0) + (n.working && f % 2 ? 0.8 : 0) : 0;
+      const up = n.seated ? (n.lift ?? 0) + (n.working && f % 2 ? 0.8 : 0) : 0;
       n.sprite.setOrigin(0.5, 1 + up / Math.max(1, n.sprite.displayHeight));
       n.lastX = n.sprite.x; n.lastY = n.sprite.y;
       // followers walk in a tight group: their names would overlap, and the nearest one is named by the prompt;
@@ -1284,8 +1319,6 @@ export class CompanyScene extends Phaser.Scene {
     this.separate();
     // Separation changes final positions: keep labels and draw order on those positions, not the previous frame's.
     for (const n of this.npcs.values()) { n.sprite.setDepth(n.sprite.y); n.label.setPosition(n.sprite.x, n.sprite.y + 2); n.lastX = n.sprite.x; n.lastY = n.sprite.y; }
-    // the sofa cushion over whoever sits in it
-    this.sofaOverlays.forEach((img, i) => { const who = this.sofaTaken[i], n = who ? this.npcs.get(who) : null; img.setVisible(!!n && n.sofa === i && !!n.seated); if (n) img.setDepth(n.sprite.y + 0.5); });
     const shown: Phaser.Geom.Rectangle[] = [], toCeo = (n: Npc) => Math.hypot(n.sprite.x - this.player.x, n.sprite.y - this.player.y);
     for (const n of [...this.npcs.values()].filter((n) => n.label.visible).sort((a, b) => toCeo(a) - toCeo(b))) {
       const b = n.label.getBounds();

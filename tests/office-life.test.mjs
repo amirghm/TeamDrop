@@ -133,7 +133,7 @@ test('a coffee talk sends both teammates to the coffee bar with lines that answe
   const n = { thirst: 30, energy: 90, fun: 90, social: 10 };
   nextActivity(n, { partners: ['x'], rand: () => 0 });
   assert.ok(n.social > 50 && n.thirst > 50, 'the talk covers a coffee too');
-  // the sofa: sit, then stand up again
+  // the sofa: walk there, rest, then leave
   const tired = { thirst: 90, energy: 5, fun: 90, social: 90 };
   const sofa = nextActivity(tired, { rand: () => 0, last: 'stretch' });
   assert.equal(sofa.id, 'sofa'); assert.equal(sofa.steps[0].do, '_sit'); assert.equal(sofa.steps[sofa.steps.length - 1].do, '_stand');
