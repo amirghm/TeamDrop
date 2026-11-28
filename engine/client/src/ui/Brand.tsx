@@ -49,7 +49,7 @@ export function About({ onClose }: { onClose: () => void; initialChangelog?: boo
     <BrandIcon size={96} />
     <h2 id="about-title">TeamDrop</h2>
     <p className="about-version">Version {APP_VERSION}</p>
-    <p className="about-tagline">Drop a link. Get a team.</p>
+    <p className="about-tagline">Drop a link. Get your team.</p>
     <p>Paste your company's website and meet a team of AI agents that fits it, in an office in your brand's colors. You are the CEO: start projects and sign off on risky work.</p>
     <div className="about-facts"><span>Local first</span><span>Your files stay yours</span><span>MIT licensed</span></div>
   </dialog>;

@@ -1,6 +1,6 @@
 # TeamDrop
 
-**Drop a link. Get a team.**
+**Drop a link. Get your team.**
 
 Paste your company's website. TeamDrop reads it, understands what you make and who you make it for, and hires a team of
 real AI agents that fit the business: a store gets marketing and support, a developer tool gets an engineer and a docs

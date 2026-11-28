@@ -7,7 +7,7 @@ export function Title({ companies, version, onOpen, onNew }: { companies: any[];
       <div className="title-card panel">
         <BrandIcon size={96} />
         <h1 className="logo">TeamDrop</h1>
-        <p className="title-motto">Drop a link. Get a team.</p>
+        <p className="title-motto">Drop a link. Get your team.</p>
         <p className="tagline">Your company. A team of AI agents.<br />An office you run as the CEO.</p>
         <div className="company-list">
           {companies.map((w) => (

@@ -1,7 +1,7 @@
 {
   "name": "teamdrop",
   "version": "0.1.0",
-  "description": "Drop a link. Get a team. Paste your company's website and meet a team of real AI agents that fits it, in an office in your brand's colors.",
+  "description": "Drop a link. Get your team. Paste your company's website and meet a team of real AI agents that fits it, in an office in your brand's colors.",
   "license": "MIT",
   "type": "module",
   "engines": {
