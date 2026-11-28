@@ -4,8 +4,8 @@
 // a path or inside a home. Items are appended to `props` (solid or standing) or `ground` (flat), like any prop.
 import { rngFrom } from './scenery.mjs';
 
-/** Tile rectangle a home occupies above its door (plans put the door at slot.y + 2). */
-export const homeBody = (slot) => ({ x0: slot.x - 3, x1: slot.x + 3, y0: slot.y - 4, y1: slot.y + 1 });
+/** Tile rectangle a desk workstation occupies (including the chair/standing spot at slot.y + 2..3). */
+export const homeBody = (slot) => ({ x0: slot.x - 3, x1: slot.x + 3, y0: slot.y - 4, y1: slot.y + 4 });
 
 function pool(decor, kind, moodId, biomeId, props) {
   const base = decor.pools?.[kind] ?? [], fav = decor.moods?.[moodId]?.[kind] ?? [], drop = new Set(decor.drop?.[biomeId] ?? []);
@@ -25,7 +25,7 @@ export function decorate(defs, o) {
   const isRoad = (c) => c === 'p' || c === 'P' || c === 'b';
   const bodies = slots.slice(0, used).map(homeBody);
   const inHome = (x, y) => bodies.some((b) => x >= b.x0 && x <= b.x1 && y >= b.y0 && y <= b.y1);
-  const nearCentre = (x, y) => Math.abs(x - cx) <= 1 && y >= cy - 1 && y <= cy + 3;          // terminal and its approach
+  const nearCentre = (x, y) => Math.abs(x - cx) <= 2 && y >= cy - 1 && y <= cy + 4;          // terminal and its approach
   const pick = (list) => (list.length ? list[Math.floor(rnd() * list.length)] : null);
   const placed = [];                                                                          // every placed tile, for spacing
   const key = (x, y) => `${x},${y}`;
@@ -74,7 +74,7 @@ export function decorate(defs, o) {
     const cand = [];
     for (let y = 3; y < H - 3; y++) for (let x = 3; x < W - 3; x++) {
       if (!isGround(at(x, y))) continue;
-      const road = at(x - 1, y) === 'p' || at(x + 1, y) === 'p' || at(x, y - 1) === 'p' || at(x, y + 1) === 'p';
+      const road = ['p', 'P', 'W'].includes(at(x - 1, y)) || ['p', 'P', 'W'].includes(at(x + 1, y)) || ['p', 'P', 'W'].includes(at(x, y - 1)) || ['p', 'P', 'W'].includes(at(x, y + 1));
       if (!road) continue;
       const dc = Math.hypot((x - cx) / 1.5, y - cy), dd = Math.min(...doors.slice(0, used).map((d) => Math.hypot(x - d.x, y - d.y)), 99);
       if (dc <= (lamps.near_plaza ?? 12) || dd <= 4) cand.push({ x, y, w: rnd() });

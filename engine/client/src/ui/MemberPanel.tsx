@@ -30,7 +30,7 @@ export function MemberPanel({ id }: { id: string }) {
         <Portrait role={id} size={64} />
         <div className="cp-who">
           <div className="cp-name" dir="auto" title={m.name}>{m.name}</div>
-          <div className="cp-job"><span className="job-tag" dir="auto">{m.role === 'companion' ? 'Companion' : m.job || 'Agent'}</span></div>
+          <div className="cp-job"><span className="job-tag" dir="auto">{m.job || (m.role === 'companion' ? 'VP' : 'Agent')}</span></div>
           <div className="cp-meta"><span className="brain">{m.brain_label ?? 'no brain yet'}</span></div>
         </div>
         <div className="cp-actions">

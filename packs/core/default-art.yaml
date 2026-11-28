@@ -29,7 +29,7 @@ characters:
   # agent is the same kind of character, each row is just another face).
   rows:
     - { id: ceo,      for: ceo,      note: "the player: always the first row" }
-    - { id: companion,    for: companion,    note: "the guide / pet: a small creature, robot or person" }
+    - { id: companion,    for: companion,    note: "the VP / Chief of Staff: a human executive who walks with the CEO" }
     - { id: agent_1,       for: agent }
     - { id: agent_2,       for: agent }
     - { id: agent_3,       for: agent }
@@ -44,6 +44,7 @@ characters:
     - { id: agent_12,      for: agent }
     - { id: agent_13,      for: agent }
     - { id: agent_14,      for: agent }
+    - { id: cat,           for: cat,      note: "the office cat: roams the office, naps and meows when petted" }
 
 sheets:
   portraits:   # same character row order, arranged left-to-right on a separate 4x4 grid

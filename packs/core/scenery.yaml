@@ -19,40 +19,40 @@ moods:
     describe: warm, homely, friendly
     keywords: [cozy, warm, family, home, cute, pet, tea, bakery, kids, garden, craft, handmade, friendly]
     biomes: [meadow, garden, forest]
-    layouts: [scatter, ring]
-    light: { tint: "#ffbf80", strength: 0.22, vignette: 0.30 }
-    particles: fireflies
-    density: 1.15
+    layouts: [scatter, ring, street]
+    light: { tint: "#ffbf80", strength: 0.16, vignette: 0.22 }
+    particles: dust
+    density: 0.85
     ui: { radius: 5, border: 3, font: pixel }
   serene:
     label: Serene
     describe: calm, soft, spacious
     keywords: [calm, zen, mindful, sleep, yoga, nature, minimal, slow, journal, wellness, ocean, tea, nature]
     biomes: [garden, meadow, forest]
-    layouts: [scatter, ring]
-    light: { tint: "#cfe6ff", strength: 0.15, vignette: 0.20 }
-    particles: petals
-    density: 0.7
+    layouts: [scatter, ring, street]
+    light: { tint: "#cfe6ff", strength: 0.12, vignette: 0.18 }
+    particles: dust
+    density: 0.65
     ui: { radius: 6, border: 2, font: pixel }
 biomes:
   meadow:
-    label: Meadow
-    water: { amount: 0.8, kind: pond }
-    edge: water
+    label: Warm Wood Office
+    water: { amount: 0, kind: none }
+    edge: void
     glow: "pal.gold"                       # the colour of this biome's lights (the atmosphere is the only coded colour)
-    props: { tree: 5, bush: 4, flower: 6, rock: 2, tuft: 8, pebbles: 2, mushroom: 1 }
+    props: { tree: 4, pine: 3, bush: 4, flower: 4, lamp: 3, rock: 2 }
   forest:
-    label: Forest
-    water: { amount: 0.5, kind: pond }
-    edge: forest
+    label: Studio Loft
+    water: { amount: 0, kind: none }
+    edge: void
     glow: "pal.gold"                       # the colour of this biome's lights (the atmosphere is the only coded colour)
-    props: { pine: 8, tree: 6, bush: 3, mushroom: 3, rock: 2, tuft: 5, flower: 1 }
+    props: { pine: 5, tree: 4, bush: 3, lamp: 3, rock: 2, flower: 2 }
   garden:
-    label: Garden
-    water: { amount: 1.0, kind: pond }
-    edge: hedge
+    label: Bright HQ
+    water: { amount: 0, kind: none }
+    edge: void
     glow: "pal.gold"                       # the colour of this biome's lights (the atmosphere is the only coded colour)
-    props: { flower: 10, bush: 5, tree: 3, lamp: 2, tuft: 4, rock: 1 }
+    props: { flower: 5, bush: 4, tree: 4, lamp: 3, pine: 2, rock: 1 }
 # grid: [columns, rows] of square sprites the prop is made of (default [1, 1]); a prop of several sprites stands on its
 #   bottom row, centred. Sprite names: p_<id>[_v<n>] for a single sprite, p_<id>[_v<n>]_<col>_<row> for a part.
 # solid: width of the part that blocks walking, in world pixels.
@@ -182,7 +182,7 @@ landmark:                                # the centre of the lobby: ONE object m
 
 houses:
   block: 16                                # every home is a grid of square blocks of this size (one world tile)
-  scale: 1.3                               # homes are drawn this much bigger, to match the characters (characters.scale)
+  scale: 1.0                               # interior office desks sit cleanly side-by-side at 1:1 tile scale
   sizes:                                   # footprints in blocks: odd widths keep the door at the bottom centre
     - { cols: 3, floors: 1 }
     - { cols: 3, floors: 2 }
@@ -210,12 +210,12 @@ houses:
 # Decoration: a second pass after paths and homes exist. Everything is placed by seed inside the world's style
 # (pools per mood), never on paths or inside a home. Props with `glow` become lights automatically.
 decor:
-  plaza_ring: { prop: lamp, count: 4, radius: 4.2 }        # lamps ring the square
-  path_lamps: { prop: lamp, every: 6, max: 14, near_plaza: 13 }   # lamps beside the paths (spaced, never on them)
-  plaza_extras: [3, 5]                                       # benches, wells, stalls... around the square
-  door_frames: [0, 1]                                        # items framing each home's doorstep
-  yard_extras: [0, 2]                                        # items beside each home
-  beds: { prop: flower_bed, chance: 0.10, max: 90 }         # flower beds along path edges (mood density scales it)
+  plaza_ring: { prop: lamp, count: 4, radius: 4.5 }        # lamps ring the Meeting Room
+  path_lamps: { prop: lamp, every: 6, max: 10, near_plaza: 14 }
+  plaza_extras: [3, 5]                                       # sofas, coffee bar, water cooler, kanban boards
+  door_frames: [0, 0]                                        # keep desk fronts completely clear
+  yard_extras: [1, 2]                                        # filing cabinet or plant beside outer desks
+  beds: { prop: flower_bed, chance: 0, max: 0 }              # no random ground clutter on the hardwood floor
   pools:
     plaza: [bench, bench, well, fountain, stall, signpost]
     door: [planter, planter, barrel]

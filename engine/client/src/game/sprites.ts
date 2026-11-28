@@ -78,7 +78,7 @@ export function makeBuilding(scene: Phaser.Scene, memberId: string, art?: any, w
   const illustrations = art?.house_sprites ?? [];
   if (illustrations.length) {
     let hash = 2166136261;
-    for (const c of `${world?.seed ?? 'seed'}|${memberId}`) hash = Math.imul(hash ^ c.charCodeAt(0), 16777619) >>> 0;
+    for (const c of String(world?.seed ?? 'seed')) hash = Math.imul(hash ^ c.charCodeAt(0), 16777619) >>> 0;
     // every home is the same kind of house: given out in crew order, so neighbours differ (the seed picks where to start)
     const illustration = illustrations[((world?.seed ? hash % illustrations.length : 0) + (world?.order ?? 0)) % illustrations.length];
     const [cols, rows] = illustration.grid;

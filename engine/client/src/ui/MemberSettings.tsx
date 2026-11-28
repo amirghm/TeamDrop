@@ -45,7 +45,7 @@ export function MemberSettings({ id }: { id: string }) {
   const agents = (company?.crew ?? []).filter((m: any) => m.role === 'agent');
   const agentIdx = agents.findIndex((m: any) => m.id === id);
   const fallbackAvatar = `agent_${((agentIdx >= 0 ? agentIdx : 0) % 14) + 1}`;
-  const [f, setF] = useState<any>(() => ({ name: c.name, job: c.job ?? '', function: c.function ?? '', personality: c.personality ?? '', avatar: c.avatar || fallbackAvatar, form: c.look?.form ?? 'creature', brain: { provider: c.brain?.provider ?? 'none', name: c.brain?.name, model: c.brain?.model ?? '' } }));
+  const [f, setF] = useState<any>(() => ({ name: c.name, job: c.job ?? '', function: c.function ?? '', personality: c.personality ?? '', avatar: c.avatar || fallbackAvatar, form: c.look?.form ?? 'person', brain: { provider: c.brain?.provider ?? 'none', name: c.brain?.name, model: c.brain?.model ?? '' } }));
   const { opts, choices, label, failed, reload } = useBrainChoices(wid);
   const [confirm, dialog] = useConfirm();
   const close = () => setState({ modal: null });
@@ -70,7 +70,7 @@ export function MemberSettings({ id }: { id: string }) {
   return (
     <div className="modal-bg" onPointerDown={(e) => e.stopPropagation()} onClick={close}>
       <div className="modal panel member-settings" onPointerDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()}>
-        <header className="row between"><h2><bdi>{f.name}</bdi> <small>{c.role === 'companion' ? 'companion' : 'agent'}</small></h2><IconButton icon="close" title="Close" onClick={close} /></header>
+        <header className="row between"><h2><bdi>{f.name}</bdi> <small>{c.role === 'companion' ? (c.job || 'VP') : 'agent'}</small></h2><IconButton icon="close" title="Close" onClick={close} /></header>
         <div className="cs-grid">
           <div className="cs-preview">
             <Portrait role={id} avatar={c.role === 'agent' ? f.avatar : undefined} size={96} />

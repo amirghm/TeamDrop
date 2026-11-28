@@ -6,7 +6,7 @@ version: 1
 label: Default company
 palette: { ink: "#1b1622", parchment: "#f1e2bf", gold: "#d9a441", lapis: "#2c4f9e", turquoise: "#3fb5a8", clay: "#b5653b", danger: "#b8322a" }
 
-companion: { name: Dot, form: creature, species: helper, voice_style: "short, warm, playful sentences" }
+companion: { name: Dot, form: person, voice_style: "clear, warm, executive sentences" }
 agent_names: [Mira, Theo, Lena, Omar, Juno, Sana, Felix, Noor, Ravi, Elsa, Kai, Zara]
 agent_voice: "friendly, clear and practical"
 

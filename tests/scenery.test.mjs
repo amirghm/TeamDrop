@@ -27,12 +27,17 @@ test('every mood x biome x layout produces a valid plan', () => {
   }
 });
 
-test('homes are reachable from the lobby by path/bridge tiles', () => {
-  const p = planScenery(defs, { seed: 'reach-1', mood: 'mystical', biome: 'wetland', homes: 12 });
-  const open = (x, y) => 'pPb'.includes(p.ground[y]?.[x] ?? '#');
+test('homes are reachable from the lobby across the open-plan office floor without paths, and the office expands with agent count', () => {
+  const p = planScenery(defs, { seed: 'reach-1', mood: 'cozy', biome: 'meadow', homes: 12 });
+  assert.ok(!p.ground.some((row) => row.includes('p')), 'no winding paths in the interior office');
+  const open = (x, y) => '0123P'.includes(p.ground[y]?.[x] ?? '#');
   const seen = new Set([`${p.plaza.x},${p.plaza.y}`]), q = [[p.plaza.x, p.plaza.y]];
   while (q.length) { const [x, y] = q.shift(); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const key = `${x + dx},${y + dy}`; if (!seen.has(key) && open(x + dx, y + dy)) { seen.add(key); q.push([x + dx, y + dy]); } } }
-  for (let i = 0; i < 12; i++) assert.ok(seen.has(`${p.doors[i].x},${p.doors[i].y}`), `door ${i} reachable`);
+  for (let i = 0; i < 12; i++) assert.ok(seen.has(`${p.doors[i].x},${p.doors[i].y}`), `desk ${i} reachable`);
+  const small = planScenery(defs, { seed: 'reach-1', mood: 'cozy', biome: 'meadow', homes: 2 });
+  const large = planScenery(defs, { seed: 'reach-1', mood: 'cozy', biome: 'meadow', homes: 10 });
+  const floorCount = (plan) => plan.ground.join('').replace(/V/g, '').length;
+  assert.ok(floorCount(large) > floorCount(small), 'the interior office expands as more agents are added');
 });
 
 test('no props on plaza, paths, water or home plots', () => {

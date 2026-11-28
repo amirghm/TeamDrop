@@ -79,7 +79,7 @@ export function atlasFor(ctx) {
   const rows = ch?.rows ?? [];
   const agentRows = rows.map((r, i) => (r.for === 'agent' ? i : -1)).filter((i) => i >= 0);
   const rowOf = (m) => {
-    const want = m.id === 'ceo' ? 'ceo' : m.role === 'companion' ? 'companion' : null;
+    const want = m.id === 'ceo' ? 'ceo' : m.role === 'companion' ? 'companion' : m.role === 'cat' ? 'cat' : null;
     const own = want ? rows.findIndex((r) => r.for === want) : -1;
     if (own >= 0) return own;
     if (m.avatar) {
@@ -91,7 +91,8 @@ export function atlasFor(ctx) {
     const k = Math.max(0, agents.findIndex((c) => c.id === m.id));
     return agentRows.length ? agentRows[k % agentRows.length] : 0;
   };
-  const people = [{ id: 'ceo', role: 'ceo' }, ...ctx.crew];
+  const hasCat = rows.some((r) => r.for === 'cat');
+  const people = [{ id: 'ceo', role: 'ceo' }, ...(hasCat ? [{ id: 'cat', role: 'cat' }] : []), ...ctx.crew];
   const sig = ['character-pages-v1'];
   const size = sizeOf('characters');
   if (ch && size) {
