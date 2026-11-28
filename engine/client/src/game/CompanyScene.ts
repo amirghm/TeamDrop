@@ -13,6 +13,7 @@ import { clearWalk, NavigationGrid, type RouteSearch } from './navigation';
 import { SolidIndex } from './solids';
 import { companionPosition } from './companion-position';
 import { decay, freshNeeds, nextActivity, type Needs } from './sim';
+import { feedOf, paintScreen, viewFor, type BrowserView, type ScreenFeed } from './screens';
 import { BODY_FONT } from '../theme';
 import { officeImage, companyLogo } from '../api';
 const bodyFont = () => BODY_FONT;
@@ -69,6 +70,11 @@ export class CompanyScene extends Phaser.Scene {
   helperShadow?: Phaser.GameObjects.Ellipse; helperLastX = 0; helperLean = 0; helperBobT = 0; followersKey = '';
   /** The VP's own small life at the reception: when it next does something, and when it last greeted the CEO. */
   vpRest = 4000; vpGreeted = false;
+  /** What each teammate's monitors show (screens.ts): the live turn, the page they browse, and the desk's screen canvases. */
+  deskScreens = new Map<string, { steps: any[]; working: boolean; feed?: ScreenFeed; dirty: boolean; browser: BrowserView; slots: Array<{ tex: Phaser.Textures.CanvasTexture; img: Phaser.GameObjects.Image }> }>();
+  screenClock = 0;
+  /** The big readable view of one teammate's screen, opened by clicking their desk's monitors. */
+  peek: { role: string; tex: Phaser.Textures.CanvasTexture; box: Phaser.GameObjects.Container; at: Pt } | null = null;
   cat?: Phaser.GameObjects.Sprite;
   catDir: Direction = 'down';
   catTarget: Pt | null = null;
@@ -90,7 +96,7 @@ export class CompanyScene extends Phaser.Scene {
   create() {
     this.labelDirection = document.createElement('bdi');
     this.npcs.clear(); this.routes.clear(); this.unsub = []; this.near = null; this.walkTo = null; this.homeRects = []; this.barriers.clear(); this.helperTask = null; this.helperReturn = false;
-    this.navigation = undefined; this.playerNav = undefined; this.walkPath = []; this.helperWalker = null; this.routeJobs.clear(); this.failedRoutes.clear(); this.ceoMoving = false;
+    this.navigation = undefined; this.playerNav = undefined; this.deskScreens.clear(); this.peek = null; this.screenClock = 0; this.walkPath = []; this.helperWalker = null; this.routeJobs.clear(); this.failedRoutes.clear(); this.ceoMoving = false;
     this.companionOffset = undefined;
     this.playerDir = this.companionDir = 'down';
     this.atlasRev = generatedRevision();
@@ -207,6 +213,13 @@ export class CompanyScene extends Phaser.Scene {
       on('gather', ({ ids }: { ids: string[] }) => this.callOver(ids, 'gather')),
       on('command', ({ role, commands }: { role: string; commands: any[] }) => this.runCommands(role, commands)),
       on('dismiss', ({ ids }: { ids?: string[] }) => this.sendHome(ids)),
+      on('screen', ({ role, steps, working }: { role: string; steps: any[]; working: boolean }) => { const st = this.screenOf(role); st.steps = steps; st.working = working; st.dirty = true; }),
+      on('screen-browser', (m: any) => {
+        const st = this.screenOf(m.role);
+        if (m.closed) { st.browser = null; return; }
+        if (m.image) { const img = new Image(); img.onload = () => { st.browser = { image: img, url: m.url, title: m.title, active: m.active }; }; img.src = `data:image/jpeg;base64,${m.image}`; }
+        else if (st.browser) st.browser.active = m.active;
+      }),
       // a project finished: whoever is still sitting at the meeting table goes back to their desk
       on('meeting-over', ({ ids }: { ids: string[] }) => this.sendHome(ids.filter((id) => this.npcs.get(id)?.mode === 'gather'))),
     );
@@ -354,6 +367,17 @@ export class CompanyScene extends Phaser.Scene {
         // the chair again, on top, sorted by its foot like a person: it covers whoever sits on it, not who walks past in front
         const ch = art.cell.chair;
         if (chairTex && ch) { const foot = art.top + (ch.y + ch.h) * art.scale; this.add.image(art.left + ch.x * art.scale, art.top + ch.y * art.scale, 'office-chairs', `chair-${art.index}`).setOrigin(0, 0).setScale(art.scale).setDepth(foot - 1); }
+        // the monitors' screens: a canvas each, showing what the teammate is doing; a click opens the big view
+        const st = this.screenOf(n.id);
+        st.slots = ((art.cell as any).screens ?? []).map((r: any, j: number) => {
+          const key = `screen-${n.id}-${j}`;
+          if (this.textures.exists(key)) this.textures.remove(key);
+          const tex = this.textures.createCanvas(key, Math.round(r.w * 2), Math.round(r.h * 2))!;
+          const img = this.add.image(art.left + r.x * art.scale, art.top + r.y * art.scale, key).setOrigin(0).setDisplaySize(r.w * art.scale, r.h * art.scale).setDepth((d.y + d.h) * T + 3).setInteractive({ cursor: 'zoom-in' });
+          img.on('pointerdown', (p: Phaser.Input.Pointer) => { if (this.isOnCanvas(p)) this.togglePeek(n.id); });
+          return { tex, img };
+        });
+        st.dirty = true;
       }
     } catch (e) { console.warn('office art', e); }
   }
@@ -937,6 +961,73 @@ export class CompanyScene extends Phaser.Scene {
     this.runCommands(this.companionId, pick(plans));
   }
 
+  screenOf(role: string) {
+    let st = this.deskScreens.get(role);
+    if (!st) { st = { steps: [], working: false, dirty: true, browser: null, slots: [] }; this.deskScreens.set(role, st); }
+    return st;
+  }
+  /** Repaint the desks' screens (four times a second: the cursor blinks, the screensaver drifts) and the open peek. */
+  tickScreens(dt: number) {
+    if (!this.deskScreens.size && !this.peek) return;
+    this.screenClock += dt;
+    if (this.screenClock < 250) return;
+    this.screenClock = 0;
+    const brand = this.company.office?.brand?.[0] ?? '#3a6ea5', initial = (this.company.company.name || '?').trim().charAt(0).toUpperCase(), t = this.walkT;
+    for (const [role, st] of this.deskScreens) {
+      if (st.dirty || !st.feed) { st.feed = feedOf(st.steps, st.working || !!this.npcs.get(role)?.working); st.dirty = false; }
+      st.slots.forEach((s, j) => {
+        const view = viewFor(st.feed, st.browser, j, st.slots.length);
+        paintScreen(s.tex.getContext(), s.tex.width, s.tex.height, view, st.feed, st.browser, { t, brand, initial });
+        s.tex.refresh();
+      });
+    }
+    const pk = this.peek;
+    if (pk) {
+      if (Math.hypot(this.player.x - pk.at.x, this.player.y - pk.at.y) > 260) { this.closePeek(); return; }
+      const st = this.screenOf(pk.role), n = this.npcs.get(pk.role);
+      const view = st.browser?.active ? 'browser' : st.feed?.working ? 'terminal' : 'idle';
+      const ctx = pk.tex.getContext(), w = pk.tex.width, h = pk.tex.height;
+      paintScreen(ctx, w, h, view, st.feed, st.browser, { t, brand, initial, big: true });
+      if (view === 'idle' && n) {
+        // between tasks the big screen shows how they are doing: their needs
+        const needs: Array<[string, number]> = [['☕ coffee', n.needs.thirst], ['⚡ energy', n.needs.energy], ['🎲 fun', n.needs.fun], ['💬 company', n.needs.social]];
+        ctx.fillStyle = 'rgba(10,12,18,0.55)'; ctx.fillRect(w * 0.18, h * 0.22, w * 0.64, h * 0.56);
+        ctx.font = '15px sans-serif'; ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
+        ctx.fillStyle = '#fff'; ctx.fillText(`${n.data.name} is between tasks`, w * 0.22, h * 0.3);
+        needs.forEach(([label, v], i) => {
+          const y = h * 0.4 + i * 30;
+          ctx.fillStyle = '#e8e6e3'; ctx.fillText(label, w * 0.22, y);
+          ctx.fillStyle = 'rgba(255,255,255,0.18)'; ctx.fillRect(w * 0.46, y - 6, w * 0.32, 12);
+          ctx.fillStyle = v < 45 ? '#ffb86b' : brand; ctx.fillRect(w * 0.46, y - 6, w * 0.32 * v / 100, 12);
+        });
+      }
+      pk.tex.refresh();
+    }
+  }
+  /** Open (or close) the big view of a teammate's screen, above their desk. */
+  togglePeek(role: string) {
+    const was = this.peek?.role;
+    this.closePeek();
+    if (was === role) return;
+    const n = this.npcs.get(role), d = n && this.plan.desks?.[n.slot];
+    if (!n || !d) return;
+    play('ui.open');
+    if (this.textures.exists('screen-peek')) this.textures.remove('screen-peek');
+    const tex = this.textures.createCanvas('screen-peek', 560, 350)!;
+    const W = 150, H = W * 350 / 560, cx = Phaser.Math.Clamp((d.x + d.w / 2) * T, W / 2 + 8, this.plan.w * T - W / 2 - 8), cy = Math.max(H / 2 + 14, d.y * T - H / 2 - 6);
+    const frame = this.add.graphics();
+    frame.fillStyle(0x1b1d24, 1).fillRoundedRect(-W / 2 - 4, -H / 2 - 13, W + 8, H + 17, 4).lineStyle(1, 0x000000, 1).strokeRoundedRect(-W / 2 - 4, -H / 2 - 13, W + 8, H + 17, 4);
+    const title = this.add.text(-W / 2, -H / 2 - 7, `${n.data.name}'s screen`, { fontFamily: bodyFont(), fontSize: '6px', color: '#e8e6e3', resolution: 6 }).setOrigin(0, 0.5);
+    const close = this.add.text(W / 2, -H / 2 - 7, '✕', { fontFamily: bodyFont(), fontSize: '6px', color: '#e8e6e3', resolution: 6 }).setOrigin(1, 0.5);
+    const img = this.add.image(0, 0, 'screen-peek').setDisplaySize(W, H);
+    const box = this.add.container(cx, cy, [frame, img, title, close]).setDepth(20000).setSize(W + 8, H + 17).setInteractive({ cursor: 'pointer' });
+    box.on('pointerdown', (p: Phaser.Input.Pointer) => { if (this.isOnCanvas(p)) this.closePeek(); });
+    box.setScale(0.6).setAlpha(0); this.tweens.add({ targets: box, scale: 1, alpha: 1, duration: 160, ease: 'Back.Out' });
+    this.peek = { role, tex, box, at: { x: (d.x + d.w / 2) * T, y: (d.y + d.h) * T } };
+    this.screenClock = 250;
+  }
+  closePeek() { if (!this.peek) return; this.peek.box.destroy(); this.peek = null; }
+
   /** The office cat wanders between desks and the lobby, curls up for naps, and trots over when petted. */
   tickCat(dt: number) {
     if (!this.cat) return;
@@ -1084,6 +1175,7 @@ export class CompanyScene extends Phaser.Scene {
       this.helper.setOrigin(0.5, behind ? 1 - 15 / Math.max(1, this.helper.displayHeight) : 1);
     }
     if (this.cat) this.tickCat(dt);
+    this.tickScreens(dt);
 
     // members potter about their homes, come when called, and face the CEO when close
     const sp = this.space;

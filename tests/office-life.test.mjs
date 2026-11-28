@@ -7,6 +7,7 @@ import { clientModule } from './helpers/client.mjs';
 
 const { decay, nextActivity, freshNeeds, ACTIVITIES, LOW } = await clientModule('engine/client/src/game/sim.ts');
 const { NavigationGrid, clearWalk } = await clientModule('engine/client/src/game/navigation.ts');
+const { feedOf, viewFor } = await clientModule('engine/client/src/game/screens.ts');
 const { decodePng } = await import('../tools/lib/pngcodec.mjs');
 const { ASSETS, officeArt } = await import('../engine/server/office-art.mjs');
 const fixed = (k) => () => k;
@@ -66,4 +67,54 @@ test('every desk sprite has its chair cut out at the same place, to draw over wh
     assert.ok(opaque > ch.w * ch.h * 0.4, 'the chair is there');
   }
   assert.ok(officeArt('chairs', []), 'served like the desks');
+});
+
+test('the desk monitors show the live turn: steps on the terminal, the edited file, the page being browsed, else a screensaver', () => {
+  const steps = [
+    { t: 'plan', items: [{ text: 'Fix it', status: 'in_progress' }] },
+    { t: 'tool', kind: 'read', name: 'Read', target: 'src/a.ts', status: 'ok' },
+    { t: 'tool', kind: 'edit', name: 'Edit', target: 'src/a.ts', status: 'ok', detail: { edits: [{ old: 'a', new: 'const b = 1;' }] } },
+    { t: 'tool', kind: 'run', name: 'Bash', target: 'npm test', status: 'error', output: 'FAIL' },
+    { t: 'text', text: 'Done: b is 1 now.' },
+  ];
+  const feed = feedOf(steps, true);
+  assert.deepEqual(feed.file, { path: 'src/a.ts', code: 'const b = 1;' });
+  assert.ok(feed.lines.some((l) => l.k === 'error' && /npm test/.test(l.text)), 'a failed command shows in red');
+  assert.ok(feed.lines.some((l) => l.k === 'plan') && feed.lines.some((l) => l.k === 'text'));
+  assert.equal(viewFor(feed, null, 0, 2), 'terminal');
+  assert.equal(viewFor(feed, null, 1, 2), 'editor');
+  const page = { image: {}, url: 'https://x.test', title: 'x', active: true };
+  assert.equal(viewFor(feed, page, 1, 2), 'browser', 'the right monitor shows the page');
+  assert.equal(viewFor(feed, page, 0, 1), 'browser', 'a desk with one screen shows the page');
+  assert.equal(viewFor(feedOf([], false), null, 0, 2), 'idle');
+  const meta = JSON.parse(fs.readFileSync(new URL('../packs/core/art/office/desks.json', import.meta.url)));
+  for (const c of meta.cells) {
+    assert.ok(c.screens.length >= 1 && c.screens.length <= 2, 'one or two screens');
+    for (const r of c.screens) assert.ok(r.w > 40 && r.h > 25 && r.y + r.h < c.h * 0.45, 'a monitor-sized screen at the top of the desk');
+  }
+});
+
+test('signing Claude Code in: status from the CLI, the sign-in link handed on, a pasted code passed through', async (t) => {
+  const os = await import('node:os'), path = await import('node:path');
+  const { claudeAuthStatus, startClaudeLogin, sendClaudeLoginCode, claudeLoginState } = await import('../engine/server/agents/claude-auth.mjs');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'td-claude-')); t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const bin = path.join(dir, 'claude');
+  fs.writeFileSync(bin, `#!/usr/bin/env node
+if (process.argv[3] === 'status') { console.log(JSON.stringify({ loggedIn: require('fs').existsSync(${JSON.stringify(dir)} + '/in'), authMethod: 'claude.ai' })); process.exit(0); }
+console.log('Opening browser to sign in…');
+console.log('If the browser did not open, visit: https://claude.ai/oauth/authorize?code=true&state=abc');
+console.log('Paste code here if prompted >');
+process.stdin.once('data', (d) => { if (String(d).trim() === 'good-code') { require('fs').writeFileSync(${JSON.stringify(dir)} + '/in', ''); process.exit(0); } process.exit(1); });
+`, { mode: 0o755 });
+  assert.equal((await claudeAuthStatus({ bin })).loggedIn, false);
+  assert.equal(sendClaudeLoginCode('x'), false, 'no sign-in to send a code to yet');
+  startClaudeLogin({ bin });
+  for (let i = 0; i < 50 && !claudeLoginState().needsCode; i++) await new Promise((r) => setTimeout(r, 20));
+  const s = claudeLoginState();
+  assert.equal(s.running, true); assert.equal(s.url, 'https://claude.ai/oauth/authorize?code=true&state=abc'); assert.equal(s.needsCode, true);
+  assert.equal(sendClaudeLoginCode('two words'), false, 'a code is one word');
+  assert.equal(sendClaudeLoginCode('good-code'), true);
+  for (let i = 0; i < 50 && claudeLoginState().running; i++) await new Promise((r) => setTimeout(r, 20));
+  assert.equal(claudeLoginState().ok, true);
+  assert.equal((await claudeAuthStatus({ bin })).loggedIn, true);
 });

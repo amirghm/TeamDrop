@@ -10,6 +10,7 @@ import { ChatComposer, DropHint, useChatDraft } from './ChatComposer';
 import { BenchLine } from './BenchLine';
 import { EVERYONE, asksEveryone } from './mentions';
 import { nearEnd } from './scroll';
+import { ClaudeSignIn, claudeSignedOut } from './ClaudeSignIn';
 
 /** Saved events of a thread, refetched when a turn ends (threadsVersion) or when `key` changes. */
 export function useThreadEvents(wid: string, tid: string | null) {
@@ -53,6 +54,7 @@ export function ThreadView({ wid, tid, canSend = true, placeholder }: { wid: str
   const answered = useMemo(() => new Map<string, any>(events.filter((e: any) => e.type === 'signoff.answered').map((e: any) => [e.id, e])), [events]);
   if (error) return <div className="empty" role="alert">Could not load this chat: {error}</div>;
   if (!data) return <div className="empty">Loading…</div>;
+  const lastSignedOut = events.reduce((at: number, e: any, i: number) => (e.type === 'turn.error' && claudeSignedOut(e.message) ? i : at), -1);
   return (
     <div className={`convo ${draft.dragging ? 'dragging' : ''}`} {...(canSend ? draft.dropHandlers : {})}>
       {draft.dragging && <DropHint />}
@@ -61,12 +63,13 @@ export function ThreadView({ wid, tid, canSend = true, placeholder }: { wid: str
           if (e.type === 'ceo.message') return <div key={i} className="msg me"><Markdown text={e.text} thread={tid} /><MessageFiles files={e.attachments} /></div>;
           if (e.type === 'agent.text') return <AgentTurn key={i} role={e.role ?? thread.role} steps={e.steps} text={e.text} mood={e.meta?.mood} did={e.meta?.did} noted={e.meta?.noted} thread={tid} {...(party ? { speaker: speakerName(e.role), job: memberOf(e.role)?.job, mentions: names } : {})} />;
           if (e.type === 'signoff.request') return <SignoffCard key={e.id} ask={e} answered={answered.get(e.id)} wid={wid} thread={tid} who={speakerName(e.role)} />;
-          if (e.type === 'turn.error') return <div key={i} className="log err">✖ <bdi>{e.message}</bdi></div>;
+          // the latest sign-in error offers the button (older ones would only repeat it)
+          if (e.type === 'turn.error') return <div key={i}><div className="log err">✖ <bdi>{e.message}</bdi></div>{claudeSignedOut(e.message) && i === lastSignedOut && <ClaudeSignIn />}</div>;
           if (e.type === 'party.paused') return <div key={i} className="log">⏸ <bdi>{e.text}</bdi></div>;
           return null;
         })}
         {working && <AgentTurn role={live.role ?? thread.role} steps={live.steps} live thread={tid} {...(party ? { speaker: speakerName(live.role), job: memberOf(live.role)?.job, mentions: names } : {})} />}
-        {live?.error && !working && !events.some((e: any) => e.type === 'turn.error' && e.message === live.error) && <div className="log err">✖ <bdi>{live.error}</bdi></div>}      {/* the saved copy of the same error is already shown above */}
+        {live?.error && !working && !events.some((e: any) => e.type === 'turn.error' && e.message === live.error) && <><div className="log err">✖ <bdi>{live.error}</bdi></div>{claudeSignedOut(live.error) && <ClaudeSignIn />}</>}      {/* the saved copy of the same error is already shown above */}
         <div ref={end} />
       </div>
       {canSend && !working && lastAgent?.meta?.options?.length > 0 && (

@@ -142,6 +142,7 @@ function handleBrowser(m: any) {
   });
   const b = getState().browsers;
   emit('browsing', Object.keys(b).filter((r) => b[r].active));
+  emit('screen-browser', { role: m.role, closed: !!m.closed, image: m.image ?? null, url: m.url ?? '', title: m.title ?? '', active: !!m.active });   // the page on the teammate's monitor
 }
 
 const nameOf = (role?: string) => getState().company?.crew?.find((c: any) => c.id === role)?.name ?? 'Someone';
@@ -208,5 +209,7 @@ function handleThreadEvent(m: any) {
       break;
     default: setState((s) => ({ threadsVersion: s.threadsVersion + 1 }));
   }
+  // what the teammate's monitors show: the turn's steps as they come
+  if (role) { const l = getState().live[thread]; emit('screen', { role, working: !!l?.working, steps: l?.steps ?? [] }); }
 }
 

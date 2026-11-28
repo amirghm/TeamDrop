@@ -12,6 +12,7 @@ import { atlasFor, sheetImage } from './art.mjs';
 import { readSite } from './site.mjs';
 import { designCompany } from './designer.mjs';
 import { officeArt, deskCells, companyLogo } from './office-art.mjs';
+import { claudeAuthStatus, startClaudeLogin, sendClaudeLoginCode, claudeLoginState } from './agents/claude-auth.mjs';
 import { listThreads, createThread, deleteThread, getThread, updateThread, readEvents, appendEvent, accessMessage } from './threads.mjs';
 import { runTurn, stopTurn, stopAllTurns, activeTurnCount, brainOf, isWorking, requestAccess, openSignoffs } from './agents/runner.mjs';
 import { openShared } from './party-files.mjs';
@@ -108,6 +109,10 @@ route('GET', '/api/boot', () => {
 });
 route('POST', '/api/detect', () => detected(true));
 route('GET', '/api/detect/add-yourself', () => ({ text: addYourselfMessage() }));
+// Claude Code signed out: the chat's "Sign in" button (agents/claude-auth.mjs)
+route('GET', '/api/brains/claude/auth', async () => ({ ...(await claudeAuthStatus()), login: claudeLoginState() }));
+route('POST', '/api/brains/claude/login', () => startClaudeLogin());
+route('POST', '/api/brains/claude/login/code', async ({ req }) => { const b = await body(req); if (!sendClaudeLoginCode(b.code)) fail('no sign-in is waiting for a code', 409); return claudeLoginState(); });
 route('GET', '/api/profile', () => readProfile(HOME));
 route('PUT', '/api/profile', async ({ req }) => {
   const profile = saveProfile(HOME, await body(req));
