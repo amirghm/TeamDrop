@@ -106,5 +106,4 @@ test('the company logo: fetched from the website once, cached, and never from a 
   await startServer(t);
   const c = await newCompany({ name: 'Logo Co', brand: { colors: ['#1c71ef'], logo: `${base}/icon.png` } });
   assert.equal((await call('GET', `${c.root}/logo`)).status, 404, 'the live route only fetches public websites');
-  assert.ok(officePlan({ agents: 1 }).counter, 'the plan says where the reception counter is');
 });

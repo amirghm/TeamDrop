@@ -125,7 +125,7 @@ export function officePlan({ agents = 0, seed = '' } = {}) {
     plaza: PLACES.lobby, lobby: PLACES.lobby, places: PLACES,
     meeting: { table: FURNITURE.find((f) => f.id === 'meeting_table'), seats: MEETING_SEATS, layouts: MEETING_LAYOUTS },
     lounge: { seats: LOUNGE_SEATS },
-    logo: FURNITURE.find((f) => f.id === 'logo_wall'), counter: FURNITURE.find((f) => f.id === 'reception'),
+    logo: FURNITURE.find((f) => f.id === 'logo_wall'),
     post: RECEPTION_POST, zoom: VIEW.zoom, char_scale: VIEW.char_scale,
     spawn: SPAWN, particles: 'none',
   };

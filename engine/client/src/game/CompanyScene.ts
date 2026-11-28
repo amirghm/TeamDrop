@@ -275,7 +275,7 @@ export class CompanyScene extends Phaser.Scene {
   }
   /**
    * The lobby's wall panel: the company's logo (from its website; its initial on a brand-colored badge until it arrives,
-   * or when it has none), its name in the main brand color and its slogan; the website on the front of the reception counter.
+   * or when it has none), its name in the main brand color, its slogan, and its website underneath.
    */
   buildLogoWall(plan: any) {
     const logo = plan.logo, c = this.company.company, pal = this.company.theme.palette ?? {};
@@ -287,21 +287,20 @@ export class CompanyScene extends Phaser.Scene {
     const plate = this.add.graphics().setDepth(3);
     plate.fillStyle(tint, 1).fillRoundedRect(bx - badge / 2, mid - badge / 2, badge, badge, 5);
     const initial = this.add.text(bx, mid, (c.name || '?').trim().charAt(0).toUpperCase(), { fontFamily: bodyFont(), fontSize: '20px', fontStyle: 'bold', color: '#ffffff', resolution: 4 }).setOrigin(0.5).setDepth(4);
-    // the name and slogan beside the badge
+    // beside the badge, top to bottom: the name, the slogan (up to two lines), the website
     const tx = bx + badge / 2 + 6, w = right - 4 - tx;
-    const name = this.add.text(tx, mid - 2, c.name, { fontFamily: bodyFont(), fontSize: '13px', fontStyle: 'bold', color: brand, resolution: 4 }).setOrigin(0, 1).setDepth(3);
+    let host = '';
+    if (c.website) { host = String(c.website); try { host = new URL(host).hostname; } catch { /* shown as it was entered */ } host = host.replace(/^www\./, ''); }
+    const name = this.add.text(tx, mid - 4, c.name, { fontFamily: bodyFont(), fontSize: '13px', fontStyle: 'bold', color: brand, resolution: 4 }).setOrigin(0, 1).setDepth(3);
     if (name.width > w) name.setScale(w / name.width);
+    const siteTop = host ? bottom - 9 : bottom - 2;
     if (c.slogan) {
-      const s = this.add.text(tx, mid + 1, c.slogan, { fontFamily: bodyFont(), fontSize: '6px', color: '#5b5560', resolution: 6, wordWrap: { width: w }, maxLines: 2 }).setOrigin(0, 0).setDepth(3);
-      if (s.height > bottom - 3 - (mid + 1)) s.setScale((bottom - 3 - (mid + 1)) / s.height);
+      const s = this.add.text(tx, mid - 2, c.slogan, { fontFamily: bodyFont(), fontSize: '6px', color: '#5b5560', resolution: 6, wordWrap: { width: w }, maxLines: 2 }).setOrigin(0, 0).setDepth(3);
+      if (s.height > siteTop - (mid - 2)) s.setScale((siteTop - (mid - 2)) / s.height);
     }
-    // the website on the counter's front
-    const k = plan.counter, counter = k ? { x: (k.x + k.w / 2) * T, y: (k.y + 1.95) * T, w: k.w * T - 28 } : null;      // its front face, under the top
-    if (counter && c.website) {
-      let host = String(c.website); try { host = new URL(host).hostname; } catch { /* shown as it was entered */ }
-      host = host.replace(/^www\./, '');
-      const site = this.add.text(counter.x, counter.y, host, { fontFamily: bodyFont(), fontSize: '6px', fontStyle: 'bold', color: brand, resolution: 6 }).setOrigin(0.5).setDepth(3).setAlpha(0.85);
-      if (site.width > counter.w) site.setScale(counter.w / site.width);
+    if (host) {
+      const site = this.add.text(tx, siteTop, host, { fontFamily: bodyFont(), fontSize: '6px', fontStyle: 'bold', color: brand, resolution: 6 }).setOrigin(0, 0).setDepth(3).setAlpha(0.85);
+      if (site.width > w) site.setScale(w / site.width);
     }
     // the real logo, when the website has one: it takes the badge's place
     void companyLogo(c.id).then(async (blob) => {
