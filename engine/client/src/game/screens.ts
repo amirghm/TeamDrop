@@ -53,6 +53,31 @@ const wrap = (ctx: CanvasRenderingContext2D, text: string, width: number) => {
   return out;
 };
 
+const logos = new WeakMap<HTMLImageElement, HTMLCanvasElement>();
+/**
+ * The logo as the screensaver shows it: no white background of its own (white around it, reached from the edges, is cleared),
+ * and a plain dark mark becomes white so it still shows on the dark screen.
+ */
+export function screenLogo(img: HTMLImageElement): HTMLCanvasElement {
+  const hit = logos.get(img); if (hit) return hit;
+  const k = Math.min(1, 160 / Math.max(img.width, img.height)), w = Math.max(1, Math.round(img.width * k)), h = Math.max(1, Math.round(img.height * k));
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const ctx = c.getContext('2d', { willReadFrequently: true })!; ctx.drawImage(img, 0, 0, w, h);
+  try {
+    const im = ctx.getImageData(0, 0, w, h), d = im.data, near = (i: number) => d[i + 3] < 60 || (d[i + 3] > 200 && d[i] > 225 && d[i + 1] > 225 && d[i + 2] > 225);      // transparent or white: the way in from the edges runs through both
+    const seen = new Uint8Array(w * h), stack: number[] = [];
+    const push = (x: number, y: number) => { if (x < 0 || y < 0 || x >= w || y >= h || seen[y * w + x] || !near((y * w + x) * 4)) return; seen[y * w + x] = 1; stack.push(y * w + x); };
+    for (let x = 0; x < w; x++) { push(x, 0); push(x, h - 1); } for (let y = 0; y < h; y++) { push(0, y); push(w - 1, y); }
+    while (stack.length) { const p = stack.pop()!, x = p % w, y = (p - x) / w; d[p * 4 + 3] = 0; push(x + 1, y); push(x - 1, y); push(x, y + 1); push(x, y - 1); }
+    // a plain dark mark (no light parts in it) would vanish on the dark screen: it turns white. A logo with its own light parts is left as it is.
+    let sum = 0, n = 0, light = 0;
+    for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 40) { const l = (0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]) / 255; sum += l; n++; if (l > 0.7) light++; }
+    if (n && sum / n < 0.4 && light < n * 0.02) for (let i = 0; i < d.length; i += 4) { d[i] = d[i + 1] = d[i + 2] = 255; }
+    ctx.putImageData(im, 0, 0);
+  } catch { /* a logo the canvas cannot read stays as it is */ }
+  logos.set(img, c); return c;
+}
+
 /** Paint one screen. `t` (ms) animates the cursor and the screensaver; `big` is the readable peek. */
 export function paintScreen(ctx: CanvasRenderingContext2D, w: number, h: number, view: View, feed: ScreenFeed | undefined, browser: BrowserView, opts: { t: number; brand: string; initial: string; big?: boolean; logo?: HTMLImageElement | null; slot?: number }) {
   const { t, brand, big } = opts, pad = big ? 14 : 3, fs = big ? 13 : Math.max(5, Math.round(h / 9)), lh = Math.round(fs * 1.35);
@@ -70,11 +95,9 @@ export function paintScreen(ctx: CanvasRenderingContext2D, w: number, h: number,
     const g = ctx.createLinearGradient(0, 0, w, h); g.addColorStop(0, '#11131a'); g.addColorStop(1, brand);
     ctx.globalAlpha = 0.55 + 0.15 * Math.sin(t / 1800); ctx.fillStyle = g; ctx.fillRect(0, 0, w, h); ctx.globalAlpha = 1;
     const ph = (opts.slot ?? 0) * 2.4, cx = w / 2 + Math.sin(t / 2300 + ph) * w * 0.2, cy = h / 2 + Math.cos(t / 3100 + ph * 1.3) * h * 0.13;
-    const logo = opts.logo && opts.logo.width ? opts.logo : null;
+    const logo = opts.logo && opts.logo.width ? screenLogo(opts.logo) : null;
     if (logo) {
-      // on a light plate, so a dark logo shows on the dark screen
-      const side = h * 0.52, k = side / Math.max(logo.width, logo.height), lw = logo.width * k, lh = logo.height * k, pad = Math.max(2, side * 0.12), r = Math.max(2, side * 0.16);
-      ctx.fillStyle = 'rgba(255,255,255,0.94)'; ctx.beginPath(); ctx.roundRect(cx - lw / 2 - pad, cy - lh / 2 - pad, lw + 2 * pad, lh + 2 * pad, r); ctx.fill();
+      const side = h * 0.34, k = side / Math.max(logo.width, logo.height), lw = logo.width * k, lh = logo.height * k;
       ctx.drawImage(logo, cx - lw / 2, cy - lh / 2, lw, lh);
     } else {
       ctx.fillStyle = 'rgba(255,255,255,0.75)'; ctx.font = `bold ${Math.round(h * 0.38)}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
