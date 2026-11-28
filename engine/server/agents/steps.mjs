@@ -7,11 +7,11 @@ export const KIND = {
   Edit: 'tool.edit', edit: 'tool.edit', MultiEdit: 'tool.edit', NotebookEdit: 'tool.edit', edit_file: 'tool.edit', patch: 'tool.edit', apply_patch: 'tool.edit',
   Write: 'tool.write', write: 'tool.write', write_file: 'tool.write',
   Bash: 'tool.run', bash: 'tool.run', shell: 'tool.run', run_command: 'tool.run',
-  game_command: 'tool.company', company_info: 'tool.company', recall: 'tool.search',
+  game_command: 'tool.company', company_info: 'tool.company', recall: 'tool.search', web_research: 'tool.web',
   WebFetch: 'tool.web', webfetch: 'tool.web', WebSearch: 'tool.web', websearch: 'tool.web', fetch_url: 'tool.web', web: 'tool.web',
 };
-// the engine's own tools arrive as browser_open, or as mcp__ov_browser__browser_open (Claude Code), td_browser.browser_open (Codex/Antigravity), or td_browser_browser_open (OpenCode)
-const bare = (name) => String(name).replace(/^(mcp__ov_browser__|td_browser[._])/, '');
+// the engine's own tools arrive as browser_open, or as mcp__td_browser__browser_open (Claude Code), td_browser.browser_open (Codex/Antigravity), or td_browser_browser_open (OpenCode)
+const bare = (name) => String(name).replace(/^(mcp__td_browser__|td_browser[._])/, '');
 const isBrowser = (name) => /(^|[_.])browser_(open|read|click|type|back|close)$/.test(String(name));
 export const kindOf = (name) => (isBrowser(name) ? 'tool.web' : KIND[bare(name)] ?? 'tool.run');
 

@@ -8,7 +8,7 @@ import { initNotifications, notify } from '../notify';
 import { CompanyScene } from '../game/CompanyScene';
 import { PANELS } from '../game/commands';
 import { loadGenerated } from '../game/pixels';
-import { applyUiTheme, resetUiTheme, BODY_FONT } from '../theme';
+import { applyUiTheme, resetUiTheme, brandPalette, BODY_FONT } from '../theme';
 import { Hud } from '../ui/Hud';
 import { CrewBar } from '../ui/CrewBar';
 import { MemberPanel } from '../ui/MemberPanel';
@@ -29,6 +29,9 @@ export function Game({ wid, onExit }: { wid: string; onExit: () => void }) {
   const modal = useStore((s) => s.modal);
   const partyId = useStore((s) => s.partyId);
   const [err, setErr] = useState<string | null>(null);
+  // the interface follows the company's brand colors, also when they are changed in Settings
+  const brandColors = company?.company?.brand?.colors?.join(',') ?? '';
+  useEffect(() => { if (company?.theme) applyUiTheme(brandPalette(brandColors ? brandColors.split(',') : [], company.theme.palette)); }, [brandColors]);
 
   // load the company, then start Phaser once the art and fonts are ready
   useEffect(() => {
@@ -42,7 +45,7 @@ export function Game({ wid, onExit }: { wid: string; onExit: () => void }) {
         void loadOpenSignoffs(wid);                    // requests for access that were waiting before this window opened
         // what each member's browser last showed (a window opened after they stopped browsing)
         for (const c of w.crew) api(`/companies/${wid}/browser/${c.id}`).then((f) => { if (!dead && f?.image) handleBrowser({ ...f, role: c.id, active: false }); }).catch(() => {});
-        applyUiTheme(w.theme.palette);
+        applyUiTheme(brandPalette(w.company?.brand?.colors, w.theme.palette));
         await Promise.all(['400', '600', '700'].map((weight) => document.fonts.load(`${weight} 8px "${BODY_FONT}"`)));
         if (dead) return;
         game = new Phaser.Game({

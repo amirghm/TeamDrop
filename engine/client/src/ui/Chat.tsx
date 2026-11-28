@@ -98,7 +98,7 @@ function ToolRow({ step, root }: { step: Extract<Step, { t: 'tool' }>; root?: st
   const verb = str(`tool.${step.kind.split('.')[1] ?? 'run'}`, {}, VERB[step.kind] ?? 'Run');
   const target = rel(step.target ?? '', root);
   const has = !!(step.output?.trim() || step.detail);
-  const bare = String(step.name ?? '').replace(/^(mcp__ov_browser__|td_browser\.)/, '');      // the engine's own tools, as Claude Code and Codex name them
+  const bare = String(step.name ?? '').replace(/^(mcp__td_browser__|td_browser\.)/, '');      // the engine's own tools, as Claude Code and Codex name them
   const name = /^(Read|Grep|Glob|LS|Edit|MultiEdit|Write|Bash|WebFetch|WebSearch|shell|patch|web|read_file|search|list_files|write_file|edit_file|run_command|fetch_url)$/.test(bare) ? '' : bare;
   return (
     <div className={`tool-row st-${step.status} ${step.test ? 'test-' + step.test : ''}`}>

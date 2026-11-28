@@ -41,6 +41,11 @@ export async function companyLogo(company: string): Promise<Blob | null> {
   const res = await authenticatedFetch(`/api/companies/${encodeURIComponent(company)}/logo`, { cache: 'no-store' });
   return res.ok ? res.blob() : null;
 }
+/** The logo a drop found on the site, or null (it is not there yet, or the site has none). */
+export async function dropLogo(job: string): Promise<Blob | null> {
+  const res = await authenticatedFetch(`/api/drop/${encodeURIComponent(job)}/logo`, { cache: 'no-store' });
+  return res.ok ? res.blob() : null;
+}
 export async function artImage(name: string) {
   const res = await authenticatedFetch(`/api/art/${encodeURIComponent(name)}`);
   if (!res.ok) throw new Error('Art unavailable'); return res.blob();

@@ -11,6 +11,8 @@ import { HOME, allPacks, listCompanies, companyCtx, saveCompany, createCompany, 
 import { atlasFor, sheetImage } from './art.mjs';
 import { readSite } from './site.mjs';
 import { designCompany } from './designer.mjs';
+import { startDrop, dropState, dropLogo } from './drop.mjs';
+import { webResearch } from './research.mjs';
 import { officeArt, deskCells, companyLogo, logoForCompany, saveLogoUpload } from './office-art.mjs';
 import { claudeAuthStatus, startClaudeLogin, sendClaudeLoginCode, claudeLoginState } from './agents/claude-auth.mjs';
 import { listThreads, createThread, deleteThread, getThread, updateThread, readEvents, appendEvent, accessMessage } from './threads.mjs';
@@ -64,7 +66,7 @@ function companyView(ctx) {
   const scenery = k.scenery?.scenery ?? {};
   const profile = readProfile(HOME);
   return {
-    company: { id: ctx.id, name: ctx.doc.name, about: ctx.doc.about ?? '', slogan: ctx.doc.slogan ?? '', mission: ctx.doc.mission ?? '', website: ctx.doc.website ?? '', brand: ctx.doc.brand ?? {}, logo_revision: ctx.doc.logo_file ?? ctx.doc.brand?.logo ?? '', project: (({ path: p, chosen, exists }) => ({ path: p, chosen, exists }))(projectOf(ctx)) },
+    company: { id: ctx.id, name: ctx.doc.name, about: ctx.doc.about ?? '', slogan: ctx.doc.slogan ?? '', mission: ctx.doc.mission ?? '', brief: ctx.doc.brief ?? '', website: ctx.doc.website ?? '', brand: ctx.doc.brand ?? {}, logo_revision: ctx.doc.logo_file ?? ctx.doc.brand?.logo ?? '', project: (({ path: p, chosen, exists }) => ({ path: p, chosen, exists }))(projectOf(ctx)) },
     profile,
     crew: ctx.crew.map((c) => {
       const b = brainOf(ctx, c.id);
@@ -126,7 +128,7 @@ route('GET', '/api/art/:sheet', ({ p, res }) => {
   res.end(image);
 });
 
-// drop a link: read the company's website and let Gemini draft the company (profile, team, starter projects).
+// drop a link: read the company's website and let Gemini draft the company (profile, brief, management team). No starter projects.
 // Nothing is saved: the client shows the draft, then founds the company with POST /api/companies.
 route('POST', '/api/drop', async ({ req }) => {
   const b = await body(req);
@@ -135,16 +137,32 @@ route('POST', '/api/drop', async ({ req }) => {
   return { site: { url: site.url, host: site.host, title: site.title, logo: site.logo, image: site.image }, draft };
 });
 
+// a drop with progress: POST starts a job (it founds the company when it is done), GET answers where it is
+route('POST', '/api/drop/start', async ({ req }) => {
+  const b = await body(req);
+  return { id: startDrop(b.website, { found: (draft) => foundCompany({ name: draft.name, website: draft.website, about: draft.about, slogan: draft.slogan, mission: draft.mission, brief: draft.brief, brand: draft.brand, crew: draft.team, projects: [], template: 'blank' }, { wait: true }) }) };
+});
+route('GET', '/api/drop/:job/logo', ({ p, res }) => {
+  const logo = dropLogo(p.job);
+  if (!logo) fail('no logo', 404);
+  res.writeHead(200, { 'content-type': logo.mime, 'cache-control': 'private, no-store', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'" });
+  res.end(logo.bytes);
+});
+route('GET', '/api/drop/:job', ({ p }) => dropState(p.job) ?? fail('no such drop', 404));
+
 // companies
-route('POST', '/api/companies', async ({ req }) => {
-  const { id, starters } = createCompany(await body(req));
+/** Found a company from its form (or a drop's draft): the folder, the starter projects, and its art graded to the brand. */
+async function foundCompany(input, { wait = false } = {}) {
+  const { id, starters } = createCompany(input);
   const ctx = companyCtx(id, { fresh: true });
-  // grade the office art for the brand now, so it is ready (cached) by the time the office opens
-  setImmediate(() => { for (const a of ['office', 'desks', 'chairs']) { try { officeArt(a, ctx.doc.brand?.colors ?? [], { home: HOME }); } catch { /* graded on first view instead */ } } });
-  if (ctx.doc.brand?.logo) companyLogo(ctx.doc.brand.logo, { home: HOME }).catch(() => {});   // and fetch its logo
+  // grade the office art for the brand now, so it is ready (cached) by the time the office opens; a drop waits for it
+  const grade = () => { for (const a of ['office', 'desks', 'chairs']) { try { officeArt(a, ctx.doc.brand?.colors ?? [], { home: HOME }); } catch { /* graded on first view instead */ } } };
+  const logo = ctx.doc.brand?.logo ? companyLogo(ctx.doc.brand.logo, { home: HOME }).catch(() => {}) : null;   // and fetch its logo
+  if (wait) { grade(); await logo; } else setImmediate(grade);
   for (const x of starters) { try { saveParty(ctx, x, null, { starter: true }); } catch { /* a starter that no longer fits the team is skipped */ } }
   return { id };
-});
+}
+route('POST', '/api/companies', async ({ req }) => foundCompany(await body(req)));
 route('GET', '/api/companies/:id/company', ({ p }) => companyView(W(p)));
 // the office art of a company, graded toward its brand colors (office-art.mjs): office (the painted office) or desks
 route('GET', '/api/companies/:id/office/:asset', ({ p, res }) => {
@@ -452,6 +470,7 @@ route('POST', '/api/companies/:id/browser/:role/:tool', async ({ p, q, req }) =>
   // a site without a sign-off becomes a sign-off card in the member's thread right away (the brain is waiting on this call)
   const onRequest = (a) => { if (thread) requestAccess(ctx, thread, p.role, [a], (ev) => emit({ type: 'thread.event', thread: thread.id, role: p.role, kind: thread.kind, party: thread.party, ev })); };
   if (p.tool === 'recall') { try { return { ok: true, output: recall(ctx, p.role, await body(req), thread?.id) }; } catch (e) { return { ok: false, output: `error: ${e.message}` }; } }
+  if (p.tool === 'web_research') { try { return { ok: true, output: await webResearch(ctx, p.role, await body(req)) }; } catch (e) { return { ok: false, output: `error: ${e.message}` }; } }
   if (p.tool === 'secret_ask') { try { return { ok: true, output: askSecret(ctx, p.role, await body(req), onRequest) }; } catch (e) { return { ok: false, output: `error: ${e.message}` }; } }
   try {
     const res = await browse.callTool(ctx, p.role, p.tool, await body(req), { emit, onRequest });

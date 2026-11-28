@@ -9,7 +9,9 @@ import { clip, kindOf, targetOf, detailOf } from './steps.mjs';
 import { cleanEnv } from './drivers/proc.mjs';
 import { imageType, MAX_FILE } from '../attachments.mjs';
 import { prepareCommands, companyInfo } from './commands.mjs';
-import { BROWSER_TOOLS, SECRET_TOOL, RECALL_TOOL, isBrowserTool } from '../browser-tools.mjs';
+import { BROWSER_TOOLS, SECRET_TOOL, RECALL_TOOL, RESEARCH_TOOL, isBrowserTool } from '../browser-tools.mjs';
+import { tavilyConfigured } from '../tavily.mjs';
+import { webResearch } from '../research.mjs';
 import { memoryOn, recall } from '../memory.mjs';
 import { substitute, redactSecrets, askSecret } from '../house.mjs';
 
@@ -79,6 +81,7 @@ export function engineTools({ ctx, role, threadId = null, cwd, readRoots = [], w
   if (browser) specs.push(...BROWSER_TOOLS.map((t) => fn(t.name, t.description, t.properties, t.required)));
   specs.push(fn(SECRET_TOOL.name, SECRET_TOOL.description, SECRET_TOOL.properties, SECRET_TOOL.required));
   if (memoryOn(ctx)) specs.push(fn(RECALL_TOOL.name, RECALL_TOOL.description, RECALL_TOOL.properties, RECALL_TOOL.required));
+  if (tavilyConfigured()) specs.push(fn(RESEARCH_TOOL.name, RESEARCH_TOOL.description, RESEARCH_TOOL.properties, RESEARCH_TOOL.required));
   if (domains.length) specs.push(fn('fetch_url', `Fetch a web page as text. Allowed: ${domains.includes('*') ? 'any site' : domains.join(', ')}`, { url: { type: 'string' } }, ['url']));
 
   // acting on the company's map (movement, emotes, props): harmless, so no sign-off; only when the caller can show it on the map
@@ -114,6 +117,7 @@ export function engineTools({ ctx, role, threadId = null, cwd, readRoots = [], w
   const impl = {
     secret_ask(a) { return askSecret(ctx, role, a, onRequest); },
     recall(a) { return recall(ctx, role, a, threadId); },
+    web_research(a) { return webResearch(ctx, role, a); },
     company_info() { return companyInfo(ctx, role); },
     game_command({ commands }) {
       const r = prepareCommands(ctx, role, commands, scope);

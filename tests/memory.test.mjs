@@ -84,7 +84,7 @@ test('recall finds a member\'s own chats and the project rooms they spoke in, an
   assert.match(M.recall(ctx, ada, { chat: theirs.id }), /No chat/);
   assert.ok(!M.recall(ctx, bo, {}).includes(room.id), 'a project room counts once the member spoke in it');
   assert.ok(engineTools({ ctx, role: ada, cwd: ctx.dir }).specs.some((s) => s.function.name === 'recall'), 'API brains get the recall tool');
-  assert.deepEqual([kindOf('mcp__ov_browser__recall'), kindOf('td_browser.recall'), targetOf('td_browser.recall', { chat: 'c1' })], ['tool.search', 'tool.search', 'chat c1'], 'recall reads as a search for every brain');
+  assert.deepEqual([kindOf('mcp__td_browser__recall'), kindOf('td_browser.recall'), targetOf('td_browser.recall', { chat: 'c1' })], ['tool.search', 'tool.search', 'chat c1'], 'recall reads as a search for every brain');
   ctx.interactions.agent.browser = { ...ctx.interactions.agent.browser, enabled: false };
   const bridge = browserFor(ctx, ada, mine.id, {});
   assert.equal(bridge.call, null);

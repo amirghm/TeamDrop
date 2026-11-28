@@ -32,6 +32,7 @@ export function cleanProfile(input = {}) {
   if (input.about !== undefined) out.about = str(input.about, 400);
   if (input.slogan !== undefined) out.slogan = str(input.slogan, 120);
   if (input.mission !== undefined) out.mission = str(input.mission, 400);
+  if (input.brief !== undefined) out.brief = str(input.brief, 6000);          // the business brief: markdown every teammate reads
   if (input.website !== undefined) out.website = url(input.website);
   if (input.brand !== undefined) {
     const b = input.brand ?? {}, brand = {};
@@ -90,6 +91,7 @@ function memberView(m, order, packs, theme, doc) {
     name: m.name || (role === 'companion' ? theme.companion?.name : null) || m.id,
     job: m.job || def.job || '',
     function: m.function || '',
+    objectives: Array.isArray(m.objectives) ? m.objectives : [],
     avatar: m.avatar ? String(m.avatar).replace(/^portrait_/, '') : null,
     voice: m.personality || (role === 'companion' ? theme.companion?.voice_style : theme.agent_voice) || 'a friendly voice',
     look: role === 'companion' ? { form: m.form ?? theme.companion?.form ?? 'person', species: m.species ?? theme.companion?.species ?? 'helper' } : null,
@@ -190,6 +192,8 @@ export function cleanMember(input, taken, role = 'agent') {
   if (str(input.job, 40)) m.job = str(input.job, 40);
   if (str(input.function, 400)) m.function = str(input.function, 400);
   if (str(input.personality, 200)) m.personality = str(input.personality, 200);
+  const objectives = (Array.isArray(input.objectives) ? input.objectives : []).map((o) => str(o, 200)).filter(Boolean).slice(0, 5);
+  if (objectives.length) m.objectives = objectives;
   if (str(input.avatar, 40)) m.avatar = str(input.avatar, 40).replace(/^portrait_/, '');
   if (role === 'companion') { m.form = ['robot', 'creature', 'person'].includes(input.form) ? input.form : 'person'; if (m.form === 'creature') m.species = slug(input.species) || 'helper'; }
   const brain = BRAIN(input.brain); if (brain) m.brain = brain;

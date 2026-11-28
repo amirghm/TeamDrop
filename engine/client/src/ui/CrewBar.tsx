@@ -106,14 +106,14 @@ function AddAgent({ onClose }: { onClose: () => void }) {
         <section className="project-folder">
           <b>Initial folder <span className="muted">(optional)</span></b>
           <div className="pf-row">
-            {folder ? <code className="pf-path" title={folder}>{tail(folder)}</code> : <span className="muted">None: chats start on its own workbench</span>}
+            {folder ? <code className="pf-path" title={folder}>{tail(folder)}</code> : <span className="muted">None: chats start on its own desk</span>}
             <button type="button" className="btn small" onClick={pickFolder}>{folder ? 'Change' : 'Choose a folder'}</button>
             {folder && <button type="button" className="btn small" onClick={() => { setFolder(''); setTyping(false); }}>Clear</button>}
           </div>
           {typing && <FolderPicker label="Folder" value={folder} onChange={setFolder} capability="fs.write" />}
           <p className="muted small"><bdi>{f.name.trim() || 'The agent'}</bdi> always has a desk of its own. A folder you pick here is where its chats start: it can read and change files there, and read the shared drive. Anything else needs a sign-off you approve.</p>
         </section>
-        <div className="row end"><button type="button" className="btn" onClick={onClose}>Cancel</button><button className="btn primary" disabled={busy || !f.name.trim()}>Add to crew</button></div>
+        <div className="row end"><button type="button" className="btn" onClick={onClose}>Cancel</button><button className="btn primary" disabled={busy || !f.name.trim()}>Add to team</button></div>
       </form>
     </div>
   );

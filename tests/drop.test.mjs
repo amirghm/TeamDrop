@@ -75,7 +75,7 @@ test('the draft is cleaned: unique names, valid members and colors, a fallback f
   }, site);
   assert.deepEqual(d.team.map((m) => m.name), ['Ada', 'Bo']);
   assert.equal(d.team[1].job, 'Generalist');
-  assert.deepEqual(d.projects, [{ name: 'Launch', goal: 'Ship it', members: [1, 0] }]);
+  assert.equal(d.projects, undefined, 'no starter projects: the meetings stay empty');
   assert.deepEqual(d.brand.colors, ['#3fb5a8', '#e8b04a'], 'no valid colors from the model: the site\'s own');
   assert.throws(() => cleanDesign({ team: [] }, site), /did not suggest a team/);
 });
@@ -134,4 +134,28 @@ test('a company founded from a draft gets its team and its starter projects', as
   const project = view.parties.find((p) => p.name === 'Welcome');
   assert.ok(project, 'the starter project exists');
   assert.deepEqual(project.members.map((id) => view.crew.find((c) => c.id === id).name), ['Theo', 'Mira'], 'members in order, the first leads');
+});
+
+test('Tavily: the pages that explain a business are read, the noise is not', async () => {
+  const { pickPages } = await import('../engine/server/tavily.mjs');
+  const urls = ['https://acme.com/', 'https://acme.com/blog/launch-post', 'https://acme.com/login', 'https://docs.acme.com/start', 'https://acme.com/pricing', 'https://acme.com/about', 'https://acme.com/products/tea', 'https://acme.com/privacy', 'https://other.com/about', 'https://acme.com/x.png'];
+  assert.deepEqual(pickPages(urls, 'https://www.acme.com/'), ['https://acme.com/about', 'https://acme.com/products/tea', 'https://acme.com/pricing']);
+  assert.deepEqual(pickPages([], 'https://acme.com/'), []);
+});
+
+test('a drop job reports its steps and says why it stopped', async (t) => {
+  const { startDrop, dropState } = await import('../engine/server/drop.mjs');
+  const keep = { g: process.env.GEMINI_API_KEY, t: process.env.TAVILY_API_KEY };
+  delete process.env.GEMINI_API_KEY; delete process.env.TAVILY_API_KEY;
+  t.after(() => { for (const [k, v] of [['GEMINI_API_KEY', keep.g], ['TAVILY_API_KEY', keep.t]]) if (v !== undefined) process.env[k] = v; });
+  assert.throws(() => startDrop('not a site'), /website/);
+  const base = await siteServer(t);
+  const id = startDrop(base, { found: async () => assert.fail('no company without a design'), allowPrivate: true });
+  let j;
+  for (let i = 0; i < 100 && !(j = dropState(id)).done; i++) await new Promise((r) => setTimeout(r, 30));
+  assert.ok(j.done && /GEMINI_API_KEY/.test(j.error), j.error);
+  assert.deepEqual(j.steps.map((s) => s.id), ['open', 'map', 'read', 'market', 'design', 'build']);
+  assert.equal(j.steps.find((s) => s.id === 'open').state, 'done');
+  assert.equal(j.steps.find((s) => s.id === 'design').state, 'fail');
+  assert.equal(dropState('nope'), null);
 });

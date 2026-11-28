@@ -220,8 +220,8 @@ function DefaultFolder() {
   if (!space) return null;
   return (
     <>
-      <h3>Workbenches</h3>
-      <p className="muted">Each teammate's Main bench is made inside this folder, unless you give them another folder in their settings. They can have more workbenches there too.</p>
+      <h3>Desks</h3>
+      <p className="muted">Each teammate's own desk is made inside this folder, unless you give them another folder in their settings. They can have more desks there too.</p>
       {!typing ? (
         <div className="pf-row">
           <code className="pf-path" title={space.base}>{tail(space.base)}</code>

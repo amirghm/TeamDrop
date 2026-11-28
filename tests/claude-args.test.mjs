@@ -12,11 +12,11 @@ const SYSTEM = 'You are Ada.\n\nYour signoffs:\n- fs.read /project\n\nYou have a
 const mcp = { name: 'td_browser', command: 'C:\\Program Files\\TeamDrop\\TeamDrop.exe', args: ['C:\\app\\browser-mcp.mjs'], env: { TD_URL: 'http://127.0.0.1:4317', TD_TOOLS: 'browser_open,recall' } };
 
 test('no argument holds a newline, and the system prompt and the tool permissions both arrive', () => {
-  const args = argsFor({ systemFile: '/tmp/td/system.md', sid: 's1', first: true, tools: ['Read', 'Grep'], allowed: ['Read', 'Grep', 'mcp__ov_browser'], addDirs: ['/project'], mcp, model: 'sonnet' });
+  const args = argsFor({ systemFile: '/tmp/td/system.md', sid: 's1', first: true, tools: ['Read', 'Grep'], allowed: ['Read', 'Grep', 'mcp__td_browser'], addDirs: ['/project'], mcp, model: 'sonnet' });
   assert.ok(args.every((a) => !/[\r\n]/.test(a)), 'cmd.exe would cut the command line at a newline');
   assert.equal(args[args.indexOf('--system-prompt-file') + 1], '/tmp/td/system.md');
   assert.ok(!args.includes('--system-prompt'));
-  assert.deepEqual(args.slice(args.indexOf('--allowedTools'), args.indexOf('--allowedTools') + 4), ['--allowedTools', 'Read', 'Grep', 'mcp__ov_browser']);
+  assert.deepEqual(args.slice(args.indexOf('--allowedTools'), args.indexOf('--allowedTools') + 4), ['--allowedTools', 'Read', 'Grep', 'mcp__td_browser']);
   assert.deepEqual(JSON.parse(args[args.indexOf('--mcp-config') + 1]).mcpServers.td_browser.args, mcp.args);
   assert.deepEqual(args.slice(-2), ['--session-id', 's1']);
   assert.deepEqual(argsFor({ systemFile: 'f', sid: 's2', first: false }).slice(-2), ['--resume', 's2']);
@@ -30,7 +30,7 @@ const fs = require('fs'); const a = process.argv.slice(2); const f = a[a.indexOf
 fs.writeFileSync(${JSON.stringify(out)}, JSON.stringify({ args: a, file: f, system: fs.readFileSync(f, 'utf8'), mode: fs.statSync(f).mode & 0o777 }));
 console.log(JSON.stringify({ type: 'result', result: 'ok', total_cost_usd: 0 }));
 `, { mode: 0o755 });
-  const r = await run({ bin, system: SYSTEM, prompt: 'hi', tools: ['Read'], allowed: ['mcp__ov_browser'], mcp, onEvent: () => {} });
+  const r = await run({ bin, system: SYSTEM, prompt: 'hi', tools: ['Read'], allowed: ['mcp__td_browser'], mcp, onEvent: () => {} });
   assert.equal(r.text, 'ok');
   const seen = JSON.parse(fs.readFileSync(out, 'utf8'));
   assert.equal(seen.system, SYSTEM, 'the whole multi-line prompt reaches the CLI');

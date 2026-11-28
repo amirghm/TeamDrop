@@ -20,9 +20,9 @@ export function PartyHall() {
     <div className="modal-bg" onPointerDown={(e) => e.stopPropagation()} onClick={close}>
       <div className="modal panel party-hall" onPointerDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()}>
         <header className="row between">
-          <h2>{editing ? (editing.id ? 'Edit party' : 'New project') : 'Meeting Room'}</h2>
+          <h2>{editing ? (editing.id ? 'Edit project' : 'New project') : 'Meeting Room'}</h2>
           <span className="row">
-            {editing && <button className="btn small" onClick={() => setState({ partyEdit: null })}>← All parties</button>}
+            {editing && <button className="btn small" onClick={() => setState({ partyEdit: null })}>← All projects</button>}
             <IconButton icon="close" title="Close" onClick={close} />
           </span>
         </header>
@@ -76,7 +76,7 @@ function PartyForm({ party, onDone }: { party: any; onDone: (openId?: string) =>
   };
   return (
     <form className="party-form" onSubmit={(e) => { e.preventDefault(); void save(); }}>
-      <label>Name<input className="field" dir="auto" autoFocus value={name} maxLength={60} placeholder="e.g. Launch crew" onChange={(e) => setName(e.target.value)} /></label>
+      <label>Name<input className="field" dir="auto" autoFocus value={name} maxLength={60} placeholder="e.g. Launch plan" onChange={(e) => setName(e.target.value)} /></label>
       <label>Goal<textarea className="field" dir="auto" rows={3} value={goal} maxLength={2000} placeholder="What this project is here to get done" onChange={(e) => setGoal(e.target.value)} /></label>
       <div>
         <b className="small">Members</b> <span className="muted small">(the first one you pick leads)</span>

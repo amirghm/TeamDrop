@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { IconButton } from './IconButton';
 
 export const APP_VERSION = __TEAMDROP_VERSION__;
-const icon = '/icon.svg';
+const icon = '/icon.png';
 export const openAbout = () => window.dispatchEvent(new CustomEvent('teamdrop:about'));
 
 /** All About entry points share one dialog, including the native desktop menu. */

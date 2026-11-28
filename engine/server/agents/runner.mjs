@@ -60,7 +60,8 @@ export function companyContext(doc) {
     brand.voice && `Brand voice: ${brand.voice}`,
     brand.colors?.length && `Brand colors: ${brand.colors.join(', ')}`,
   ].filter(Boolean);
-  return lines.length ? `About ${doc.name}:\n${lines.map((l) => `- ${l}`).join('\n')}\nKeep your work true to this company: its product, its customers and its voice.` : `${doc.name} has not described itself yet. Ask the CEO what the company does when it matters.`;
+  const brief = doc.brief ? `\n\nBusiness brief (what the company's own pages and the market say; this is shared knowledge, use it instead of guessing):\n${doc.brief}` : '';
+  return lines.length ? `About ${doc.name}:\n${lines.map((l) => `- ${l}`).join('\n')}${brief}\nKeep your work true to this company: its product, its customers and its voice.` : `${doc.name} has not described itself yet. Ask the CEO what the company does when it matters.`;
 }
 
 function systemPrompt(ctx, id, benchId, scope = {}, threadId = null) {
@@ -74,7 +75,8 @@ function systemPrompt(ctx, id, benchId, scope = {}, threadId = null) {
   const benchNote = mine.length ? `Your desks (you can read and change files on all of them, in any chat): ${mine.map((b) => `${b.name} (${b.path})`).join('; ')}. This chat's active workbench is ${active.name} (${active.path}): start there and put new files there unless the CEO says otherwise.` : '';
   const signoffs = grantsOf(ctx, id).map((g) => `${g.capability} ${g.scope}`).join('; ') || 'none';
   const env = ctx.interactions.envelope ?? {};
-  return [base, companyContext(ctx.doc), profileContext(ctx.home), memoryContext(ctx, id, threadId), benchNote, `Your sign-offs (access): ${signoffs}. You have no other access; if you need more, ask for it in the "access" list so the CEO can grant it.`,
+  const goals = m.objectives?.length ? `Your objectives at ${ctx.doc.name} (what you answer for; judge your work by them):\n${m.objectives.map((o) => `- ${o}`).join('\n')}` : '';
+  return [base, companyContext(ctx.doc), goals, profileContext(ctx.home), memoryContext(ctx, id, threadId), benchNote, `Your sign-offs (access): ${signoffs}. You have no other access; if you need more, ask for it in the "access" list so the CEO can grant it.`,
     env.instructions ?? '', vaultHelp(ctx, id), commandHelp(ctx, id, scope)].filter(Boolean).join('\n\n');
 }
 

@@ -94,10 +94,10 @@ export function paintScreen(ctx: CanvasRenderingContext2D, w: number, h: number,
     // across; each monitor of a desk drifts on its own path (`slot`), so two screens never show the same picture
     const g = ctx.createLinearGradient(0, 0, w, h); g.addColorStop(0, '#11131a'); g.addColorStop(1, brand);
     ctx.globalAlpha = 0.55 + 0.15 * Math.sin(t / 1800); ctx.fillStyle = g; ctx.fillRect(0, 0, w, h); ctx.globalAlpha = 1;
-    const ph = (opts.slot ?? 0) * 2.4, cx = w / 2 + Math.sin(t / 2300 + ph) * w * 0.2, cy = h / 2 + Math.cos(t / 3100 + ph * 1.3) * h * 0.13;
+    const ph = (opts.slot ?? 0) * 2.4, cx = w / 2 + Math.sin(t / 2300 + ph) * w * 0.2, cy = h / 2 + Math.cos(t / 3100 + ph * 1.3) * h * 0.08;
     const logo = opts.logo && opts.logo.width ? screenLogo(opts.logo) : null;
     if (logo) {
-      const side = h * 0.34, k = side / Math.max(logo.width, logo.height), lw = logo.width * k, lh = logo.height * k;
+      const side = h * 0.54, k = side / Math.max(logo.width, logo.height), lw = logo.width * k, lh = logo.height * k;
       ctx.drawImage(logo, cx - lw / 2, cy - lh / 2, lw, lh);
     } else {
       ctx.fillStyle = 'rgba(255,255,255,0.75)'; ctx.font = `bold ${Math.round(h * 0.38)}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';

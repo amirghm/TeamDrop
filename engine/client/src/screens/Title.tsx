@@ -16,9 +16,9 @@ export function Title({ companies, version, onOpen, onNew }: { companies: any[];
               {w.newer ? <span className="company-sub">Saved by a newer TeamDrop. Update TeamDrop to open it; nothing was changed.</span> : w.about && <span className="company-sub" dir="auto">{w.about}</span>}
             </button>
           ))}
-          {!companies.length && <p className="muted">No companies yet. Create your first one.</p>}
+          {!companies.length && <p className="muted">No companies yet. Drop a link to get one.</p>}
         </div>
-        <button className="btn primary big" onClick={() => { play('ui.click'); onNew(); }}>New company</button>
+        <button className="btn primary big" onClick={() => { play('ui.click'); onNew(); }}>Drop a link</button>
         <footer className="title-footer"><span>Local first · Open source</span><button className="link" onClick={openAbout}>About TeamDrop <span className="muted">v{version}</span></button></footer>
       </div>
     </div>

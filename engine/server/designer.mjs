@@ -1,5 +1,5 @@
 // Gemini turns what was read from a company's website into a company: its profile (name, what it does, slogan,
-// mission, brand voice and colors), a team that fits the business, and one or two starter projects.
+// mission, brand voice and colors), and a management team that fits the business. No starter projects: the meetings stay empty until the CEO starts one.
 // It reads the page text and looks at the site's share image or logo (multimodal), and answers in a fixed JSON schema.
 import { fetchImage, saturation } from './site.mjs';
 
@@ -15,45 +15,41 @@ const SCHEMA = {
   properties: {
     name: S('The company name as the company writes it.'),
     about: S('What the company does and for whom, in one or two plain sentences (max 300 characters).'),
-    slogan: S('Its slogan or tagline. Use the one on the site if there is one; otherwise write a short one in its voice.'),
+    slogan: S('Its slogan or tagline, at most 60 characters so it fits on two lines of the sign in the lobby. Use the one on the site if there is one (shortened to fit, keeping its meaning and language); otherwise write a short one in its voice.'),
     mission: S('Why the company exists, in one sentence.'),
     voice: S('The brand voice in a few words, e.g. "warm, calm and a little playful".'),
+    brief: S('The business brief every teammate will read before every task: plain markdown, 1500 to 4000 characters, with these sections in order: "## What we offer" (each product or service, concretely, with prices or plans when the pages state them), "## Who it is for" (customers and their problems), "## What makes us different", "## Market and competitors" (who else is out there and how this company differs, from the market search), "## Key facts" (bullets: numbers, places, integrations, certifications, anything the pages state), "## Priorities now" (3 things a new team should push first, inferred from the site), "## How we talk" (voice, words to use and to avoid). Only what the pages and the search support: write "not stated on the site" instead of guessing.'),
     colors: { type: 'ARRAY', items: S('A brand color as #rrggbb.'), description: '2 to 4 brand colors, the main one first.' },
     team: {
-      type: 'ARRAY', description: 'The first hires: 3 to 5 teammates whose jobs fit THIS business and what it needs next.',
+      type: 'ARRAY', description: 'The management team the CEO starts with: 4 to 6 teammates, each holding a REAL management position this business needs (see the rules). The CEO is the person reading this, so never include a CEO.',
       items: {
         type: 'OBJECT',
         properties: {
           name: S('A human first name, different for every teammate.'),
-          job: S('Job title, at most 4 words.'),
-          function: S('What this teammate does for this company, concretely (max 200 characters).'),
+          job: S('The position, using the standard abbreviation when there is one: CTO, CMO, COO, CFO, CPO, CCO, CRO, CDO, CISO, or a "Head of …" title when no C-title fits. At most 4 words, never "Assistant" or "Specialist".'),
+          function: S('What this executive owns in THIS company, concretely (max 200 characters).'),
           personality: S('A short personality that fits the brand (max 120 characters).'),
+          objectives: { type: 'ARRAY', items: S('One objective, max 160 characters.'), description: '2 to 4 concrete objectives for this teammate in THIS company: what they must achieve, and how a good result is measured.' },
         },
-        required: ['name', 'job', 'function', 'personality'],
-      },
-    },
-    projects: {
-      type: 'ARRAY', description: '1 or 2 starter projects the team can begin today.',
-      items: {
-        type: 'OBJECT',
-        properties: {
-          name: S('Short project name.'),
-          goal: S('The outcome, concretely, in one sentence.'),
-          members: { type: 'ARRAY', items: { type: 'INTEGER' }, description: 'Indexes into team (0-based); the first one leads.' },
-        },
-        required: ['name', 'goal', 'members'],
+        required: ['name', 'job', 'function', 'personality', 'objectives'],
       },
     },
   },
-  required: ['name', 'about', 'slogan', 'mission', 'voice', 'colors', 'team', 'projects'],
+  required: ['name', 'about', 'slogan', 'mission', 'voice', 'brief', 'colors', 'team'],
 };
 
 const SYSTEM = `You set up companies in TeamDrop, where a company's CEO works with a team of AI agents.
 From what was read on the company's website, describe the company truthfully and hire the team it needs first.
 Rules: use only what the site supports; never invent customers, numbers or awards. Keep the company's own language
-for names and the slogan, and write everything else in English. Team jobs must be specific to this business (a tea shop
-gets a customer support lead and a social media marketer, a developer tool gets an engineer and a docs writer), never
-generic "Assistant". Pick brand colors from the site's colors and images, not greys.`;
+for names and the slogan, and write everything else in English. The team is the company's MANAGEMENT TEAM, real positions with real titles: always a CTO and a CMO, plus 2 to 4 others this
+business needs most, chosen from COO (operations, fulfilment, delivery), CFO (money, pricing, funding), CPO (product),
+CCO (customers, support, success), CRO (sales, revenue, partnerships), CDO (design, brand), CISO (security), or a
+"Head of …" title when no C-title fits. Pick by what THIS business does (a tea shop needs a COO for fulfilment and a CCO
+for customers, a developer tool needs a CTO, a CPO and a Head of Developer Relations). Each owns one area; no overlaps. Pick brand colors from the site's colors and images, not greys.
+Every teammate must know the company exactly: write the "brief" as a complete, factual briefing that someone joining tomorrow could
+act on (its products and plans, customers, differentiators, rivals, facts and numbers from the pages). Write each teammate's
+"function" as their concrete mission for THIS company (what they own) and their "objectives" as measurable goals that follow from the
+brief (its products, customers, rivals and priorities), never a generic job description.`;
 
 function promptFor(site) {
   const colors = site.colors?.brand?.map((c) => `${c.hex} (used ${c.count}x)`).join(', ') || 'none found';
@@ -66,6 +62,8 @@ function promptFor(site) {
     site.theme_color && `Theme color: ${site.theme_color}`,
     `Colors in its CSS, most used first: ${colors}`,
     `Page text:\n${site.text || '(no text)'}`,
+    ...(site.pages ?? []).map((pg) => `Another page of the site (${pg.url}):\n${pg.text}`),
+    site.market && `The market around it (a web search, may be imperfect):\n${site.market.summary}${site.market.sources.length ? '\nSources: ' + site.market.sources.map((x) => x.title).join(' | ') : ''}`,
   ].filter(Boolean).join('\n');
 }
 
@@ -106,6 +104,8 @@ async function generate(key, body) {
 
 const clip = (v, n) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, n) : '');
 const HEX = /^#[0-9a-f]{6}$/;
+/** Like clip, but keeps the line breaks (the brief is markdown). */
+const clipText = (v, n) => (typeof v === 'string' ? v.replace(/\r/g, '').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim().slice(0, n) : '');
 
 /** Make whatever the model said safe to store: lengths, counts, unique names, valid colors and member indexes. */
 export function cleanDesign(out, site) {
@@ -114,22 +114,18 @@ export function cleanDesign(out, site) {
     const name = clip(t?.name, 40).split(' ')[0];
     if (!name || names.has(name.toLowerCase())) continue;
     names.add(name.toLowerCase());
-    team.push({ name, job: clip(t.job, 40) || 'Generalist', function: clip(t.function, 400), personality: clip(t.personality, 200) });
+    team.push({ name, job: clip(t.job, 40) || 'Generalist', function: clip(t.function, 400), personality: clip(t.personality, 200), objectives: (Array.isArray(t.objectives) ? t.objectives : []).map((o) => clip(o, 200)).filter(Boolean).slice(0, 5) });
     if (team.length === 6) break;
   }
   if (!team.length) throw new DesignError('Gemini did not suggest a team');
-  const projects = (Array.isArray(out?.projects) ? out.projects : []).slice(0, 2).map((p) => ({
-    name: clip(p?.name, 60), goal: clip(p?.goal, 300),
-    members: [...new Set((Array.isArray(p?.members) ? p.members : []).map(Number).filter((i) => Number.isInteger(i) && i >= 0 && i < team.length))],
-  })).filter((p) => p.name && p.goal && p.members.length);
   let colors = (Array.isArray(out?.colors) ? out.colors : []).map((c) => String(c).trim().toLowerCase()).filter((c) => HEX.test(c));
   if (!colors.length) colors = [site.theme_color, ...(site.colors?.brand ?? []).map((c) => c.hex)].filter((c) => c && saturation(c) > 0.18);
   return {
     website: site.url,
     name: clip(out?.name, 60) || clip(site.site_name, 60) || clip(site.title, 60) || site.host,
-    about: clip(out?.about, 400), slogan: clip(out?.slogan, 120), mission: clip(out?.mission, 400),
+    about: clip(out?.about, 400), slogan: clip(out?.slogan, 120), mission: clip(out?.mission, 400), brief: clipText(out?.brief, 6000),
     brand: { colors: [...new Set(colors)].slice(0, 4), voice: clip(out?.voice, 200), ...(site.logo ? { logo: site.logo } : {}) },
-    team, projects,
+    team,
   };
 }
 

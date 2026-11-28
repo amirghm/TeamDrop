@@ -56,10 +56,10 @@ test('every brain gets the same browser tools', () => {
   const tools = engineTools({ ctx, role: 'ada', cwd: ctx.dir, browser: async (name, args) => { calls.push([name, args]); return `ran ${name}`; } });
   assert.deepEqual(tools.specs.map((s) => s.function.name).filter((n) => n.startsWith('browser_')), BROWSER_TOOLS.map((t) => t.name));
   assert.equal(kindOf('browser_open'), 'tool.web');
-  assert.equal(kindOf('mcp__ov_browser__browser_click'), 'tool.web', 'Claude Code names it with a prefix');
+  assert.equal(kindOf('mcp__td_browser__browser_click'), 'tool.web', 'Claude Code names it with a prefix');
   assert.equal(kindOf('browser_type'), 'tool.web');
   assert.equal(kindOf('read_file'), 'tool.read');
-  assert.equal(targetOf('mcp__ov_browser__browser_click', { id: 3 }), '#3');
+  assert.equal(targetOf('mcp__td_browser__browser_click', { id: 3 }), '#3');
   assert.equal(targetOf('browser_open', { url: 'https://example.com' }), 'https://example.com');
   return tools.run('browser_open', { url: 'https://example.com' }).then((r) => {
     assert.deepEqual([r.ok, r.output], [true, 'ran browser_open']);

@@ -59,7 +59,7 @@ export function MemberSettings({ id }: { id: string }) {
     } catch (e: any) { toast({ kind: 'error', title: e.message }); play('ui.error'); }
   };
   const remove = async () => {
-    if (!(await confirm({ title: `Remove ${c.name}?`, body: `${c.name} leaves the team and loses every sign-off you granted. Their house and workbench folders stay on your disk.`, ok: 'Remove', danger: true }))) return;
+    if (!(await confirm({ title: `Remove ${c.name}?`, body: `${c.name} leaves the team and loses every sign-off you granted. Their desk folders stay on your disk.`, ok: 'Remove', danger: true }))) return;
     try {
       const w = await api(`/companies/${wid}/crew/${id}`, { method: 'DELETE' });
       await loadGenerated(w.art.atlas, (name) => artImage(name));
@@ -105,7 +105,7 @@ export function MemberSettings({ id }: { id: string }) {
           </div>
         </div>
         <div className="row between modal-foot">
-          {c.role === 'agent' ? <button className="btn danger" onClick={remove}>Remove from crew</button> : <span />}
+          {c.role === 'agent' ? <button className="btn danger" onClick={remove}>Remove from team</button> : <span />}
           <span className="row"><button className="btn" onClick={close}>Cancel</button><button className="btn primary" onClick={save}>Save</button></span>
         </div>
         {dialog}

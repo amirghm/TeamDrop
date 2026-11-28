@@ -42,7 +42,7 @@ export function BenchLine({ wid, thread, begun }: { wid: string; thread: any; be
   return (
     <>
       <div className="bench-line">
-        <span className="muted">Workbench</span>
+        <span className="muted">Desk</span>
         {!begun
           ? <select className="field small" aria-label="Folder of this chat" value={value} onChange={(e) => { if (e.target.value === ADD) void pick(); else void change(e.target.value); }}>
               <option value="main">None</option>
@@ -50,7 +50,7 @@ export function BenchLine({ wid, thread, begun }: { wid: string; thread: any; be
               <option value={ADD}>+ Add folder…</option>
             </select>
           : <b title={current.path}>{label(current)}</b>}
-        {current.id === 'main' ? <span className="muted">its own workbench only</span> : <code className="pf-path" title={current.path}>{tail(current.path)}</code>}
+        {current.id === 'main' ? <span className="muted">its own desk only</span> : <code className="pf-path" title={current.path}>{tail(current.path)}</code>}
       </div>
       {typing && <div className="bench-add"><TypedFolder initial="" onUse={(p) => void addFolder(p)} onCancel={() => setTyping(false)} /></div>}
     </>

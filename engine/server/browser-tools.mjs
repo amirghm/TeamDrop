@@ -25,5 +25,8 @@ export const SECRET_TOOL = { name: 'secret_ask', description: 'Ask the CEO for a
 // Looking back at older chats (memory.mjs): also not a browser tool, and it travels over the same bridge.
 export const RECALL_TOOL = { name: 'recall', description: 'Look back at your older chats with the CEO and project rooms you spoke in. Give a query to search them (you get the best matches with a summary and a matching line), or a chat id to read that chat. With neither, you get your latest chats.',
   properties: { query: { type: 'string', description: 'Words to search for, e.g. "pricing page launch date"' }, chat: { type: 'string', description: 'A chat id from an earlier answer or from your memory, to read that chat' } }, required: [] };
-export const BRIDGE_TOOLS = [...BROWSER_TOOLS, SECRET_TOOL, RECALL_TOOL];
+// Deep research on the open web (Tavily, research.mjs): the team's own key, kept on the server.
+export const RESEARCH_TOOL = { name: 'web_research', description: 'Research the open web with Tavily and get cited sources. depth "quick" (default, a few seconds): a web search with the best passages. depth "deep" (up to two minutes, use it sparingly, a few per hour): a full cited report on a question, for market, competitor, customer or technical research. Or give urls to read those pages. Always say which sources you used.',
+  properties: { query: { type: 'string', description: 'The question or topic, in full words, e.g. "How do tea subscription brands reduce churn?"' }, depth: { type: 'string', enum: ['quick', 'deep'], description: 'quick = search (default), deep = cited report' }, urls: { type: 'array', items: { type: 'string' }, description: 'Optional: up to 5 pages to read in full instead of searching' } }, required: [] };
+export const BRIDGE_TOOLS = [...BROWSER_TOOLS, SECRET_TOOL, RECALL_TOOL, RESEARCH_TOOL];
 export const isBrowserTool = (name) => BROWSER_TOOLS.some((t) => t.name === name);

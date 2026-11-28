@@ -109,7 +109,7 @@ export function AgentBalloons() {
       return <button key={member.id} type="button" className={`agent-balloon ${activity.kind}`} data-agent={member.id}
         ref={element => { if (element) elements.current.set(member.id, element); else elements.current.delete(member.id); }}
         style={{ visibility: 'hidden' } as CSSProperties} aria-label={`${member.name}: ${label}. ${activity.text}`}
-        title={activity.party ? `Open party conversation` : `Open ${member.name}'s conversation`}
+        title={activity.party ? `Open the project conversation` : `Open ${member.name}'s conversation`}
         onClick={event => {
           event.stopPropagation();
           if (activity.party) {

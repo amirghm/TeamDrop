@@ -35,11 +35,11 @@ export function Workbenches({ id }: { id: string }) {
   const put = (bid: string, body: any) => run(() => api(`/companies/${wid}/crew/${id}/benches/${bid}`, { method: 'PUT', body }));
   return (
     <section className="project-folder workbenches">
-      <h3 className="section-title">Workbenches</h3>
+      <h3 className="section-title">Desks</h3>
       <p className="muted section-note">
         The folders {c.name} works in: they can read and change files on a desk, and read the shared drive; anything else needs a sign-off.
-        {home && <> {c.name} always has a home workbench{home.chosen ? '' : ' of their own'}, <code title={home.path}>{tail(home.path)}</code> (<button className="link-btn" disabled={choosing} onClick={() => move(home)}>change folder</button>{home.chosen && <>, <button className="link-btn" onClick={() => put('main', { path: null })}>use the default place</button></>}).</>}
-        {' '}Every chat starts on {start && start.id !== 'main' ? <><b dir="auto">{start.name}</b> (<button className="link-btn" onClick={() => put('main', { default: true })}>start at home instead</button>)</> : 'the home workbench'} and stays there.
+        {home && <> {c.name} always has a main desk{home.chosen ? '' : ' of their own'}, <code title={home.path}>{tail(home.path)}</code> (<button className="link-btn" disabled={choosing} onClick={() => move(home)}>change folder</button>{home.chosen && <>, <button className="link-btn" onClick={() => put('main', { path: null })}>use the default place</button></>}).</>}
+        {' '}Every chat starts on {start && start.id !== 'main' ? <><b dir="auto">{start.name}</b> (<button className="link-btn" onClick={() => put('main', { default: true })}>start at home instead</button>)</> : 'the main desk'} and stays there.
       </p>
       {home && typing === home.id && <TypedFolder initial={home.path} onUse={(p) => { setTyping(null); void put('main', { path: p }); }} onCancel={() => setTyping(null)} />}
       {others.map((b: any) => (

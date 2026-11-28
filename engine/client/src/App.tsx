@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { api } from './api';
 import { setState } from './store';
 import { Title } from './screens/Title';
-import { Onboarding } from './screens/Onboarding';
+import { Drop } from './screens/Drop';
 import { Game } from './screens/Game';
 import { AboutLauncher, BrandIcon } from './ui/Brand';
 
@@ -33,7 +33,7 @@ function AppScreen() {
 
   if (error) return <div className="fatal">Cannot reach the TeamDrop server: {error}</div>;
   if (!boot) return <div className="startup-state" role="status"><BrandIcon size={80} /><span>Opening your companies…</span></div>;
-  if (screen.name === 'onboarding') return <Onboarding boot={boot} onDone={open} onCancel={() => setScreen({ name: 'title' })} />;
+  if (screen.name === 'onboarding') return <Drop canGoBack={boot.companies.length > 0} onDone={open} onCancel={() => setScreen({ name: 'title' })} />;
   if (screen.name === 'game') return <Game wid={screen.company} onExit={() => { try { sessionStorage.setItem('td.atTitle', '1'); } catch { /* ignore */ } setScreen({ name: 'title' }); }} />;
   return <Title companies={boot.companies} version={boot.version} onOpen={open} onNew={() => setScreen({ name: 'onboarding' })} />;
 }

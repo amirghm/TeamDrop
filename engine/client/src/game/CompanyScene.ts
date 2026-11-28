@@ -327,22 +327,31 @@ export class CompanyScene extends Phaser.Scene {
     const plate = this.add.graphics();
     plate.fillStyle(tint, 1).fillRoundedRect(bx - badge / 2, mid - badge / 2, badge, badge, 4);
     const initial = this.add.text(bx, mid, (c.name || '?').trim().charAt(0).toUpperCase(), { fontFamily: bodyFont(), fontSize: '14px', fontStyle: 'bold', color: '#ffffff', resolution: 4 }).setOrigin(0.5);
-    // beside the badge, three lines centred on it: the name, the slogan (one line), the website
+    // beside the badge, centred on it: the name, the slogan (up to two lines), the website
     const tx = bx + badge / 2 + 7, w = right - 6 - tx;
     let host = '';
     if (c.website) { host = String(c.website); try { host = new URL(host).hostname; } catch { /* shown as it was entered */ } host = host.replace(/^www\./, ''); }
-    const lines = 1 + (c.slogan ? 1 : 0) + (host ? 1 : 0), y0 = mid - (15 + (lines - 1) * 9) / 2;
+    // the slogan wraps to the panel's width and keeps its first two lines (the second ends in an ellipsis when it was longer)
+    const LINE = 7.5;
+    let slogan: Phaser.GameObjects.Text | null = null, sloganLines = 0;
+    if (c.slogan) {
+      slogan = this.add.text(tx, 0, c.slogan, { fontFamily: bodyFont(), fontSize: '6px', color: '#5b5560', resolution: 6, wordWrap: { width: w }, lineSpacing: 1 }).setOrigin(0, 0);
+      let words = String(c.slogan).split(/\s+/);
+      while (slogan.getWrappedText(slogan.text).length > 2 && words.length > 1) { words = words.slice(0, -1); slogan.setText(words.join(' ').replace(/[,.;:–-]+$/, '') + '…'); }
+      sloganLines = Math.min(2, slogan.getWrappedText(slogan.text).length);
+    }
+    const total = 15 + (sloganLines ? sloganLines * LINE + 2 : 0) + (host ? 9 : 0), y0 = mid - total / 2;
     const name = this.add.text(tx, y0, c.name, { fontFamily: bodyFont(), fontSize: '12px', fontStyle: 'bold', color: brand, resolution: 4 }).setOrigin(0, 0);
     wall.add([plate, initial, name]);
     if (name.width > w) name.setScale(w / name.width);
-    // one line: shrunk to fit, down to a size that still reads, then cut short with an ellipsis
+    // one line (the website): shrunk to fit, down to a size that still reads, then cut short with an ellipsis
     const oneLine = (t: Phaser.GameObjects.Text, text: string) => {
       const k = Math.max(0.75, Math.min(1, w / t.width)); t.setScale(k);
       let words = text.split(/\s+/);
       while (t.width * k > w && words.length > 1) { words = words.slice(0, -1); t.setText(words.join(' ').replace(/[,.;:–-]+$/, '') + '…'); }
     };
     let y = y0 + 16;
-    if (c.slogan) { const sl = this.add.text(tx, y, c.slogan, { fontFamily: bodyFont(), fontSize: '6px', color: '#5b5560', resolution: 6 }).setOrigin(0, 0); wall.add(sl); oneLine(sl, c.slogan); y += 9; }
+    if (slogan) { slogan.setY(y); wall.add(slogan); y += sloganLines * LINE + 2; }
     if (host) { const site = this.add.text(tx, y, host, { fontFamily: bodyFont(), fontSize: '6px', fontStyle: 'bold', color: brand, resolution: 6 }).setOrigin(0, 0).setAlpha(0.85); wall.add(site); oneLine(site, host); }
     // The logo takes the badge's place. Ignore a response for a wall that was redrawn while the image loaded.
     void companyLogo(c.id).then(async (blob) => {

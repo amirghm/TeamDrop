@@ -6,7 +6,8 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as hub from '../browser.mjs';
-import { BRIDGE_TOOLS, BROWSER_SERVER, RECALL_TOOL, isBrowserTool } from '../browser-tools.mjs';
+import { BRIDGE_TOOLS, BROWSER_SERVER, RECALL_TOOL, RESEARCH_TOOL, isBrowserTool } from '../browser-tools.mjs';
+import { tavilyConfigured } from '../tavily.mjs';
 import { memoryOn } from '../memory.mjs';
 import { mintBridgeToken, revokeBridgeToken } from '../bridge-token.mjs';
 
@@ -19,7 +20,7 @@ const BRIDGE = path.join(path.dirname(fileURLToPath(import.meta.url)), 'browser-
  */
 export function browserFor(ctx, role, threadId, { emit, onRequest }) {
   const browsing = ctx.interactions?.agent?.browser?.enabled !== false && hub.browserAvailable();
-  const tools = BRIDGE_TOOLS.filter((t) => (browsing || !isBrowserTool(t.name)) && (t !== RECALL_TOOL || memoryOn(ctx))).map((t) => t.name);
+  const tools = BRIDGE_TOOLS.filter((t) => (browsing || !isBrowserTool(t.name)) && (t !== RECALL_TOOL || memoryOn(ctx)) && (t !== RESEARCH_TOOL || tavilyConfigured())).map((t) => t.name);
   const token = mintBridgeToken(ctx.id, role, threadId);
   return {
     release: () => revokeBridgeToken(token),
