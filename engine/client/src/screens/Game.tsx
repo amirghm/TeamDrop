@@ -114,7 +114,7 @@ export function Game({ wid, onExit }: { wid: string; onExit: () => void }) {
       {company && modal === 'browser' && <BrowserModal />}
       {company && modal === 'member' && talkingTo && <MemberSettings key={`settings:${talkingTo}`} id={talkingTo} />}
       <Toasts />
-      {company && !talkingTo && !partyId && !modal && <div className="hint">WASD or click to walk · E to talk · the Meeting Room stands in the lobby</div>}
+      {company && !talkingTo && !partyId && !modal && <div className="hint">WASD or click to walk · E to talk · your VP waits at the reception · projects meet in the Meeting Room</div>}
     </div>
   );
 }

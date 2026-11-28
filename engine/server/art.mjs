@@ -36,17 +36,17 @@ export function sheetImage(packs, name) {
   let cache = pageCache.get(file);
   if (!cache || cache.revision !== revision) {
     if (pageCache.size >= 4) pageCache.delete(pageCache.keys().next().value);
-    cache = { revision, pages: new Map() }; pageCache.set(file, cache);
+    cache = { revision, pages: new Map(), source: null }; pageCache.set(file, cache);
   }
   const key = `${Number(page[1])}:${Number(page[2])}`;
   if (cache.pages.has(key)) return cache.pages.get(key);
-  const source = decodePng(raw), width = Math.min(layout.edge, source.width - x), height = Math.min(layout.edge, source.height - y);
+  const source = (cache.source ??= decodePng(raw)), width = Math.min(layout.edge, source.width - x), height = Math.min(layout.edge, source.height - y);
   const data = Buffer.alloc(width * height * 4);
   for (let row = 0; row < height; row++) {
     const start = ((y + row) * source.width + x) * 4;
     source.data.copy(data, row * width * 4, start, start + width * 4);
   }
-  const png = encodePng({ width, height, data }); cache.pages.set(key, png);
+  const png = encodePng({ width, height, data }, { level: 3 }); cache.pages.set(key, png);   // fast: pages are made at runtime
   return png;
 }
 

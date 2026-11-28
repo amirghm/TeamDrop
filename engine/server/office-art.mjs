@@ -34,7 +34,7 @@ export function officeArt(asset, colors = [], { home } = {}) {
   const cached = cacheDir && path.join(cacheDir, `${key}.png`);
   if (cached && fs.existsSync(cached)) return fs.readFileSync(cached);
   const img = gradeImage(decodePng(fs.readFileSync(src)), regionsFor(asset, brand));
-  const out = encodePng(img);
+  const out = encodePng(img, { level: 2 });   // fast: the graded copy is a local cache, size matters little
   if (cacheDir) { fs.mkdirSync(cacheDir, { recursive: true }); fs.writeFileSync(cached + '.tmp', out); fs.renameSync(cached + '.tmp', cached); }
   return out;
 }

@@ -46,7 +46,9 @@ export class CompanyScene extends Phaser.Scene {
   unsub: Array<() => void> = [];
   walkT = 0;
   /** How much bigger than one tile the characters are drawn (scenery.yaml > characters.scale); the sprite art leaves margin inside its cell. */
-  get charScale(): number { return Number(this.company?.art?.scenery?.characters?.scale) || 1; }
+  get charScale(): number { return Number(this.plan?.char_scale) || Number(this.company?.art?.scenery?.characters?.scale) || 1; }
+  /** The office: where the VP waits for the CEO (behind the reception counter), in world pixels. */
+  get post(): Pt | null { const p = this.plan?.post; return p ? { x: p.x * T + 8, y: p.y * T + 12 } : null; }
   walkTo: { x: number; y: number } | null = null;
   /** What the assistant is doing on a command (it leaves the CEO's side for it), and whether it is hurrying back. */
   helperTask: { queue: any[]; target: Pt | null; wait: number } | null = null; helperReturn = false;
@@ -128,7 +130,8 @@ export class CompanyScene extends Phaser.Scene {
     this.player.setCollideWorldBounds(true);
     (this.player.body as Phaser.Physics.Arcade.Body).setSize(8 * CHAR_TEX / this.charScale, 6 * CHAR_TEX / this.charScale).setOffset((fs.w - 8 * CHAR_TEX / this.charScale) / 2, fs.h - 8 * CHAR_TEX / this.charScale);   // the collision box stays the size of a tile-sized walker
     this.physics.add.collider(this.player, this.solids);
-    this.helper = this.add.sprite(this.player.x - 14, this.player.y - 26, 'companion-down-2').setOrigin(0.5, 1).setScale(this.charScale / CHAR_TEX * (this.companionForm === 'creature' ? BEE_SCALE : 1)).setDepth(5000).setInteractive({ cursor: 'pointer' });
+    const helperAt = this.post ?? { x: this.player.x - 14, y: this.player.y - 26 };
+    this.helper = this.add.sprite(helperAt.x, helperAt.y, 'companion-down-2').setOrigin(0.5, 1).setScale(this.charScale / CHAR_TEX * (this.companionForm === 'creature' ? BEE_SCALE : 1)).setDepth(5000).setInteractive({ cursor: 'pointer' });
     this.helperShadow = this.add.ellipse(this.helper.x, this.helper.y + 20, 8, 3, 0x000000, 0.26).setDepth(1);
     this.helperShadow.setVisible(this.companionForm === 'creature');
     this.helperLastX = this.helper.x;
@@ -153,7 +156,7 @@ export class CompanyScene extends Phaser.Scene {
     });
 
     const cam = this.cameras.main;
-    cam.setZoom(ZOOM).setBounds(0, 0, MAP_W * T, MAP_H * T).startFollow(this.player, true, 0.15, 0.15);
+    cam.setZoom(Number(plan.zoom) || ZOOM).setBounds(0, 0, MAP_W * T, MAP_H * T).startFollow(this.player, true, 0.15, 0.15);
     cam.centerOn(this.player.x, this.player.y);   // start on the CEO, not panning in from the map corner
     cam.setBackgroundColor(pal.ink ?? '#111');
 
@@ -877,7 +880,9 @@ export class CompanyScene extends Phaser.Scene {
     const errand = this.helperTask?.target ?? null;                          // somewhere a command sent the assistant
     const gap = moving ? 18 : 22;
     let tx = this.player.x + (this.playerDir === 'left' ? gap : -gap), ty = this.player.y - (floating ? 20 : moving ? 14 : 16);
-    if (!this.helperTask) {
+    const post = this.post;
+    if (!this.helperTask && post) { tx = post.x; ty = post.y; if (Math.hypot(tx - this.helper.x, ty - this.helper.y) < 2) this.companionDir = 'down'; }
+    else if (!this.helperTask) {
       const size = (sprite: Phaser.GameObjects.Sprite, scale = 1) => ({ width: sprite.displayWidth || 16 * this.charScale * scale, height: sprite.displayHeight || 16 * this.charScale * scale });
       const occupied = [this.player, ...[...this.npcs.values()].map(n => n.sprite)].filter(s => s.visible !== false).map(s => ({ x: s.x, y: s.y, ...size(s) }));
       const at = companionPosition({ x: tx, y: ty }, this.player, size(this.helper, floating ? BEE_SCALE : 1), occupied, (x, y) => this.walkable(x, y), this.companionOffset);

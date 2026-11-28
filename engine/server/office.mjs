@@ -47,48 +47,56 @@ export function deskSlots(n) {
 /** The guide's desks (tools/office-guide.mjs draws the full office of eight). */
 export const DESKS = deskSlots(8);
 
-// Furniture that blocks walking. `kind` picks the guide color and the painter's word for it.
+// Furniture that blocks walking, measured on the painting (packs/core/art/office/office.png, 32 px per tile): each block
+// covers what is drawn, leaves and legs included, so nobody walks through or over it. `id` names the things teammates use.
 export const FURNITURE = [
-  // meeting room: a long table, a screen on the back wall, plants and a lamp in the back corners
+  // meeting room: the long table, plants and a lamp in the back corners, pictures on the wall
   { kind: 'table', x: 4, y: 8, w: 7, h: 3, id: 'meeting_table' },
-  { kind: 'plant', x: 1, y: 4, w: 3, h: 3 }, { kind: 'plant', x: 11, y: 4, w: 3, h: 3 },
+  { kind: 'plant', x: 1, y: 4, w: 4, h: 4 }, { kind: 'plant', x: 12, y: 4, w: 2, h: 4 },
+  { kind: 'pictures', x: 5, y: 4, w: 6, h: 2 },
   { kind: 'screen', x: 5, y: 2, w: 5, h: 2 },
-  // lobby: the logo wall and a reception counter, a big plant on each side
+  // lobby: the logo wall, the reception counter (three rows deep, its glowing edge included), a big plant on each side
   { kind: 'logo', x: 20, y: 1, w: 8, h: 3, id: 'logo_wall' },
-  { kind: 'counter', x: 20, y: 6, w: 8, h: 2, id: 'reception' },
-  { kind: 'plant', x: 16, y: 5, w: 2, h: 2 }, { kind: 'plant', x: 30, y: 5, w: 2, h: 2 },
-  // lounge: an L sofa around a coffee table, armchairs, bookshelf, coffee bar, fish tank, plants
-  { kind: 'sofa', x: 36, y: 6, w: 6, h: 2, id: 'sofa' },
-  { kind: 'sofa', x: 42, y: 6, w: 2, h: 5 },
-  { kind: 'table', x: 38, y: 9, w: 3, h: 2, id: 'coffee_table' },
-  { kind: 'armchair', x: 35, y: 11, w: 2, h: 3 },
+  { kind: 'counter', x: 20, y: 6, w: 8, h: 3, id: 'reception' },
+  { kind: 'plant', x: 16, y: 4, w: 2, h: 4 }, { kind: 'plant', x: 30, y: 4, w: 2, h: 4 },
+  // lounge: pictures, an L sofa, a coffee table, a floor lamp, an armchair, a cat bed, the coffee bar, a hanging plant
+  { kind: 'pictures', x: 35, y: 4, w: 9, h: 2 },
+  { kind: 'sofa', x: 36, y: 6, w: 8, h: 2, id: 'sofa' },
+  { kind: 'sofa', x: 42, y: 8, w: 2, h: 4 },
+  { kind: 'table', x: 38, y: 9, w: 3, h: 3, id: 'coffee_table' },
   { kind: 'lamp', x: 34, y: 9, w: 2, h: 2 },
+  { kind: 'armchair', x: 35, y: 11, w: 3, h: 3 },
   { kind: 'catbed', x: 42, y: 12, w: 2, h: 2, id: 'cat_bed' },
+  { kind: 'bar', x: 45, y: 7, w: 2, h: 7, id: 'coffee_bar' },
+  { kind: 'plant', x: 45, y: 4, w: 2, h: 3 },
   { kind: 'shelf', x: 35, y: 1, w: 5, h: 3, id: 'bookshelf' },
-  { kind: 'bar', x: 45, y: 8, w: 1, h: 6, id: 'coffee_bar' },
   { kind: 'tank', x: 41, y: 1, w: 4, h: 3, id: 'fish_tank' },
-  { kind: 'plant', x: 45, y: 5, w: 1, h: 2 },
-  // workspace: plants and shelves along the walls, a printer, a whiteboard
-  { kind: 'plant', x: 1, y: 15, w: 2, h: 2 }, { kind: 'plant', x: 45, y: 15, w: 2, h: 2 },
-  { kind: 'plant', x: 1, y: 28, w: 2, h: 2 }, { kind: 'plant', x: 45, y: 28, w: 2, h: 2 },
-  { kind: 'printer', x: 1, y: 22, w: 2, h: 2, id: 'printer' },
-  { kind: 'shelf', x: 46, y: 21, w: 1, h: 4 },
+  // workspace: a plant in each corner, the printer, the binder shelf
+  { kind: 'plant', x: 1, y: 15, w: 2, h: 3 }, { kind: 'plant', x: 45, y: 15, w: 2, h: 3 },
+  { kind: 'plant', x: 1, y: 28, w: 2, h: 3 }, { kind: 'plant', x: 45, y: 28, w: 2, h: 3 },
+  { kind: 'printer', x: 1, y: 21, w: 2, h: 4, id: 'printer' },
+  { kind: 'shelf', x: 45, y: 20, w: 2, h: 6 },
 ];
 
 // Named places teammates can go to ("walk_to"). Each is a tile someone stands on.
 export const PLACES = {
-  lobby: { x: 24, y: 10 },
+  lobby: { x: 24, y: 11 },
   meeting_room: { x: 7, y: 12 },
-  lounge: { x: 39, y: 12 },
-  coffee_bar: { x: 44, y: 11 },
-  fish_tank: { x: 43, y: 5 },
-  bookshelf: { x: 37, y: 5 },
+  lounge: { x: 40, y: 13 },
+  coffee_bar: { x: 44, y: 10 },
+  fish_tank: { x: 44, y: 5 },
+  bookshelf: { x: 34, y: 6 },
   printer: { x: 3, y: 23 },
+  reception: { x: 24, y: 5 },
 };
 // Seats around the meeting table (a project's members gather here) and in the lounge.
 export const MEETING_SEATS = [{ x: 5, y: 7 }, { x: 7, y: 7 }, { x: 9, y: 7 }, { x: 3, y: 9 }, { x: 11, y: 9 }, { x: 5, y: 11 }, { x: 7, y: 11 }, { x: 9, y: 11 }];
-export const LOUNGE_SEATS = [{ x: 37, y: 8 }, { x: 39, y: 8 }, { x: 41, y: 8 }, { x: 41, y: 10 }, { x: 37, y: 12 }];
+export const LOUNGE_SEATS = [{ x: 37, y: 8 }, { x: 39, y: 8 }, { x: 41, y: 8 }, { x: 41, y: 10 }, { x: 38, y: 13 }];
 export const SPAWN = { x: 24, y: 12 };
+/** Where the VP (the assistant) waits for the CEO: behind the reception counter. */
+export const RECEPTION_POST = PLACES.reception;
+/** How the office is shown: the camera zoom, and how tall a character is in tiles (it fits the painted furniture). */
+export const VIEW = { zoom: 2.2, char_scale: 2.2 };
 
 /** The walk grid: one string per row, '.' = floor someone can stand on, '#' = wall or furniture (desks included). */
 export function walkGrid(desks = DESKS) {
@@ -118,6 +126,7 @@ export function officePlan({ agents = 0, seed = '' } = {}) {
     meeting: { table: FURNITURE.find((f) => f.id === 'meeting_table'), seats: MEETING_SEATS },
     lounge: { seats: LOUNGE_SEATS },
     logo: FURNITURE.find((f) => f.id === 'logo_wall'),
+    post: RECEPTION_POST, zoom: VIEW.zoom, char_scale: VIEW.char_scale,
     spawn: SPAWN, particles: 'none',
   };
 }

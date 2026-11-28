@@ -49,6 +49,13 @@ async function body(req) {
 const trim = (v, n) => (typeof v === 'string' ? v.trim().slice(0, n) : undefined);
 const withoutSecrets = (o) => JSON.parse(JSON.stringify(o ?? {}, (k, v) => (/^(api_key|key|token|secret)$/i.test(k) ? undefined : v)));
 
+/** The sprite sheets a company's map needs: the office paints its own floor and furniture, so it skips the village's sheets. */
+function officeAtlas(ctx) {
+  const atlas = atlasFor(ctx);
+  if (ctx.scenery().kind !== 'office' || !atlas?.sheets) return atlas;
+  return { ...atlas, sheets: atlas.sheets.filter((s) => !/^(world|buildings)\b/.test(String(s.image))) };
+}
+
 /** Everything the client needs to draw a company. */
 function companyView(ctx) {
   const working = new Set(listThreads(ctx).filter((t) => t.state === 'working' && isWorking(t.id)).map((t) => (t.kind === 'party' ? t.speaker : t.role)).filter(Boolean));
@@ -72,7 +79,7 @@ function companyView(ctx) {
     parties: listParties(ctx),
     scenery: ctx.scenery(),
     office: { brand: ctx.doc.brand?.colors ?? [], cells: deskCells() },
-    art: { scenery, creatures: k.default_art?.default_art?.creatures ?? {}, house_sprites: k.default_art?.default_art?.illustrated_houses ?? [], atlas: atlasFor(ctx), agent_avatars: (k.default_art?.default_art?.characters?.rows ?? []).filter((r) => r.for === 'agent').map((r) => r.id) },
+    art: { scenery, creatures: k.default_art?.default_art?.creatures ?? {}, house_sprites: k.default_art?.default_art?.illustrated_houses ?? [], atlas: officeAtlas(ctx), agent_avatars: (k.default_art?.default_art?.characters?.rows ?? []).filter((r) => r.for === 'agent').map((r) => r.id) },
   };
 }
 const companyChanged = (id) => emitTo(id)({ type: 'company' });
