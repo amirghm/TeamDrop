@@ -49,6 +49,11 @@ test('the office plan has the shape the map reads, and every usable thing has an
   assert.ok(plan.meeting.table && plan.meeting.seats.length >= 6 && plan.logo);
   // a meeting of k people takes k different seats around the table
   plan.meeting.layouts.forEach((seats, i) => { assert.equal(seats.length, i + 1); assert.equal(new Set(seats.map((p) => `${p.x},${p.y}`)).size, i + 1); seats.forEach((p) => assert.ok(MEETING_SEATS.includes(p))); });
+  // the sofa: each seat is standing room in front of the cushions, and the cushion overlay lies on the sofa's seat
+  const grid = walkGrid(deskSlots(1));
+  for (const st of plan.sofa.seats) assert.ok(grid[Math.floor(st.y)][Math.floor(st.x)] === '.', `sofa seat ${st.x},${st.y}`);
+  const sofa = FURNITURE.find((f) => f.id === 'sofa');
+  assert.ok(plan.sofa.overlay.y >= sofa.y && plan.sofa.overlay.y + plan.sofa.overlay.h <= sofa.y + sofa.h + 1, 'the overlay covers the sofa seat');
   // desks sit side by side from the left
   assert.deepEqual(deskSlots(3).map((d) => d.x), [4, 10, 16]);
   const interactions = loadPacks(packRoots(home)).byKind.game_commands.game_commands.interactions;

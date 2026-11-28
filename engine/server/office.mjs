@@ -93,6 +93,12 @@ export const MEETING_LAYOUTS = [[T2], [L, R], [L, T2, R], [T1, T3, B1, B3], [L, 
   .map((k) => k.map((i) => MEETING_SEATS[i]));
 export const LOUNGE_SEATS = [{ x: 37, y: 8 }, { x: 39, y: 8 }, { x: 41, y: 8 }, { x: 41, y: 10 }, { x: 38, y: 13 }];
 export const SPAWN = { x: 24, y: 12 };
+/**
+ * Where a teammate can sit on the lounge sofa (the long part), in tiles: the cushions' middles, at the front of the seat. The
+ * office draws the sofa's seat again over a sitter (`overlay`: from `y`, `h` tall, `w` wide around the seat), so the cushion
+ * hides their lower half: they sit in it.
+ */
+export const SOFA = { seats: [{ x: 37.2, y: 8.3 }, { x: 39.1, y: 8.3 }, { x: 40.8, y: 8.3 }], overlay: { y: 7.45, h: 0.95, w: 2 } };
 /** The reception counter as painted (its top and front, in tiles): drawn again over whoever stands behind it. */
 export const COUNTER_FRONT = { x: 20, y: 6.15, w: 8, h: 2.45 };
 /** Where the VP (the assistant) waits for the CEO: behind the reception counter. */
@@ -127,7 +133,7 @@ export function officePlan({ agents = 0, seed = '' } = {}) {
     plaza: PLACES.lobby, lobby: PLACES.lobby, places: PLACES,
     meeting: { table: FURNITURE.find((f) => f.id === 'meeting_table'), seats: MEETING_SEATS, layouts: MEETING_LAYOUTS },
     lounge: { seats: LOUNGE_SEATS },
-    logo: FURNITURE.find((f) => f.id === 'logo_wall'), counter_front: COUNTER_FRONT,
+    logo: FURNITURE.find((f) => f.id === 'logo_wall'), counter_front: COUNTER_FRONT, sofa: SOFA,
     post: RECEPTION_POST, zoom: VIEW.zoom, char_scale: VIEW.char_scale,
     spawn: SPAWN, particles: 'none',
   };

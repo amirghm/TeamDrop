@@ -7,23 +7,38 @@ export type Need = 'thirst' | 'energy' | 'fun' | 'social';
 export type Needs = Record<Need, number>;          // 0 (urgent) .. 100 (fine)
 
 /** How fast each need runs down, per second, while idle; working tires faster. */
-export const DECAY: Needs = { thirst: 0.55, energy: 0.3, fun: 0.45, social: 0.5 };
+export const DECAY: Needs = { thirst: 0.9, energy: 0.5, fun: 0.75, social: 0.7 };
 export const WORK_DECAY = 1.6;
 /** Below this a need sends its teammate off to see to it. */
-export const LOW = 45;
+export const LOW = 50;
 
-export type Activity = { id: string; need: Need; gain: number; partner?: boolean; steps: (pick: <T>(xs: T[]) => T, partner?: string) => any[] };
+/**
+ * `steps` is what the teammate does; `partner` activities need a free colleague: `theirs` is what the colleague does at
+ * the same time (a coffee talk: both walk to the coffee bar and say a few lines to each other). `also` is a second need it sees to.
+ */
+export type Activity = {
+  id: string; need: Need; gain: number; also?: Partial<Needs>; partner?: boolean;
+  steps: (pick: <T>(xs: T[]) => T, partner?: string) => any[];
+  theirs?: (pick: <T>(xs: T[]) => T) => any[];
+};
 
 const say = (text: string) => ({ do: 'say', text });
+// a short exchange at the coffee bar: [what the one who proposed says, what the other answers]
+const TALKS = [['Ready for the demo?', 'Almost, one more fix.'], ['That bug was nasty.', 'Fixed. Tests are green!'], ['Seen the new design?', 'Love it!'], ['Break time?', 'Always.'], ['Plans tonight?', 'Dinner with friends.'], ['How is your task going?', 'Better than expected!'], ['Coffee is on me.', 'You are the best ☕']];
+let talk: string[] = TALKS[0];
 export const ACTIVITIES: Activity[] = [
-  { id: 'coffee', need: 'thirst', gain: 75, steps: (p) => [{ do: 'interact', with: 'coffee_bar', anim: 'gaze', ms: 3200 }, say(p(['☕', 'Coffee time.', 'Ahh, fresh brew.', 'One more cup…']))] },
-  { id: 'mug', need: 'thirst', gain: 45, steps: () => [{ do: 'interact', with: 'coffee_table', anim: 'bow', ms: 2000 }] },
-  { id: 'sofa', need: 'energy', gain: 70, steps: (p) => [{ do: 'interact', with: 'sofa', anim: 'rest', ms: 6500 }, say(p(['…zzz', 'Five more minutes.', 'Recharged!']))] },
+  { id: 'coffee', need: 'thirst', gain: 75, steps: (p) => [{ do: 'interact', with: 'coffee_bar', anim: 'gaze', ms: 3200, fx: 'steam' }, say(p(['☕', 'Coffee time.', 'Ahh, fresh brew.', 'One more cup…']))] },
+  { id: 'mug', need: 'thirst', gain: 45, steps: () => [{ do: 'interact', with: 'coffee_table', anim: 'bow', ms: 2000, fx: 'steam' }] },
+  { id: 'coffee_talk', need: 'social', gain: 60, also: { thirst: 55 }, partner: true,
+    steps: (p) => { talk = p(TALKS); return [{ do: 'interact', with: 'coffee_bar', anim: 'gaze', ms: 3000, fx: 'steam' }, say(talk[0]), { do: 'wait', ms: 2200 }]; },
+    theirs: () => [{ do: 'wait', ms: 900 }, { do: 'interact', with: 'coffee_bar', anim: 'gaze', ms: 3000, fx: 'steam' }, say(talk[1]), { do: 'wait', ms: 1200 }] },
+  { id: 'sofa', need: 'energy', gain: 75, steps: (p) => [{ do: '_sit', ms: 8000 }, say(p(['Recharged!', 'Ahh, that was nice.', 'Back to it.'])), { do: '_stand' }] },
   { id: 'stretch', need: 'energy', gain: 30, steps: () => [{ do: 'emote', kind: 'bow' }, { do: 'emote', kind: 'cheer' }] },
-  { id: 'fish', need: 'fun', gain: 55, steps: (p) => [{ do: 'interact', with: 'fish_tank', anim: 'gaze', ms: 4000 }, say(p(['🐟', 'So calm.', 'That one is new!']))] },
+  { id: 'dance', need: 'fun', gain: 65, steps: (p) => [{ do: 'interact', with: 'coffee_table', anim: 'dance', ms: 5200, fx: 'music' }, say(p(['What a tune!', '🎶', 'Still got it.']))] },
+  { id: 'fish', need: 'fun', gain: 55, steps: (p) => [{ do: 'interact', with: 'fish_tank', anim: 'gaze', ms: 4200, fx: 'bubbles' }, say(p(['🐟', 'So calm.', 'That one is new!']))] },
   { id: 'books', need: 'fun', gain: 50, steps: () => [{ do: 'interact', with: 'bookshelf', anim: 'think', ms: 3800 }] },
   { id: 'cat', need: 'fun', gain: 45, steps: (p) => [{ do: 'interact', with: 'cat_bed', anim: 'sniff', ms: 2400 }, say(p(['Hi kitty!', 'Where is the cat?', 'Purr…']))] },
-  { id: 'printer', need: 'fun', gain: 20, steps: () => [{ do: 'interact', with: 'printer', anim: 'bow', ms: 2200 }] },
+  { id: 'print', need: 'fun', gain: 40, steps: (p) => [{ do: 'interact', with: 'printer', anim: 'bow', ms: 3200, fx: 'paper' }, say(p(['Printing…', 'Got my pages.', 'Warm off the press!']))] },
   { id: 'chat', need: 'social', gain: 65, partner: true, steps: (p, partner) => [{ do: 'walk_to', to: { kind: 'member', id: partner } }, say(p(CHAT)), { do: '_reply', who: partner, text: p(REPLY) }, { do: 'wait', ms: 1200 }] },
   { id: 'reception', need: 'social', gain: 40, steps: (p) => [{ do: 'interact', with: 'reception', anim: 'wave', ms: 2500 }, say(p(['Morning!', 'Any visitors today?', 'Hey there!']))] },
 ];
@@ -40,18 +55,22 @@ export function decay(needs: Needs, ms: number, working = false): Needs {
 }
 
 /**
- * What an idle teammate does next: the most urgent need below LOW, and an activity that sees to it (a chat only when a
- * colleague is free). Returns the activity's steps and applies its gain, or null to stay seated.
+ * What an idle teammate does next: the most urgent need below LOW, and an activity that sees to it (one with a colleague only
+ * when a colleague is free; not the one they did last, when there is another). Returns the steps (and the colleague's, for a
+ * shared activity) and applies the gains, or null to stay at the desk.
  */
-export function nextActivity(needs: Needs, { partners = [] as string[], rand = Math.random } = {}): { id: string; steps: any[] } | null {
+export function nextActivity(needs: Needs, { partners = [] as string[], rand = Math.random, last = '' } = {}): { id: string; steps: any[]; partner?: string; partnerSteps?: any[] } | null {
   const pick = <T,>(xs: T[]): T => xs[Math.floor(rand() * xs.length) % xs.length];
   const low = (Object.keys(needs) as Need[]).filter((n) => needs[n] < LOW).sort((a, b) => needs[a] - needs[b]);
   for (const need of low) {
-    const options = ACTIVITIES.filter((a) => a.need === need && (!a.partner || partners.length));
+    let options = ACTIVITIES.filter((a) => a.need === need && (!a.partner || partners.length));
+    if (options.length > 1) options = options.filter((a) => a.id !== last);
     if (!options.length) continue;
     const a = pick(options), partner = a.partner ? pick(partners) : undefined;
     needs[need] = Math.min(100, needs[need] + a.gain);
-    return { id: a.id, steps: a.steps(pick, partner) };
+    for (const [n, g] of Object.entries(a.also ?? {}) as [Need, number][]) needs[n] = Math.min(100, needs[n] + g);
+    const steps = a.steps(pick, partner);
+    return { id: a.id, steps, ...(partner && a.theirs ? { partner, partnerSteps: a.theirs(pick) } : {}), ...(partner && !a.theirs ? { partner } : {}) };
   }
   return null;
 }

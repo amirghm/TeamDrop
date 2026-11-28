@@ -118,3 +118,28 @@ process.stdin.once('data', (d) => { if (String(d).trim() === 'good-code') { requ
   assert.equal(claudeLoginState().ok, true);
   assert.equal((await claudeAuthStatus({ bin })).loggedIn, true);
 });
+
+test('a coffee talk sends both teammates to the coffee bar with lines that answer each other; a break is never the one just done', () => {
+  const needs = () => ({ thirst: 90, energy: 90, fun: 90, social: 5 });
+  // rand picks the first option: coffee_talk among coffee_talk / chat / reception when a colleague is free
+  const talk = nextActivity(needs(), { partners: ['stella'], rand: () => 0, last: '' });
+  assert.equal(talk.id, 'coffee_talk');
+  assert.equal(talk.partner, 'stella');
+  for (const steps of [talk.steps, talk.partnerSteps]) assert.ok(steps.some((s) => s.do === 'interact' && s.with === 'coffee_bar'), 'both go to the coffee bar');
+  const said = (steps) => steps.find((s) => s.do === 'say')?.text;
+  assert.ok(said(talk.steps) && said(talk.partnerSteps) && said(talk.steps) !== said(talk.partnerSteps), 'a question and an answer');
+  assert.equal(talk.partnerSteps[0].do, 'wait', 'the colleague follows a moment later, so the answer comes after the question');
+  // both see to a second need: the talk also covers a coffee
+  const n = { thirst: 30, energy: 90, fun: 90, social: 10 };
+  nextActivity(n, { partners: ['x'], rand: () => 0 });
+  assert.ok(n.social > 50 && n.thirst > 50, 'the talk covers a coffee too');
+  // the sofa: sit, then stand up again
+  const tired = { thirst: 90, energy: 5, fun: 90, social: 90 };
+  const sofa = nextActivity(tired, { rand: () => 0, last: 'stretch' });
+  assert.equal(sofa.id, 'sofa'); assert.equal(sofa.steps[0].do, '_sit'); assert.equal(sofa.steps[sofa.steps.length - 1].do, '_stand');
+  // not the same twice, while there is another
+  const again = nextActivity({ thirst: 90, energy: 5, fun: 90, social: 90 }, { rand: () => 0, last: 'sofa' });
+  assert.equal(again.id, 'stretch');
+  const ids = new Set(ACTIVITIES.map((a) => a.id));
+  for (const id of ['coffee', 'sofa', 'dance', 'fish', 'print', 'coffee_talk']) assert.ok(ids.has(id), id);
+});
