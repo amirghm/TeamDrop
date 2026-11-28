@@ -76,7 +76,7 @@ test('the office art is served per company, graded toward its brand and cached',
   assert.equal(deskCells().length, 8, 'eight desk sprites');
   const cat = decodePng(fs.readFileSync(new URL('../packs/core/art/office/cat.png', import.meta.url)));
   assert.deepEqual([cat.width / cat.height, cat.height], [24, 128], 'the cat: 20 walking frames (5 directions) and 4 idle poses');
-  assert.ok(officePlan({ agents: 1 }).counter_front, 'the counter is drawn again over the VP behind it');
+  assert.ok(officePlan({ agents: 1 }).counter_front, 'the counter is drawn again over the secretary behind it');
   const plain = officeArt('office', []), graded = officeArt('office', ['#1c71ef', '#ffc043'], { home });
   assert.ok(plain && graded && !plain.equals(graded), 'a brand changes the office');
   assert.ok(fs.readdirSync(`${home}/cache/office`).length >= 1, 'cached');

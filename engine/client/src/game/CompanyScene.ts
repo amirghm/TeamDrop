@@ -23,7 +23,7 @@ const ZOOM = 3;
 const CEO_SPEED = 92;           // world pixels per second the CEO walks
 
 type Mode = 'home' | 'summoned' | 'gather' | 'task';
-type Npc = { homing?: boolean; askFrom?: Mode; mode: Mode; target: { x: number; y: number } | null; rest: number; slot: number; look: string; id: string; sprite: Phaser.GameObjects.Sprite; label: Phaser.GameObjects.Text; mark?: Phaser.GameObjects.Text; building: Phaser.GameObjects.Container; built: boolean; sign: Phaser.GameObjects.Text; home: { x: number; y: number }; data: any; frame: number; dir: Direction; lastX: number; lastY: number; working: boolean; queue?: any[]; wait?: number; base?: Mode; autoHome?: boolean; needs: Needs; seated?: boolean; idleErrand?: boolean; lift?: number; seat?: Pt; sofa?: number; lastActivity?: string; stuckT?: number; chk?: Pt; chkT?: number; ghostUntil?: number; sideUntil?: number; sideVec?: Pt };
+type Npc = { homing?: boolean; askFrom?: Mode; mode: Mode; target: { x: number; y: number } | null; rest: number; slot: number; look: string; id: string; sprite: Phaser.GameObjects.Sprite; label: Phaser.GameObjects.Text; mark?: Phaser.GameObjects.Text; building: Phaser.GameObjects.Container; built: boolean; sign: Phaser.GameObjects.Text; home: { x: number; y: number }; data: any; frame: number; dir: Direction; lastX: number; lastY: number; working: boolean; queue?: any[]; wait?: number; base?: Mode; autoHome?: boolean; needs: Needs; seated?: boolean; idleErrand?: boolean; lift?: number; seat?: Pt; sofa?: number; lastActivity?: string; lookUntil?: number; lookDir?: Direction; greetAt?: number; stuckT?: number; chk?: Pt; chkT?: number; ghostUntil?: number; sideUntil?: number; sideVec?: Pt };
 
 export class CompanyScene extends Phaser.Scene {
   company: any;
@@ -50,14 +50,14 @@ export class CompanyScene extends Phaser.Scene {
   walkT = 0;
   /** How much bigger than one tile the characters are drawn (scenery.yaml > characters.scale); the sprite art leaves margin inside its cell. */
   get charScale(): number { return Number(this.plan?.char_scale) || Number(this.company?.art?.scenery?.characters?.scale) || 1; }
-  /** The office: where the VP waits for the CEO (behind the reception counter), in world pixels. */
+  /** The office: where the secretary waits for the CEO (behind the reception counter), in world pixels. */
   get post(): Pt | null { const p = this.plan?.post; return p ? { x: p.x * T + 8, y: p.y * T + 12 } : null; }
   /** How far apart people stand and how near counts as "by the CEO": the spacing was made for tile-sized characters. */
   get space(): number { return Math.max(1, 1 + (this.charScale - 1) * 0.75); }
   walkTo: { x: number; y: number } | null = null;
   /** The CEO's clicked walk: the route's turns still to reach, and how long the CEO has been stuck on the way. */
   walkPath: Pt[] = []; walkStuck = 0; playerNav?: NavigationGrid;
-  /** The VP walks routes like a teammate (moveMember), through this stand-in. */
+  /** The secretary walks routes like a teammate (moveMember), through this stand-in. */
   helperWalker: { id: string; sprite: Phaser.GameObjects.Sprite; target: Pt | null } | null = null; helperRetry = 0;
   /** What the assistant is doing on a command (it leaves the CEO's side for it), and whether it is hurrying back. */
   helperTask: { queue: any[]; target: Pt | null; wait: number } | null = null; helperReturn = false;
@@ -69,7 +69,7 @@ export class CompanyScene extends Phaser.Scene {
   barriers = new SolidIndex(T);      // the same solids the CEO bumps into, for the team's walking and route search
   companionDir: Direction = 'down';
   helperShadow?: Phaser.GameObjects.Ellipse; helperLastX = 0; helperLean = 0; helperBobT = 0; followersKey = '';
-  /** The VP's own small life at the reception: when it next does something, and when it last greeted the CEO. */
+  /** The secretary's own small life at the reception: when it next does something, and when it last greeted the CEO. */
   vpRest = 4000; vpGreeted = false;
   /** What each teammate's monitors show (screens.ts): the live turn, the page they browse, and the desk's screen canvases. */
   deskScreens = new Map<string, { steps: any[]; working: boolean; feed?: ScreenFeed; dirty: boolean; browser: BrowserView; slots: Array<{ tex: Phaser.Textures.CanvasTexture; img: Phaser.GameObjects.Image }> }>();
@@ -111,7 +111,7 @@ export class CompanyScene extends Phaser.Scene {
     const { groundScale } = office ? { groundScale: 1 } : makeWorldArt(this, plan, this.company.art);
     const comp = companionOf(this.company);
     this.companionId = comp?.id ?? 'companion';
-    this.companionForm = office ? 'person' : comp?.look?.form ?? 'person';     // in the office the VP is a colleague on foot
+    this.companionForm = office ? 'person' : comp?.look?.form ?? 'person';     // in the office the secretary is a colleague on foot
     this.companionLook = JSON.stringify(comp?.look ?? null);
     makeMember(this, 'companion', this.companionId);
     makeMember(this, 'cat', 'cat');
@@ -350,7 +350,7 @@ export class CompanyScene extends Phaser.Scene {
       for (const k of ['office-bg', 'office-desks', 'office-chairs']) if (this.textures.exists(k)) this.textures.remove(k);
       this.textures.addImage('office-bg', bg);
       this.add.image(0, 0, 'office-bg').setOrigin(0).setDisplaySize(plan.w * T, plan.h * T).setDepth(0);
-      // the reception counter again, on top, sorted by its front edge: the VP standing behind it is hidden from the waist down
+      // the reception counter again, on top, sorted by its front edge: the secretary standing behind it is hidden from the waist down
       const f = plan.counter_front, px = bg.width / (plan.w * T);
       if (f) {
         this.textures.get('office-bg').add('counter-front', 0, f.x * T * px, f.y * T * px, f.w * T * px, f.h * T * px);
@@ -683,12 +683,23 @@ export class CompanyScene extends Phaser.Scene {
     if (n.target && Math.hypot(n.target.x - route.target.x, n.target.y - route.target.y) <= 1) n.target = null;
     this.routes.delete(n.id);
   }
-  /** Is someone (a teammate, the CEO or the VP, not `selfId`) standing on this point? */
+  /** Standing at the desk with nothing to do: look around, stretch, sip the coffee, or take a few steps and come back. */
+  idleMicro(n: Npc) {
+    const pick = <X,>(xs: X[]) => xs[Math.floor(Math.random() * xs.length)], roll = Math.random();
+    if (roll < 0.32) { n.lookDir = pick<Direction>(['left', 'right', 'down_left', 'down_right', 'up_left', 'up_right']); n.lookUntil = this.walkT + 1600 + Math.random() * 1600; }
+    else if (roll < 0.5) this.react(n.id, { anim: pick(['bow', 'shrug', 'think']), ms: 1300 });
+    else if (roll < 0.64) this.react(n.id, { anim: 'gaze', ms: 1800, particles: 'steam' });      // a sip from the mug
+    else for (let k = 0; k < 6; k++) {                                                          // a few steps around the desk
+      const x = n.home.x + (Math.random() - 0.5) * 48, y = n.home.y + Math.random() * 14;
+      if (this.walkable(x, y) && !this.onChair(x, y)) { n.target = { x, y }; break; }
+    }
+  }
+  /** Is someone (a teammate, the CEO or the secretary, not `selfId`) standing on this point? */
   personAt(p: Pt, selfId: string) {
     const R = 11 * this.space, near = (x: number, y: number) => Math.hypot(x - p.x, (y - p.y) * 1.8) < R;
     for (const o of this.npcs.values()) if (o.id !== selfId && o.sprite.visible !== false && near(o.sprite.x, o.sprite.y)) return true;
     if (this.player && near(this.player.x, this.player.y)) return true;
-    return !selfId.startsWith('vp:') && this.companionForm !== 'creature' && !!this.helper && near(this.helper.x, this.helper.y);
+    return !selfId.startsWith('sec:') && this.companionForm !== 'creature' && !!this.helper && near(this.helper.x, this.helper.y);
   }
   /** Round-robin searches keep a crowded following crew from blocking animation or starving one member. */
   planRoutes(nodes = 1024, milliseconds = 2) {
@@ -832,7 +843,7 @@ export class CompanyScene extends Phaser.Scene {
       if (n.mode !== 'task') return;
       // after a while away from home, a short pause and the walk back, before the usual pottering
       if (n.base === 'home' && !n.autoHome && Phaser.Math.Distance.Between(n.sprite.x, n.sprite.y, n.home.x, n.home.y) > 40) { n.autoHome = true; n.queue = [{ do: 'wait', ms: 2500 }, { do: 'go_home' }]; return; }
-      n.mode = n.base ?? 'home'; n.base = undefined; n.autoHome = false; n.idleErrand = false; n.rest = 7000 + Math.random() * 8000;     // a while at the desk before the next break
+      n.mode = n.base ?? 'home'; n.base = undefined; n.autoHome = false; n.idleErrand = false; n.rest = 3500 + Math.random() * 3500;     // a short while at the desk before the next break
       return;
     }
     const r = this.beginStep(n.id, step, { x: n.sprite.x, y: n.sprite.y });
@@ -880,9 +891,9 @@ export class CompanyScene extends Phaser.Scene {
     let r = search.next(); while (!r.done) r = search.next();
     this.walkPath = r.value ?? [goal]; this.walkStuck = 0; this.walkTo = goal;
   }
-  /** The VP on foot: a teammate's routes and pace toward `to`. Returns whether it is walking. */
+  /** The secretary on foot: a teammate's routes and pace toward `to`. Returns whether it is walking. */
   walkHelper(to: Pt, dist: number, errand: boolean, dt: number): boolean {
-    const w = this.helperWalker ??= { id: `vp:${this.companionId}`, sprite: this.helper, target: null };
+    const w = this.helperWalker ??= { id: `sec:${this.companionId}`, sprite: this.helper, target: null };
     if (dist <= 2) { w.target = null; if (this.helperReturn) this.helperReturn = false; return false; }
     if (this.helperRetry > 0) { this.helperRetry -= dt; return false; }
     if (!w.target || Math.hypot(w.target.x - to.x, w.target.y - to.y) > 4) w.target = { ...to };
@@ -891,7 +902,7 @@ export class CompanyScene extends Phaser.Scene {
     const mx = this.helper.x - before.x, my = this.helper.y - before.y, moved = Math.hypot(mx, my) > 0.01;
     if (moved) this.companionDir = movementDirection(mx, my, this.companionDir);
     if (!w.target && Math.hypot(to.x - this.helper.x, to.y - this.helper.y) > 2 && !this.routeJobs.has(w.id)) {
-      // no way there: skip the errand's walk (the next step runs where the VP stands), or try the post again in a moment
+      // no way there: skip the errand's walk (the next step runs where the secretary stands), or try the post again in a moment
       if (errand && this.helperTask) this.helperTask.target = null; else this.helperRetry = 1500;
     }
     return moved;
@@ -952,7 +963,7 @@ export class CompanyScene extends Phaser.Scene {
   }
 
   /**
-   * The VP at the reception, between commands: it faces the lobby, greets the CEO who walks up, and now and then looks
+   * The secretary at the reception, between commands: it faces the lobby, greets the CEO who walks up, and now and then looks
    * around, sips a coffee, reads through papers or walks along the counter and back.
    */
   tickReception(dt: number) {
@@ -1236,7 +1247,7 @@ export class CompanyScene extends Phaser.Scene {
     if (floating) this.animateHelper(dt, following);
     else {
       this.helper.setTexture(`companion-${this.companionDir}-${following ? walkFrame(this.walkT, 140) : IDLE_FRAME}`).setDepth(this.helper.y);
-      // behind the reception counter the VP stands right at it: drawn lower, so the counter's front hides its legs
+      // behind the reception counter the secretary stands right at it: drawn lower, so the counter's front hides its legs
       const f = this.plan.counter_front, behind = f && post && this.helper.x > f.x * T && this.helper.x < (f.x + f.w) * T && this.helper.y < f.y * T && this.helper.y > post.y - 10;
       this.helper.setOrigin(0.5, behind ? 1 - 15 / Math.max(1, this.helper.displayHeight) : 1);
     }
@@ -1252,6 +1263,12 @@ export class CompanyScene extends Phaser.Scene {
       const atSeat = !!n.seat && Math.hypot(n.sprite.x - n.seat.x, n.sprite.y - n.seat.y) < 1.5;
       const busy = n.mode === 'home' && dp < 30 * sp && !n.homing && !atDesk && !atSeat;   // standing by the CEO, unless sent home
       decay(n.needs, dt, n.working);
+      // the CEO comes by their desk: a wave and a greeting, now and then
+      if (office && n.mode === 'home' && atDesk && !n.working && dp < 55 * sp && (n.greetAt ?? 0) < this.walkT) {
+        n.greetAt = this.walkT + 30000 + Math.random() * 20000;
+        this.react(n.id, { anim: 'wave', ms: 1200 });
+        this.balloon(n.id, ['Hi boss!', 'Morning!', 'Need me?', 'Hey there 👋'][Math.floor(Math.random() * 4)], 1800);
+      }
       if (n.queue?.length || n.mode === 'task') this.tickTask(n, dt);
       if (n.mode === 'summoned' && (dp > 40 * sp || justStopped)) n.target = this.spotFor(n);
       // at the meeting: back to the seat if something moved them off it (a route that failed, a push)
@@ -1275,7 +1292,7 @@ export class CompanyScene extends Phaser.Scene {
               // a shared activity (coffee talk): the colleague goes along
               const mate = next.partner && next.partnerSteps ? this.npcs.get(next.partner) : null;
               if (mate) { this.runCommands(mate.id, next.partnerSteps!); mate.idleErrand = true; mate.needs.social = Math.min(100, mate.needs.social + 55); mate.needs.thirst = Math.min(100, mate.needs.thirst + 55); }
-            }
+            } else { n.rest = 2500 + Math.random() * 3000; this.idleMicro(n); }      // nothing needed: a small thing to do while waiting, not a statue
           }
         }
       }
@@ -1313,7 +1330,7 @@ export class CompanyScene extends Phaser.Scene {
       n.seated = office && n.mode === 'home' && !n.target && !walking && atSeat;
       if (onSofa) n.dir = 'down';                     // resting by the sofa: standing in front of it, facing us (the sofa behind them)
       else if (n.seated) n.dir = 'up';
-      else if (office && atDesk && !walking && dp >= 30 * sp && n.mode === 'home') n.dir = 'down';
+      else if (office && atDesk && !walking && dp >= 30 * sp && n.mode === 'home') n.dir = (n.lookUntil ?? 0) > this.walkT && n.lookDir ? n.lookDir : 'down';
       const f = n.seated ? (n.working ? walkFrame(this.walkT, 230) : IDLE_FRAME) : n.working || walking ? walkFrame(this.walkT, 140) : IDLE_FRAME;
       n.frame = f; n.sprite.setTexture(`npc-${n.id}-${n.dir}-${f}`).setDepth(n.sprite.y);
       // seated: drawn a little up on the chair; typing: the head nods a little with the keys

@@ -70,7 +70,7 @@ export function MemberSettings({ id }: { id: string }) {
   return (
     <div className="modal-bg" onPointerDown={(e) => e.stopPropagation()} onClick={close}>
       <div className="modal panel member-settings" onPointerDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()}>
-        <header className="row between"><h2><bdi>{f.name}</bdi> <small>{c.role === 'companion' ? (c.job || 'VP') : 'agent'}</small></h2><IconButton icon="close" title="Close" onClick={close} /></header>
+        <header className="row between"><h2><bdi>{f.name}</bdi> <small>{c.role === 'companion' ? (c.job || 'Secretary') : 'agent'}</small></h2><IconButton icon="close" title="Close" onClick={close} /></header>
         <div className="cs-grid">
           <div className="cs-preview">
             <Portrait role={id} avatar={c.role === 'agent' ? f.avatar : undefined} size={96} />

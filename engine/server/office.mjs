@@ -97,7 +97,7 @@ export const SPAWN = { x: 24, y: 12 };
 export const SOFA = { seats: [{ x: 36.9, y: 8.8 }, { x: 39.1, y: 8.8 }, { x: 41.3, y: 8.8 }] };
 /** The reception counter as painted (its top and front, in tiles): drawn again over whoever stands behind it. */
 export const COUNTER_FRONT = { x: 20, y: 6.15, w: 8, h: 2.45 };
-/** Where the VP (the assistant) waits for the CEO: behind the reception counter. */
+/** Where the secretary (the assistant) waits for the CEO: behind the reception counter. */
 export const RECEPTION_POST = PLACES.reception;
 /** How the office is shown: the camera zoom, and how tall a character is in tiles (it fits the painted furniture). */
 export const VIEW = { zoom: 2.2, char_scale: 2.2 };

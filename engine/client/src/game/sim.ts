@@ -7,7 +7,7 @@ export type Need = 'thirst' | 'energy' | 'fun' | 'social';
 export type Needs = Record<Need, number>;          // 0 (urgent) .. 100 (fine)
 
 /** How fast each need runs down, per second, while idle; working tires faster. */
-export const DECAY: Needs = { thirst: 0.28, energy: 0.16, fun: 0.24, social: 0.2 };
+export const DECAY: Needs = { thirst: 0.42, energy: 0.24, fun: 0.36, social: 0.3 };
 export const WORK_DECAY = 1.6;
 /** Below this a need sends its teammate off to see to it. */
 export const LOW = 50;

@@ -29,7 +29,7 @@ characters:
   # agent is the same kind of character, each row is just another face).
   rows:
     - { id: ceo,      for: ceo,      note: "the player: always the first row" }
-    - { id: companion,    for: companion,    note: "the VP / Chief of Staff: a human executive who walks with the CEO" }
+    - { id: companion,    for: companion,    note: "the secretary: the CEO's right hand, who waits at the reception" }
     - { id: agent_1,       for: agent }
     - { id: agent_2,       for: agent }
     - { id: agent_3,       for: agent }
