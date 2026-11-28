@@ -21,7 +21,7 @@ const stub = stubModule(`
   let building;
   export const setBuilding = value => { building = value; };
   export const makeBuilding = () => building, makeMember = () => {}, makePillar = () => {}, makePoses = () => new Set(), makeWorldArt = () => {};
-  export const companionOf = () => {}, generatedRevision = () => {}, movementDirection = () => {}, officeImage = async () => {};
+  export const companionOf = () => {}, generatedRevision = () => {}, movementDirection = () => {}, officeImage = async () => {}, companyLogo = async () => null;
 `);
 const { setBuilding } = await import(stub);
 const { CompanyScene } = await clientModule('engine/client/src/game/CompanyScene.ts', {

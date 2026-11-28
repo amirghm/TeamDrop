@@ -13,7 +13,7 @@ import { clearWalk, NavigationGrid, type RouteSearch } from './navigation';
 import { SolidIndex } from './solids';
 import { companionPosition } from './companion-position';
 import { BODY_FONT } from '../theme';
-import { officeImage } from '../api';
+import { officeImage, companyLogo } from '../api';
 const bodyFont = () => BODY_FONT;
 
 const T = 16;                 // tile size in texture pixels
@@ -271,18 +271,51 @@ export class CompanyScene extends Phaser.Scene {
       this.setMapLabel(sign, this.company.theme.buildings?.party_hall ?? 'Meeting Room');
       sign.on('pointerdown', (p: Phaser.Input.Pointer) => { if (!this.isOnCanvas(p)) return; play('ui.open'); emit('parties'); });
     }
-    const logo = plan.logo;
-    if (logo) {
-      // the company's name (and slogan) on the lobby's wall panel, in its main brand color
-      const brand = this.company.office?.brand?.[0] ?? pal.ink ?? '#1b1622', w = logo.w * T - 10;
-      const name = this.add.text((logo.x + logo.w / 2) * T, (logo.y + logo.h * 0.42) * T, this.company.company.name, { fontFamily: bodyFont(), fontSize: '13px', fontStyle: 'bold', color: brand, resolution: 4, align: 'center' }).setOrigin(0.5).setDepth(3);
-      if (name.width > w) name.setScale(w / name.width);
-      const slogan = this.company.company.slogan;
-      if (slogan) {
-        const s = this.add.text((logo.x + logo.w / 2) * T, (logo.y + logo.h * 0.78) * T, slogan, { fontFamily: bodyFont(), fontSize: '6px', color: '#5b5560', resolution: 6, align: 'center' }).setOrigin(0.5).setDepth(3);
-        if (s.width > w) s.setScale(w / s.width);
-      }
+    if (plan.logo) this.buildLogoWall(plan);
+  }
+  /**
+   * The lobby's wall panel: the company's logo (from its website; its initial on a brand-colored badge until it arrives,
+   * or when it has none), its name in the main brand color and its slogan; the website on the front of the reception counter.
+   */
+  buildLogoWall(plan: any) {
+    const logo = plan.logo, c = this.company.company, pal = this.company.theme.palette ?? {};
+    const brand = this.company.office?.brand?.[0] ?? pal.ink ?? '#1b1622';
+    // the painted panel's white board (the plan's block covers its frame too)
+    const left = logo.x * T + 3, top = logo.y * T + 1, right = (logo.x + logo.w) * T - 3, bottom = (logo.y + logo.h) * T - 1, mid = (top + bottom) / 2;
+    const badge = Math.min(34, bottom - top - 10), bx = left + 5 + badge / 2;
+    const tint = Phaser.Display.Color.HexStringToColor(brand).color;
+    const plate = this.add.graphics().setDepth(3);
+    plate.fillStyle(tint, 1).fillRoundedRect(bx - badge / 2, mid - badge / 2, badge, badge, 5);
+    const initial = this.add.text(bx, mid, (c.name || '?').trim().charAt(0).toUpperCase(), { fontFamily: bodyFont(), fontSize: '20px', fontStyle: 'bold', color: '#ffffff', resolution: 4 }).setOrigin(0.5).setDepth(4);
+    // the name and slogan beside the badge
+    const tx = bx + badge / 2 + 6, w = right - 4 - tx;
+    const name = this.add.text(tx, mid - 2, c.name, { fontFamily: bodyFont(), fontSize: '13px', fontStyle: 'bold', color: brand, resolution: 4 }).setOrigin(0, 1).setDepth(3);
+    if (name.width > w) name.setScale(w / name.width);
+    if (c.slogan) {
+      const s = this.add.text(tx, mid + 1, c.slogan, { fontFamily: bodyFont(), fontSize: '6px', color: '#5b5560', resolution: 6, wordWrap: { width: w }, maxLines: 2 }).setOrigin(0, 0).setDepth(3);
+      if (s.height > bottom - 3 - (mid + 1)) s.setScale((bottom - 3 - (mid + 1)) / s.height);
     }
+    // the website on the counter's front
+    const k = plan.counter, counter = k ? { x: (k.x + k.w / 2) * T, y: (k.y + 1.95) * T, w: k.w * T - 28 } : null;      // its front face, under the top
+    if (counter && c.website) {
+      let host = String(c.website); try { host = new URL(host).hostname; } catch { /* shown as it was entered */ }
+      host = host.replace(/^www\./, '');
+      const site = this.add.text(counter.x, counter.y, host, { fontFamily: bodyFont(), fontSize: '6px', fontStyle: 'bold', color: brand, resolution: 6 }).setOrigin(0.5).setDepth(3).setAlpha(0.85);
+      if (site.width > counter.w) site.setScale(counter.w / site.width);
+    }
+    // the real logo, when the website has one: it takes the badge's place
+    void companyLogo(c.id).then(async (blob) => {
+      if (!blob || !this.sys?.isActive?.()) return;
+      const url = URL.createObjectURL(blob), img = new Image(); img.src = url;
+      try { await img.decode(); } catch { return; } finally { URL.revokeObjectURL(url); }
+      if (!this.sys?.isActive?.()) return;
+      if (this.textures.exists('company-logo')) this.textures.remove('company-logo');
+      this.textures.addImage('company-logo', img);
+      const k = badge / Math.max(img.width, img.height);
+      plate.clear().fillStyle(0xffffff, 1).fillRoundedRect(bx - badge / 2, mid - badge / 2, badge, badge, 5);
+      initial.destroy();
+      this.add.image(bx, mid, 'company-logo').setScale(k).setDepth(4);
+    });
   }
   /** The painted office and the desk sprites, graded toward the brand by the server. They arrive after the scene starts. */
   async loadOfficeArt(plan: any) {

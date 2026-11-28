@@ -11,7 +11,7 @@ import { HOME, allPacks, listCompanies, companyCtx, saveCompany, createCompany, 
 import { atlasFor, sheetImage } from './art.mjs';
 import { readSite } from './site.mjs';
 import { designCompany } from './designer.mjs';
-import { officeArt, deskCells } from './office-art.mjs';
+import { officeArt, deskCells, companyLogo } from './office-art.mjs';
 import { listThreads, createThread, deleteThread, getThread, updateThread, readEvents, appendEvent, accessMessage } from './threads.mjs';
 import { runTurn, stopTurn, stopAllTurns, activeTurnCount, brainOf, isWorking, requestAccess, openSignoffs } from './agents/runner.mjs';
 import { openShared } from './party-files.mjs';
@@ -136,6 +136,7 @@ route('POST', '/api/companies', async ({ req }) => {
   const ctx = companyCtx(id, { fresh: true });
   // grade the office art for the brand now, so it is ready (cached) by the time the office opens
   setImmediate(() => { for (const a of ['office', 'desks']) { try { officeArt(a, ctx.doc.brand?.colors ?? [], { home: HOME }); } catch { /* graded on first view instead */ } } });
+  if (ctx.doc.brand?.logo) companyLogo(ctx.doc.brand.logo, { home: HOME }).catch(() => {});   // and fetch its logo
   for (const x of starters) { try { saveParty(ctx, x, null, { starter: true }); } catch { /* a starter that no longer fits the team is skipped */ } }
   return { id };
 });
@@ -146,6 +147,13 @@ route('GET', '/api/companies/:id/office/:asset', ({ p, res }) => {
   if (!png) fail('unknown office art', 404);
   res.writeHead(200, { 'content-type': 'image/png', 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff' });
   res.end(png);
+});
+// the company's logo from its website (cached; 404 when it has none), for the lobby's wall
+route('GET', '/api/companies/:id/logo', async ({ p, res }) => {
+  const ctx = W(p), logo = await companyLogo(ctx.doc.brand?.logo, { home: HOME });
+  if (!logo) fail('no logo', 404);
+  res.writeHead(200, { 'content-type': logo.mime, 'cache-control': 'private, max-age=3600', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'" });
+  res.end(logo.bytes);
 });
 route('PUT', '/api/companies/:id', async ({ p, req }) => {
   const b = await body(req), ctx = W(p), profile = cleanProfile(b);

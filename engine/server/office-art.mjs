@@ -43,3 +43,24 @@ export function officeArt(asset, colors = [], { home } = {}) {
 export function deskCells() {
   try { return JSON.parse(fs.readFileSync(path.join(ART_DIR, 'desks.json'), 'utf8')).cells ?? []; } catch { return []; }
 }
+
+/**
+ * The company's logo (the website's icon or og:logo, `brand.logo`), fetched once through the site reader's guard (public
+ * addresses only, images only, size-capped) and cached on disk, so the office can draw it on the lobby's wall.
+ * Returns { mime, bytes } or null. A logo that cannot be had is remembered for an hour, so a dead link is not fetched on every view.
+ */
+export async function companyLogo(url, { home, allowPrivate = false } = {}) {
+  if (!url || !home) return null;
+  const dir = path.join(home, 'cache', 'logo'), key = crypto.createHash('sha1').update(String(url)).digest('hex').slice(0, 16);
+  const EXT = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif' };
+  for (const [mime, ext] of Object.entries(EXT)) { const f = path.join(dir, `${key}.${ext}`); if (fs.existsSync(f)) return { mime, bytes: fs.readFileSync(f) }; }
+  const none = path.join(dir, `${key}.none`);
+  if (fs.existsSync(none) && Date.now() - fs.statSync(none).mtimeMs < 3600_000) return null;
+  const { fetchImage } = await import('./site.mjs');
+  const img = await fetchImage(url, { allowPrivate, maxBytes: 1_000_000 });
+  fs.mkdirSync(dir, { recursive: true });
+  if (!img) { fs.writeFileSync(none, ''); return null; }
+  const bytes = Buffer.from(img.data, 'base64');
+  fs.writeFileSync(path.join(dir, `${key}.${EXT[img.mime]}`), bytes);
+  return { mime: img.mime, bytes };
+}

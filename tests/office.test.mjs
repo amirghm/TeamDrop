@@ -7,7 +7,7 @@ import { home } from './helpers/company.mjs';
 
 const { deskSlots, officePlan, walkGrid, W, H, MAX_DESKS, FURNITURE, WALLS, AREAS, MEETING_SEATS, LOUNGE_SEATS, PLACES, SPAWN } = await import('../engine/server/office.mjs');
 const { gradeImage, rgbToOklab } = await import('../engine/server/grade.mjs');
-const { officeArt, deskCells } = await import('../engine/server/office-art.mjs');
+const { officeArt, deskCells, companyLogo } = await import('../engine/server/office-art.mjs');
 const { decodePng } = await import('../tools/lib/pngcodec.mjs');
 const { loadPacks, packRoots } = await import('../tools/lib/packs.mjs');
 
@@ -84,4 +84,27 @@ test('the office art is served per company, graded toward its brand and cached',
   const view = (await call('GET', `${c.root}/company`)).data;
   assert.equal(view.scenery.kind, 'office');
   assert.deepEqual(view.office.brand, ['#1c71ef']);
+});
+
+test('the company logo: fetched from the website once, cached, and never from a private address on the live route', async (t) => {
+  const http = await import('node:http'), os = await import('node:os'), path = await import('node:path');
+  const { encodePng } = await import('../tools/lib/pngcodec.mjs'), png = encodePng({ width: 4, height: 4, data: Buffer.alloc(64, 200) });
+  let hits = 0;
+  const site = http.createServer((req, res) => { hits++; if (req.url === '/icon.png') { res.writeHead(200, { 'content-type': 'image/png' }); res.end(png); } else { res.writeHead(404); res.end(); } });
+  await new Promise((r) => site.listen(0, '127.0.0.1', r)); t.after(() => site.close());
+  const base = `http://127.0.0.1:${site.address().port}`, dir = fs.mkdtempSync(path.join(os.tmpdir(), 'td-logo-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const a = await companyLogo(`${base}/icon.png`, { home: dir, allowPrivate: true });
+  assert.equal(a.mime, 'image/png'); assert.ok(a.bytes.equals(png));
+  await companyLogo(`${base}/icon.png`, { home: dir, allowPrivate: true });
+  assert.equal(hits, 1, 'cached after the first fetch');
+  assert.equal(await companyLogo(`${base}/missing.png`, { home: dir, allowPrivate: true }), null);
+  assert.equal(await companyLogo(`${base}/missing.png`, { home: dir, allowPrivate: true }), null);
+  assert.equal(hits, 2, 'a missing logo is remembered too');
+  assert.equal(await companyLogo(`${base}/icon.png`, { home: fs.mkdtempSync(path.join(dir, 'x-')) }), null, 'private addresses are refused');
+
+  await startServer(t);
+  const c = await newCompany({ name: 'Logo Co', brand: { colors: ['#1c71ef'], logo: `${base}/icon.png` } });
+  assert.equal((await call('GET', `${c.root}/logo`)).status, 404, 'the live route only fetches public websites');
+  assert.ok(officePlan({ agents: 1 }).counter, 'the plan says where the reception counter is');
 });
