@@ -11,3 +11,6 @@ node_modules/
 engine/client/dist/
 # private planning notes
 HACKATHON.md
+# placeholder art: stays on this computer until the office art replaces it.
+# Remove these lines in the commit that adds the new sheets.
+packs/core/art/default/*.png
