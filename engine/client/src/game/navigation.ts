@@ -42,13 +42,31 @@ class Frontier {
   }
 }
 
-/** One static map shared by the team. Cache tested edges; search work can be advanced a little each frame. */
+/**
+ * One static map shared by the team. Cache tested edges; search work can be advanced a little each frame.
+ * Routes prefer the middle of an aisle (a step right next to furniture costs a little more), and stay out of the places
+ * `avoid` names (other people's chairs) unless there is no reasonable way around: those cost a lot, and no shortcut
+ * crosses them.
+ */
 export class NavigationGrid {
   cols: number;
   rows: number;
   edges = new Map<number, number[]>();
-  constructor(public walkable: Walkable, width: number, height: number, public step = 8) {
+  extras = new Map<number, number>();
+  /** Where a straight shortcut may go: standing room outside the avoided places. */
+  pass: Walkable;
+  constructor(public walkable: Walkable, width: number, height: number, public step = 8, public avoid?: Walkable) {
     this.cols = Math.ceil(width / step); this.rows = Math.ceil(height / step);
+    this.pass = avoid ? (x, y) => walkable(x, y) && !avoid(x, y) : walkable;
+  }
+  /** What stepping onto a node costs on top of the step itself. */
+  extra(id: number): number {
+    const cached = this.extras.get(id); if (cached !== undefined) return cached;
+    const { x, y } = this.point(id), s = this.step;
+    let e = this.avoid?.(x, y) ? 40 : 0;
+    if ([[s, 0], [-s, 0], [0, s], [0, -s]].some(([dx, dy]) => !this.walkable(x + dx, y + dy))) e += 2;
+    else if ([[2 * s, 0], [-2 * s, 0], [0, 2 * s], [0, -2 * s]].some(([dx, dy]) => !this.walkable(x + dx, y + dy))) e += 0.5;
+    this.extras.set(id, e); return e;
   }
   point(id: number): Point { return { x: (id % this.cols + 0.5) * this.step, y: (Math.floor(id / this.cols) + 0.5) * this.step }; }
   anchor(p: Point): number | null {
@@ -72,7 +90,7 @@ export class NavigationGrid {
   }
   /** A* explores toward the destination; yielding after each node lets the scene bound total work per frame. */
   *search(from: Point, to: Point): RouteSearch {
-    if (clearWalk(from, to, this.walkable)) return [{ ...to }];
+    if (clearWalk(from, to, this.pass)) return [{ ...to }];
     if (!this.walkable(from.x, from.y) || !this.walkable(to.x, to.y)) return null;
     const start = this.anchor(from), end = this.anchor(to);
     if (start === null || end === null) return null;
@@ -92,12 +110,12 @@ export class NavigationGrid {
           const a = path[i - 1], b = path[i + 1];
           return Math.abs((p.x - a.x) * (b.y - p.y) - (p.y - a.y) * (b.x - p.x)) > 0.001;
         });
-        while (turns.length > 1 && clearWalk(from, turns[1], this.walkable)) turns.shift();
+        while (turns.length > 1 && clearWalk(from, turns[1], this.pass)) turns.shift();
         return turns;
       }
       closed.add(id);
       for (const next of this.neighbors(id)) {
-        const nextCost = cost + 1;
+        const nextCost = cost + 1 + this.extra(next);
         if (closed.has(next) || nextCost >= (costs.get(next) ?? Infinity)) continue;
         costs.set(next, nextCost); parents.set(next, id);
         const remaining = heuristic(next);

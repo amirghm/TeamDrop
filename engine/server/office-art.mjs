@@ -10,13 +10,14 @@ import { brandRegions } from './office.mjs';
 
 export const ART_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../packs/core/art/office');
 const GRADE_VERSION = 1;
-/** office: the painted office (32 px per tile). desks: the desk sprites (desks.json says where each one is). */
-export const ASSETS = { office: 'office.png', desks: 'desks.png' };
+/** office: the painted office (32 px per tile). desks: the desk sprites (desks.json says where each one is). chairs: each
+ * desk's chair on its own, at the same place (tools/office-chairs.mjs), drawn over whoever sits on it. */
+export const ASSETS = { office: 'office.png', desks: 'desks.png', chairs: 'chairs.png' };
 const PX = 32;
 
 function regionsFor(asset, colors) {
   const r = brandRegions(colors);
-  if (asset === 'desks') return { base: r.base && { color: r.base.color, strength: 0.3 }, regions: [] };
+  if (asset !== 'office') return { base: r.base && { color: r.base.color, strength: 0.3 }, regions: [] };
   return { base: r.base, regions: r.regions.map((g) => ({ ...g, x: g.x * PX, y: g.y * PX, w: g.w * PX, h: g.h * PX })) };
 }
 

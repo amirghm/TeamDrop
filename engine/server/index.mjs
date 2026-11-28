@@ -135,7 +135,7 @@ route('POST', '/api/companies', async ({ req }) => {
   const { id, starters } = createCompany(await body(req));
   const ctx = companyCtx(id, { fresh: true });
   // grade the office art for the brand now, so it is ready (cached) by the time the office opens
-  setImmediate(() => { for (const a of ['office', 'desks']) { try { officeArt(a, ctx.doc.brand?.colors ?? [], { home: HOME }); } catch { /* graded on first view instead */ } } });
+  setImmediate(() => { for (const a of ['office', 'desks', 'chairs']) { try { officeArt(a, ctx.doc.brand?.colors ?? [], { home: HOME }); } catch { /* graded on first view instead */ } } });
   if (ctx.doc.brand?.logo) companyLogo(ctx.doc.brand.logo, { home: HOME }).catch(() => {});   // and fetch its logo
   for (const x of starters) { try { saveParty(ctx, x, null, { starter: true }); } catch { /* a starter that no longer fits the team is skipped */ } }
   return { id };
