@@ -94,6 +94,7 @@ const toHex = (r, g, b) => '#' + [r, g, b].map((v) => Math.max(0, Math.min(255, 
 export function saturation(hex) {
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
   const max = Math.max(r, g, b), min = Math.min(r, g, b), l = (max + min) / 2;
+  if (l > 0.94 || l < 0.06) return 0;   // near white or near black reads as a neutral, however tinted
   return max === min ? 0 : (max - min) / (1 - Math.abs(2 * l - 1));
 }
 

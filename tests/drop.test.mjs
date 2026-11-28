@@ -43,9 +43,9 @@ test('private and local addresses are never fetched', async () => {
 });
 
 test('colors and text come out of a page', () => {
-  const c = cssColors('a{color:#3fb5a8} b{color:#3FB5A8} c{color:#fff} d{color:rgb(232,176,74)}');
+  const c = cssColors('a{color:#3fb5a8} b{color:#3FB5A8} c{color:#fff} d{color:rgb(232,176,74)} e{color:#fffefb}');
   assert.deepEqual(c.brand.map((x) => x.hex), ['#3fb5a8', '#e8b04a']);
-  assert.deepEqual(c.neutral.map((x) => x.hex), ['#ffffff']);
+  assert.deepEqual(c.neutral.map((x) => x.hex).sort(), ['#fffefb', '#ffffff'], 'near-white is a neutral too');
   assert.equal(visibleText('<p>Hi&nbsp;there</p><script>x()</script><style>p{}</style><p>you</p>'), 'Hi there. you.');
 });
 
