@@ -13,6 +13,7 @@ import { clearWalk, NavigationGrid, type RouteSearch } from './navigation';
 import { SolidIndex } from './solids';
 import { companionPosition } from './companion-position';
 import { BODY_FONT } from '../theme';
+import { officeImage } from '../api';
 const bodyFont = () => BODY_FONT;
 
 const T = 16;                 // tile size in texture pixels
@@ -57,6 +58,12 @@ export class CompanyScene extends Phaser.Scene {
   barriers = new SolidIndex(T);      // the same solids the CEO bumps into, for the team's walking and route search
   companionDir: Direction = 'down';
   helperShadow?: Phaser.GameObjects.Ellipse; helperLastX = 0; helperLean = 0; helperBobT = 0; followersKey = '';
+  cat?: Phaser.GameObjects.Sprite;
+  catDir: Direction = 'down';
+  catTarget: Pt | null = null;
+  catRest = 1800;
+  catSleeping = false;
+  catReaction = 0;
   browsing = new Set<string>();              // members whose browser is in use right now: a globe over their head
   asking = new Set<string>();                // members with a request for access: they walk to the CEO and wait
   attention = new Set<string>();             // members waiting for the CEO (a seal or a sign-off): a "!" over their head
@@ -76,34 +83,41 @@ export class CompanyScene extends Phaser.Scene {
     const plan = this.company.scenery;
     this.plan = plan;
     const MAP_W = plan.w, MAP_H = plan.h;
-    const { groundScale } = makeWorldArt(this, plan, this.company.art);
+    const office = plan.kind === 'office';
+    const { groundScale } = office ? { groundScale: 1 } : makeWorldArt(this, plan, this.company.art);
     const comp = companionOf(this.company);
     this.companionId = comp?.id ?? 'companion';
-    this.companionForm = comp?.look?.form ?? 'creature';
+    this.companionForm = comp?.look?.form ?? 'person';
     this.companionLook = JSON.stringify(comp?.look ?? null);
     makeMember(this, 'companion', this.companionId);
-    const pillarSize = makePillar(this, this.company.art);
+    makeMember(this, 'cat', 'cat');
     const fs = makeMember(this, 'ceo', 'ceo');
 
     const cx = plan.plaza.x, cy = plan.plaza.y;
-    this.add.image(0, 0, 'ground').setOrigin(0).setScale(groundScale).setDepth(0);
     this.solids = this.physics.add.staticGroup();
     this.physics.world.setBounds(T, T, (MAP_W - 2) * T, (MAP_H - 2) * T);
+    if (office) this.buildOffice(plan, pal);
+    else {
+    const pillarSize = makePillar(this, this.company.art);
+    this.add.image(0, 0, 'ground').setOrigin(0).setScale(groundScale).setDepth(0);
     this.addScenery(plan, pal);
 
     // the lobby landmark is the Meeting Room: parties are formed and opened here
-    const pillar = this.add.image(cx * T + 8, cy * T + 12, 'pillar').setOrigin(0.5, 1).setScale(1 / TEX).setDepth(cy * T + 12).setInteractive({ cursor: 'pointer' });
+    const pillarScale = 1.35;
+    const pillar = this.add.image(cx * T + 8, cy * T + 12, 'pillar').setOrigin(0.5, 1).setScale(pillarScale / TEX).setDepth(cy * T + 12).setInteractive({ cursor: 'pointer' });
     pillar.on('pointerdown', (p: Phaser.Input.Pointer) => { if (!this.isOnCanvas(p)) return; play('ui.open'); emit('parties'); });
     this.terminal = { x: pillar.x, y: pillar.y + 6 };
-    this.addSolid(pillar.x, pillar.y - 4, Math.min(28, pillarSize.w - 4), 8);
-    const hallSign = this.add.text(pillar.x, pillar.y - pillarSize.h - 6, '', this.labelStyle(pal, 7)).setOrigin(0.5).setDepth(9999);
+    this.addSolid(pillar.x, pillar.y - 4, Math.min(34, pillarSize.w * pillarScale - 4), 10);
+    const hallSign = this.add.text(pillar.x, pillar.y - pillarSize.h * pillarScale - 4, '', this.labelStyle(pal, 7)).setOrigin(0.5).setDepth(9999);
     this.setMapLabel(hallSign, this.company.theme.buildings?.party_hall ?? 'Meeting Room');
     hallSign.setInteractive({ cursor: 'pointer' })
       .on('pointerdown', (p: Phaser.Input.Pointer) => { if (!this.isOnCanvas(p)) return; play('ui.open'); emit('parties'); });
+    }
 
     // homes take the plan's plots in crew order (a team larger than the map's plots has no house for the rest)
     const homes = this.company.crew.filter((c: any) => c.id !== this.companionId);
-    homes.slice(0, plan.slots.length).forEach((c: any, i: number) => this.addHome(c, plan.slots[i], pal, i));
+    homes.slice(0, plan.slots.length).forEach((c: any, i: number) => (office ? this.addDesk(c, plan.desks[i], pal, i) : this.addHome(c, plan.slots[i], pal, i)));
+    if (office) void this.loadOfficeArt(plan);
     // Street layouts can put a neighbour's roof over a door. Pick standing room
     // after every house is registered, so both spawning and returning home are safe.
     this.placeCrewAtHome();
@@ -119,6 +133,24 @@ export class CompanyScene extends Phaser.Scene {
     this.helperShadow.setVisible(this.companionForm === 'creature');
     this.helperLastX = this.helper.x;
     this.helper.on('pointerdown', (p: Phaser.Input.Pointer) => { if (!this.isOnCanvas(p)) return; emit('poke'); this.balloon(this.companionId, '♥', 900); play('ui.open'); emit('talk', this.companionId); });
+
+    // office cat: roams the office, naps near desks, and reacts when petted
+    const catStart = { x: cx * T + 24, y: cy * T + 18 };
+    const catScale = this.charScale / CHAR_TEX * 0.72;
+    this.cat = this.add.sprite(catStart.x, catStart.y, 'cat-down-1').setOrigin(0.5, 1).setScale(catScale).setDepth(catStart.y).setInteractive({ cursor: 'pointer' });
+    this.catDir = 'down'; this.catTarget = null; this.catRest = 1500; this.catSleeping = false;
+    this.cat.on('pointerdown', (p: Phaser.Input.Pointer) => {
+      if (!this.isOnCanvas(p) || !this.cat) return;
+      play('ui.click');
+      const lines = ['Purrrr… ♥', 'Meow! ♪', 'Mrrp?', '*stretches* ♥', 'Prrrr…'];
+      const line = lines[this.catReaction++ % lines.length];
+      this.catSleeping = false;
+      emit('speech', { role: 'cat', text: line, ms: 1800 });
+      this.particles(this.cat.x, this.cat.y - 10, 0xff88aa, 7, 12);
+      this.tweens.add({ targets: this.cat, y: this.cat.y - 4, duration: 110, yoyo: true, repeat: 1 });
+      this.catTarget = this.ringSpot({ x: this.player.x, y: this.player.y }, 18, 3);
+      this.catRest = 3500;
+    });
 
     const cam = this.cameras.main;
     cam.setZoom(ZOOM).setBounds(0, 0, MAP_W * T, MAP_H * T).startFollow(this.player, true, 0.15, 0.15);
@@ -145,7 +177,7 @@ export class CompanyScene extends Phaser.Scene {
         if (!this.sys?.isActive?.() || !this.scene?.manager) return;      // a scene left over from a hot reload
         // Generated art changes props and collision geometry as well as character textures.
         const homes = (x: any) => JSON.stringify(x.crew.map((c: any) => [c.id, c.role]));
-        if (JSON.stringify(w.art) !== JSON.stringify(this.company.art) || homes(w) !== homes(this.company) || generatedRevision() !== this.atlasRev) { this.scene.restart({ company: w, position: {x:this.player.x,y:this.player.y} }); return; }
+        if (JSON.stringify(w.art) !== JSON.stringify(this.company.art) || JSON.stringify(w.office) !== JSON.stringify(this.company.office) || homes(w) !== homes(this.company) || generatedRevision() !== this.atlasRev) { this.scene.restart({ company: w, position: {x:this.player.x,y:this.player.y} }); return; }
         this.company = w; this.refresh();
       }),
       on('attention', (ids: string[]) => { this.attention = new Set(ids); this.refresh(); }),
@@ -170,6 +202,7 @@ export class CompanyScene extends Phaser.Scene {
         positions[role] = { x: point.x * sx, y: point.y * sy, feet: foot.y * sy };
       };
       anchor(this.companionId, this.helper);
+      if (this.cat) anchor('cat', this.cat);
       for (const member of this.npcs.values()) anchor(member.id, member.sprite);
       emit('agent-anchors', { width: this.scale.displaySize.width, height: this.scale.displaySize.height, positions });
     };
@@ -200,6 +233,78 @@ export class CompanyScene extends Phaser.Scene {
       label.setRTL(this.labelDirection.matches(':dir(rtl)'));
     }
     label.setText(text);
+  }
+
+  // ---- the office (engine/server/office.mjs): one painted background, a desk per teammate ----
+  /** Walls and furniture from the plan's walk grid, the meeting room (click it for projects) and the company's name on the lobby wall. */
+  buildOffice(plan: any, pal: any) {
+    for (let y = 0; y < plan.h; y++) {
+      let x = 0;
+      while (x < plan.w) {
+        if (plan.ground[y][x] === 'X') { const x0 = x; while (x < plan.w && plan.ground[y][x] === 'X') x++; this.solids.add(this.add.zone(((x0 + x) / 2) * T, y * T + 8, (x - x0) * T, T)); }
+        else x++;
+      }
+    }
+    const table = plan.meeting?.table;
+    if (table) {
+      // the meeting table is where projects meet: clicking it (or its sign) opens them
+      const zone = this.add.zone((table.x + table.w / 2) * T, (table.y + table.h / 2) * T, table.w * T, table.h * T).setInteractive({ cursor: 'pointer' });
+      zone.on('pointerdown', (p: Phaser.Input.Pointer) => { if (!this.isOnCanvas(p)) return; play('ui.open'); emit('parties'); });
+      this.terminal = { x: (table.x + table.w / 2) * T, y: (table.y + table.h) * T + 10 };
+      const sign = this.add.text((table.x + table.w / 2) * T, table.y * T - 10, '', this.labelStyle(pal, 7)).setOrigin(0.5).setDepth(9999).setInteractive({ cursor: 'pointer' });
+      this.setMapLabel(sign, this.company.theme.buildings?.party_hall ?? 'Meeting Room');
+      sign.on('pointerdown', (p: Phaser.Input.Pointer) => { if (!this.isOnCanvas(p)) return; play('ui.open'); emit('parties'); });
+    }
+    const logo = plan.logo;
+    if (logo) {
+      // the company's name (and slogan) on the lobby's wall panel, in its main brand color
+      const brand = this.company.office?.brand?.[0] ?? pal.ink ?? '#1b1622', w = logo.w * T - 10;
+      const name = this.add.text((logo.x + logo.w / 2) * T, (logo.y + logo.h * 0.42) * T, this.company.company.name, { fontFamily: bodyFont(), fontSize: '13px', fontStyle: 'bold', color: brand, resolution: 4, align: 'center' }).setOrigin(0.5).setDepth(3);
+      if (name.width > w) name.setScale(w / name.width);
+      const slogan = this.company.company.slogan;
+      if (slogan) {
+        const s = this.add.text((logo.x + logo.w / 2) * T, (logo.y + logo.h * 0.78) * T, slogan, { fontFamily: bodyFont(), fontSize: '6px', color: '#5b5560', resolution: 6, align: 'center' }).setOrigin(0.5).setDepth(3);
+        if (s.width > w) s.setScale(w / s.width);
+      }
+    }
+  }
+  /** The painted office and the desk sprites, graded toward the brand by the server. They arrive after the scene starts. */
+  async loadOfficeArt(plan: any) {
+    const id = this.company.company.id;
+    const load = async (asset: 'office' | 'desks') => {
+      const url = URL.createObjectURL(await officeImage(id, asset));
+      const img = new Image(); img.src = url; await img.decode(); URL.revokeObjectURL(url);
+      return img;
+    };
+    try {
+      const [bg, desks] = await Promise.all([load('office'), load('desks')]);
+      if (!this.sys?.isActive?.()) return;
+      for (const k of ['office-bg', 'office-desks']) if (this.textures.exists(k)) this.textures.remove(k);
+      this.textures.addImage('office-bg', bg);
+      this.add.image(0, 0, 'office-bg').setOrigin(0).setDisplaySize(plan.w * T, plan.h * T).setDepth(0);
+      const tex = this.textures.addImage('office-desks', desks)!;
+      const cells: Array<{ x: number; y: number; w: number; h: number }> = this.company.office?.cells ?? [];
+      cells.forEach((c, i) => tex.add(`desk-${i}`, 0, c.x, c.y, c.w, c.h));
+      for (const n of this.npcs.values()) {
+        const d = plan.desks?.[n.slot];
+        if (!d || !cells.length) continue;
+        const cell = cells[(n.slot * 5 + 3) % cells.length], scale = (4.6 * T) / cell.w;
+        const img = this.add.image((d.x + d.w / 2) * T, (d.y + d.h + 1) * T, 'office-desks', `desk-${(n.slot * 5 + 3) % cells.length}`).setOrigin(0.5, 1).setScale(scale).setDepth((d.y + d.h) * T + 2);
+        n.building.setDepth((d.y + d.h) * T + 2).add(img.setPosition(img.x - n.building.x, img.y - n.building.y).setData('y', img.y - n.building.y).setData('overlay', false));
+        this.buildUp(n.building, true);
+      }
+    } catch (e) { console.warn('office art', e); }
+  }
+  /** A teammate's desk: they sit on its chair; the desk sprite arrives with the office art. */
+  addDesk(c: any, desk: any, pal: any, i: number) {
+    makeMember(this, `npc-${c.id}`, c.id);
+    const bx = desk.seat.x * T + 8, by = desk.seat.y * T + 12;
+    const building = this.add.container(0, 0).setDepth(by - 1);
+    const sign = this.add.text((desk.x + desk.w / 2) * T, desk.y * T - 8, '', this.labelStyle(pal, 6)).setOrigin(0.5).setDepth(9999);
+    const sprite = this.add.sprite(bx, by, `npc-${c.id}-down-2`).setOrigin(0.5, 1).setScale(this.charScale / CHAR_TEX).setDepth(by).setInteractive({ cursor: 'pointer' });
+    sprite.on('pointerdown', (p: Phaser.Input.Pointer) => { if (!this.isOnCanvas(p)) return; this.tryTalk(c.id); });
+    const label = this.add.text(bx, by + 2, '', this.labelStyle(pal, 6)).setOrigin(0.5, 0).setDepth(9999);
+    this.npcs.set(c.id, { mode: 'home', target: null, rest: 1500 + (i * 977) % 3000, slot: i, id: c.id, look: JSON.stringify(c.look ?? null), sprite, label, building, built: true, sign, home: { x: bx, y: by }, data: c, frame: 2, dir: 'up', lastX: bx, lastY: by, working: false });
   }
 
   addHome(c: any, slot: { x: number; y: number }, pal: any, i: number) {
@@ -494,6 +599,15 @@ export class CompanyScene extends Phaser.Scene {
   }
   /** A random spot in front of the member's home, so they potter about instead of standing still. */
   wanderTarget(n: Npc) {
+    // in the office a teammate mostly stays at the desk, and now and then takes a break: the lounge, the coffee bar, the fish
+    if (this.plan.kind === 'office') {
+      if (Math.random() < 0.22) {
+        const breaks: Pt[] = [...(this.plan.lounge?.seats ?? []), this.plan.places?.coffee_bar, this.plan.places?.fish_tank, this.plan.places?.bookshelf].filter(Boolean);
+        const b = breaks[Math.floor(Math.random() * breaks.length)];
+        if (b) { const spot = this.ringSpot({ x: b.x * T + 8, y: b.y * T + 8 }, 6, n.slot); if (this.walkable(spot.x, spot.y)) return spot; }
+      }
+      return { x: n.home.x, y: n.home.y };
+    }
     for (let k = 0; k < 8; k++) {
       const x = n.home.x + (Math.random() - 0.5) * 72, y = n.home.y + Math.random() * 40 - 4;
       if (this.walkable(x, y)) return { x, y };
@@ -549,7 +663,7 @@ export class CompanyScene extends Phaser.Scene {
   placeFor(role: string, to: any, from: Pt): (Pt & { look?: Pt }) | null {
     const slot = this.slotOf(role);
     switch (to?.kind) {
-      case 'plaza': return this.ringSpot(this.terminal, 30, slot);
+      case 'plaza': return this.plan.lobby ? this.ringSpot({ x: this.plan.lobby.x * T + 8, y: this.plan.lobby.y * T + 8 }, 26, slot) : this.ringSpot(this.terminal, 30, slot);
       case 'ceo': return this.ringSpot({ x: this.player.x, y: this.player.y }, 22, slot);
       case 'home': { if (role === this.companionId) return this.ringSpot({ x: this.player.x, y: this.player.y }, 22, 0); const n = this.npcs.get(role); return n ? this.wanderTarget(n) : null; }
       case 'member': { const o = this.npcs.get(to.id); return o ? this.ringSpot({ x: o.home.x, y: o.home.y }, 16, slot) : null; }
@@ -615,6 +729,8 @@ export class CompanyScene extends Phaser.Scene {
 
   /** A free spot around the CEO (summoned) or the terminal (gather), one per caller so nobody overlaps. */
   spotFor(n: Npc) {
+    const seats = this.plan.meeting?.seats as Pt[] | undefined;
+    if (n.mode === 'gather' && seats?.length) { const s = seats[n.slot % seats.length]; return { x: s.x * T + 8, y: s.y * T + 12 }; }
     const gather = n.mode === 'gather', c = gather ? this.terminal : { x: this.player.x, y: this.player.y };
     const ring = [0.8, 0.2, 1.2, 1.8, 0.5, 1.5, 1.0, 0.0], r = (gather ? 34 : this.ceoMoving ? 22 : 25) + Math.floor(n.slot / ring.length) * 14;
     for (let k = 0; k < ring.length; k++) {
@@ -657,6 +773,47 @@ export class CompanyScene extends Phaser.Scene {
     this.helper.setScale(base / sq, base * sq);
     const sh = this.helperShadow;
     if (sh) { const lift = 1 - Math.min(1, (bob + 2) / 8) * 0.12; sh.setPosition(this.helper.x, this.helper.y + 21).setScale(lift).setAlpha(0.26 - bob * 0.015).setDepth(this.helper.y - 1); }
+  }
+
+  /** The office cat wanders between desks and the lobby, curls up for naps, and trots over when petted. */
+  tickCat(dt: number) {
+    if (!this.cat) return;
+    const catScale = this.charScale / CHAR_TEX * 0.72;
+    if (this.catTarget) {
+      const dx = this.catTarget.x - this.cat.x, dy = this.catTarget.y - this.cat.y, d = Math.hypot(dx, dy);
+      const step = 36 * dt / 1000;
+      if (d <= step || !this.walkable(this.cat.x + (dx / d) * step, this.cat.y + (dy / d) * step)) {
+        if (d <= step) { this.cat.x = this.catTarget.x; this.cat.y = this.catTarget.y; }
+        this.catTarget = null;
+      } else {
+        this.cat.x += (dx / d) * step;
+        this.cat.y += (dy / d) * step;
+        this.catDir = movementDirection(dx, dy, this.catDir);
+        this.cat.setScale(catScale, catScale).setTexture(`cat-${this.catDir}-${walkFrame(this.walkT, 110)}`).setDepth(this.cat.y);
+        return;
+      }
+    }
+    this.catRest -= dt;
+    if (this.catRest <= 0) {
+      const roll = Math.random();
+      if (roll < 0.28) {
+        this.catSleeping = true;
+        this.catRest = 4500 + Math.random() * 4000;
+        emit('speech', { role: 'cat', text: 'zzz…', ms: 2200 });
+      } else {
+        this.catSleeping = false;
+        const spots: Pt[] = [{ x: this.terminal.x + 20, y: this.terminal.y + 10 }, { x: this.player.x + 18, y: this.player.y + 10 }];
+        for (const n of this.npcs.values()) spots.push({ x: n.home.x + (Math.random() - 0.5) * 28, y: n.home.y + 8 });
+        const pick = spots[Math.floor(Math.random() * spots.length)];
+        for (let k = 0; k < 6; k++) {
+          const tx = pick.x + (Math.random() - 0.5) * 44, ty = pick.y + (Math.random() - 0.5) * 32;
+          if (this.walkable(tx, ty)) { this.catTarget = { x: tx, y: ty }; break; }
+        }
+        this.catRest = 2500 + Math.random() * 3500;
+      }
+    }
+    const breath = this.catSleeping ? 0.86 + Math.sin(this.walkT / 420) * 0.03 : 1;
+    this.cat.setScale(catScale * (this.catSleeping ? 1.08 : 1), catScale * breath).setTexture(`cat-${this.catDir}-${IDLE_FRAME}`).setDepth(this.cat.y);
   }
 
   /** Soft collision: members never stand inside each other, the CEO or a walking companion. */
@@ -735,6 +892,7 @@ export class CompanyScene extends Phaser.Scene {
     }
     if (floating) this.animateHelper(dt, following);
     else this.helper.setTexture(`companion-${this.companionDir}-${following ? walkFrame(this.walkT, 120) : IDLE_FRAME}`).setDepth(this.helper.y);
+    if (this.cat) this.tickCat(dt);
 
     // members potter about their homes, come when called, and face the CEO when close
     let best: string | null = null, bestD = 26;

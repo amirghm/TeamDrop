@@ -7,7 +7,8 @@ import crypto from 'node:crypto';
 import spawn from 'cross-spawn';
 import YAML from 'yaml';
 import { loadPacks, packRoots, homeDir, readYaml, REPO, resolveTheme } from '../../tools/lib/packs.mjs';
-import { planScenery, newSeed } from '../../tools/lib/scenery.mjs';
+import { newSeed } from '../../tools/lib/scenery.mjs';
+import { officePlan } from './office.mjs';
 import { addCliDirs } from '../../tools/lib/cli-path.mjs';
 import { checkProject } from './benches.mjs';
 import { DATA_SCHEMA, isNewer, migrateDoc, newerMessage, schemaOf } from './schema.mjs';
@@ -91,12 +92,12 @@ function memberView(m, order, packs, theme, doc) {
     function: m.function || '',
     avatar: m.avatar ? String(m.avatar).replace(/^portrait_/, '') : null,
     voice: m.personality || (role === 'companion' ? theme.companion?.voice_style : theme.agent_voice) || 'a friendly voice',
-    look: role === 'companion' ? { form: m.form ?? theme.companion?.form ?? 'creature', species: m.species ?? theme.companion?.species ?? 'helper' } : null,
+    look: role === 'companion' ? { form: m.form ?? theme.companion?.form ?? 'person', species: m.species ?? theme.companion?.species ?? 'helper' } : null,
     brain: m.brain ?? null,
     benches: m.benches ?? [], default_bench: m.default_bench ?? 'main',
     prompt: def.prompt ?? 'You are {name}.',
     model_tier: def.model_tier ?? 'balanced',
-    home: m.home ?? `${m.name ?? m.id}'s house`,
+    home: m.home ?? `${m.name ?? m.id}'s desk`,
     company: doc.name,
   };
 }
@@ -166,10 +167,9 @@ export function migrateCompanies() {
   }).filter((r) => r.status !== 'current');
 }
 
-/** The map: houses for every agent around the lobby, seeded so two companies differ. */
+/** The map: the office, with a desk for every teammate (engine/server/office.mjs). */
 function planOf(ctx) {
-  const defs = ctx.packs.byKind.scenery?.scenery ?? {};
-  return planScenery(defs, { seed: ctx.doc.seed ?? ctx.id, mood: ctx.doc.mood ?? 'auto', biome: ctx.doc.biome ?? 'auto', homes: ctx.crew.filter((c) => c.role !== 'companion').length });
+  return officePlan({ agents: ctx.crew.filter((c) => c.role !== 'companion').length, seed: ctx.doc.seed ?? ctx.id });
 }
 
 // ---------- the team ----------
@@ -191,7 +191,7 @@ export function cleanMember(input, taken, role = 'agent') {
   if (str(input.function, 400)) m.function = str(input.function, 400);
   if (str(input.personality, 200)) m.personality = str(input.personality, 200);
   if (str(input.avatar, 40)) m.avatar = str(input.avatar, 40).replace(/^portrait_/, '');
-  if (role === 'companion') { m.form = ['robot', 'creature', 'person'].includes(input.form) ? input.form : 'creature'; if (m.form === 'creature') m.species = slug(input.species) || 'helper'; }
+  if (role === 'companion') { m.form = ['robot', 'creature', 'person'].includes(input.form) ? input.form : 'person'; if (m.form === 'creature') m.species = slug(input.species) || 'helper'; }
   const brain = BRAIN(input.brain); if (brain) m.brain = brain;
   return m;
 }

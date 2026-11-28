@@ -24,26 +24,36 @@ panels: [parties, settings]
 
 # What a teammate does at each kind of prop when told to `interact`. A prop kind not listed here is simply looked at.
 interactions:
-  bench:      { verb: sits on the desk,          anim: rest,  ms: 4000 }
-  lamp:       { verb: warms their hands at the lamp, anim: gaze, ms: 2500 }
-  well:       { verb: draws water from the well,  anim: bow,   ms: 2500 }
-  fountain:   { verb: watches the fountain,       anim: gaze,  ms: 3000 }
-  stall:      { verb: browses the stall,          anim: gaze,  ms: 2800 }
-  brazier:    { verb: warms up by the brazier,    anim: gaze,  ms: 3000 }
-  signpost:   { verb: reads the signpost,         anim: think, ms: 2500 }
-  tree:       { verb: rests in the shade of the tree, anim: rest, ms: 3500 }
-  pine:       { verb: rests under the pine,       anim: rest,  ms: 3500 }
-  rock:       { verb: sits on the rock,           anim: rest,  ms: 3500 }
-  flower:     { verb: smells the flowers,         anim: sniff, ms: 2200 }
-  flower_bed: { verb: smells the flowers,         anim: sniff, ms: 2200 }
-  planter:    { verb: tends the planter,          anim: bow,   ms: 2500 }
-  mushroom:   { verb: inspects the mushrooms,     anim: sniff, ms: 2200 }
-  crystal:    { verb: admires the crystal,        anim: gaze,  ms: 2800 }
-  barrel:     { verb: checks the barrel,          anim: gaze,  ms: 2000 }
-  crate:      { verb: checks the crate,           anim: gaze,  ms: 2000 }
-  haystack:   { verb: lies back on the haystack,  anim: rest,  ms: 3500 }
-  banner:     { verb: admires the banner,         anim: gaze,  ms: 2500 }
-  pylon:      { verb: studies the pylon,          anim: think, ms: 2500 }
+  # the office (engine/server/office.mjs > USABLE)
+  coffee_bar:    { verb: brews a coffee at the coffee bar,   anim: gaze,  ms: 3200 }
+  fish_tank:     { verb: watches the fish in the aquarium,   anim: gaze,  ms: 3500 }
+  bookshelf:     { verb: browses the bookshelf,              anim: think, ms: 3000 }
+  printer:       { verb: picks up a printout,                anim: bow,   ms: 2200 }
+  sofa:          { verb: sinks into the lounge sofa,         anim: rest,  ms: 4500 }
+  coffee_table:  { verb: grabs a mug from the coffee table,  anim: bow,   ms: 2000 }
+  cat_bed:       { verb: checks on the office cat's bed,     anim: sniff, ms: 2200 }
+  reception:     { verb: chats at the reception desk,        anim: wave,  ms: 2500 }
+  meeting_table: { verb: spreads notes on the meeting table, anim: think, ms: 3000 }
+  bench:      { verb: sits on the office sofa,         anim: rest,  ms: 4000 }
+  lamp:       { verb: pauses by the floor lamp,        anim: gaze,  ms: 2500 }
+  well:       { verb: grabs water from the cooler,     anim: bow,   ms: 2500 }
+  fountain:   { verb: brews a cup at the coffee bar,   anim: gaze,  ms: 3000 }
+  stall:      { verb: reviews the sprint whiteboard,   anim: think, ms: 2800 }
+  brazier:    { verb: checks the warm desk lamp,       anim: gaze,  ms: 3000 }
+  signpost:   { verb: reads the office directory,      anim: think, ms: 2500 }
+  tree:       { verb: admires the potted monstera,     anim: rest,  ms: 3500 }
+  pine:       { verb: checks the bookcase,             anim: think, ms: 3500 }
+  rock:       { verb: relaxes on the pouf,             anim: rest,  ms: 3500 }
+  flower:     { verb: waters the desk plant,           anim: sniff, ms: 2200 }
+  flower_bed: { verb: straightens the lounge rug,      anim: bow,   ms: 2200 }
+  planter:    { verb: tends the office planter,        anim: bow,   ms: 2500 }
+  mushroom:   { verb: tidies the cable organizer,      anim: bow,   ms: 2200 }
+  crystal:    { verb: admires the launch trophy,       anim: gaze,  ms: 2800 }
+  barrel:     { verb: checks the filing cabinet,       anim: gaze,  ms: 2000 }
+  crate:      { verb: unpacks the supply box,          anim: gaze,  ms: 2000 }
+  haystack:   { verb: sinks into the beanbag chair,    anim: rest,  ms: 3500 }
+  banner:     { verb: admires the brand standee,       anim: gaze,  ms: 2500 }
+  pylon:      { verb: checks the server rack,          anim: think, ms: 2500 }
 
 commands:
   say:       { roles: [agent, companion], phrase: 'says "{text}"',        help: 'say a short line out loud (a speech balloon over your head). {"do":"say","text":"Fresh bread!"}' }

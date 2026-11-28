@@ -53,7 +53,7 @@ export function Game({ wid, onExit }: { wid: string; onExit: () => void }) {
           input: { windowEvents: false },
         });
         game.scene.add('company', CompanyScene, true, { company: w });
-        if (import.meta.env.DEV) (window as any).__ovGame = game;
+        if (import.meta.env.DEV) (window as any).__tdGame = game;
       } catch (e: any) { setErr(e.message); }
     })();
     return () => { dead = true; game?.destroy(true); resetUiTheme(); };

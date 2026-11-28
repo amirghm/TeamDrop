@@ -11,6 +11,7 @@ import { HOME, allPacks, listCompanies, companyCtx, saveCompany, createCompany, 
 import { atlasFor, sheetImage } from './art.mjs';
 import { readSite } from './site.mjs';
 import { designCompany } from './designer.mjs';
+import { officeArt, deskCells } from './office-art.mjs';
 import { listThreads, createThread, deleteThread, getThread, updateThread, readEvents, appendEvent, accessMessage } from './threads.mjs';
 import { runTurn, stopTurn, stopAllTurns, activeTurnCount, brainOf, isWorking, requestAccess, openSignoffs } from './agents/runner.mjs';
 import { openShared } from './party-files.mjs';
@@ -70,6 +71,7 @@ function companyView(ctx) {
     benches: { base: benchBase(ctx).path, custom: benchBase(ctx).custom },
     parties: listParties(ctx),
     scenery: ctx.scenery(),
+    office: { brand: ctx.doc.brand?.colors ?? [], cells: deskCells() },
     art: { scenery, creatures: k.default_art?.default_art?.creatures ?? {}, house_sprites: k.default_art?.default_art?.illustrated_houses ?? [], atlas: atlasFor(ctx), agent_avatars: (k.default_art?.default_art?.characters?.rows ?? []).filter((r) => r.for === 'agent').map((r) => r.id) },
   };
 }
@@ -125,10 +127,19 @@ route('POST', '/api/drop', async ({ req }) => {
 route('POST', '/api/companies', async ({ req }) => {
   const { id, starters } = createCompany(await body(req));
   const ctx = companyCtx(id, { fresh: true });
+  // grade the office art for the brand now, so it is ready (cached) by the time the office opens
+  setImmediate(() => { for (const a of ['office', 'desks']) { try { officeArt(a, ctx.doc.brand?.colors ?? [], { home: HOME }); } catch { /* graded on first view instead */ } } });
   for (const x of starters) { try { saveParty(ctx, x, null, { starter: true }); } catch { /* a starter that no longer fits the team is skipped */ } }
   return { id };
 });
 route('GET', '/api/companies/:id/company', ({ p }) => companyView(W(p)));
+// the office art of a company, graded toward its brand colors (office-art.mjs): office (the painted office) or desks
+route('GET', '/api/companies/:id/office/:asset', ({ p, res }) => {
+  const ctx = W(p), png = officeArt(String(p.asset).replace(/\.png$/, ''), ctx.doc.brand?.colors ?? [], { home: HOME });
+  if (!png) fail('unknown office art', 404);
+  res.writeHead(200, { 'content-type': 'image/png', 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff' });
+  res.end(png);
+});
 route('PUT', '/api/companies/:id', async ({ p, req }) => {
   const b = await body(req), ctx = W(p), profile = cleanProfile(b);
   const folder = b.bench_base === undefined ? undefined : b.bench_base ? checkBench(ctx, String(b.bench_base).trim()) : null;
