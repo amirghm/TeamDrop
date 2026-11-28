@@ -20,7 +20,7 @@ places:
   home: your own home
 
 emotes: [wave, cheer, bow, think, dance, shrug, wince]
-panels: [parties, deeds, settings]
+panels: [parties, settings]
 
 # What a crew member does at each kind of prop when told to `interact`. A prop kind not listed here is simply looked at.
 interactions:
@@ -57,4 +57,4 @@ commands:
   gather:    { roles: [agent, companion], phrase: 'gathers {who} at the plaza', phrase_self: 'heads to the Party Hall', help: 'call crew members to the Party Hall for a meeting. {"do":"gather","who":["Mira","Nico"]}', help_agent: 'meet at the Party Hall (you, or your whole party): {"do":"gather","who":"party"}. Only in a party chat.' }
   send_home: { roles: [agent, companion], phrase: 'sends {who} back to work', phrase_self: 'gets back to work', help: 'send crew members back to their homes: a name, a list of names or "all". {"do":"send_home","who":"all"}', help_agent: 'get back to work, home to your workbench (or send your party back): {"do":"send_home","who":"me"} or "party".' }
   point_to:  { roles: [companion],        phrase: 'points to {to}',       help: 'walk ahead and show the CEO a place (same places as walk_to). {"do":"point_to","to":"well"}' }
-  show:      { roles: [companion],        phrase: 'opens {panel}',        help: 'open a screen for the CEO, only when they ask to see it: {panels}. {"do":"show","panel":"deeds"}' }
+  show:      { roles: [companion],        phrase: 'opens {panel}',        help: 'open a screen for the CEO, only when they ask to see it: {panels}. {"do":"show","panel":"parties"}' }

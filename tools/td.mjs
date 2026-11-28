@@ -5,7 +5,6 @@
 //   npm run td -- companies        list your companies
 import path from 'node:path';
 import { loadPacks, packRoots, homeDir, REPO } from './lib/packs.mjs';
-import { parse } from './lib/dsl.mjs';
 
 const [cmd] = process.argv.slice(2);
 const core = loadPacks([path.join(REPO, 'packs', 'core')]);
@@ -18,7 +17,6 @@ if (cmd === 'providers') {
 } else if (cmd === 'validate') {
   const packs = loadPacks(packRoots(HOME));
   const problems = [...packs.problems];
-  for (const a of packs.byKind.achievements?.achievements?.achievements ?? []) { try { parse(a.when); } catch (e) { problems.push({ level: 'error', msg: `deed ${a.id}: ${e.message}` }); } }
   for (const t of Object.values(packs.byKind.template ?? {})) for (const q of t.parties ?? []) for (const i of q.members ?? []) if (!t.crew?.[i]) problems.push({ level: 'error', msg: `template ${t.id}: party "${q.name}" names crew #${i}, which is not in the template's crew` });
   for (const p of problems) console.log(`${p.level === 'error' ? 'ERROR' : 'warn '} ${p.msg}`);
   console.log(problems.some((p) => p.level === 'error') ? 'packs have errors' : 'packs ok');

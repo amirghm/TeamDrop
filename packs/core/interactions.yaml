@@ -80,15 +80,6 @@ agent:
   claude_code:
     always_tools: [TodoWrite]      # harmless tools every Claude Code member gets
 
-# XP rules (small for chat, real for finished work)
-xp:
-  chat_message: 2
-  chat_per_day: 60                 # chat XP stops here each day
-  party_done: 40                   # a party finished a job
-  signoff_granted: 5
-
-levels: { base: 60, exponent: 1.6 }   # XP to reach level n = base * (n-1)^exponent
-
 # agent event -> reaction on the map (anim id, balloon string key). The crew's work is silent; sounds are notifications (client/src/notify.ts)
 reactions:
   turn.start:   { anim: think, balloon: balloon.thinking }

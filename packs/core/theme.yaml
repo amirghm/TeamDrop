@@ -13,9 +13,6 @@ agent_voice: "friendly, clear and practical"
 buildings:
   party_hall: Party Hall
 
-# A title for every five levels (the last one stays).
-level_titles: [Newcomer, Apprentice, Organizer, Builder, Steward, Captain, Architect, Visionary, Legend]
-
 strings:
   signoff:
     allow_once: Allow once
@@ -37,17 +34,3 @@ strings:
     tests_fail: "Tests failed."
     error: "Something broke..."
     needs_signoff: "Needs access"
-  deeds:
-    company_founded:  { name: First Stone, desc: Found your company. }
-    first_words:    { name: Hello There, desc: Talk to a crew member for the first time. }
-    first_signoff:     { name: Keys Handed Over, desc: Grant your first signoff. }
-    first_refusal:  { name: Not This Time, desc: Refuse a signoff., hint: Not every request deserves a yes. }
-    first_party:    { name: Fellowship, desc: Form your first party. }
-    first_job:      { name: Job Well Done, desc: A party finishes a job together. }
-    crew_of_three:  { name: Small Crew, desc: Have three agents. }
-    crew_of_six:    { name: Busy Crew, desc: Have six agents. }
-    ten_jobs:       { name: Routine, desc: A party finishes ten jobs. }
-    fifty_jobs:     { name: Well-Oiled Machine, desc: A party finishes fifty jobs. }
-    full_party:     { name: Full Party, desc: Three or more members take part in one job. }
-    hundred_hands:  { name: Hundred Hands, desc: A hundred hand-overs between party members. }
-    night_owl:      { name: Night Owl, desc: Talk to your crew between 2 and 4 at night., hint: The stars keep late hours. }

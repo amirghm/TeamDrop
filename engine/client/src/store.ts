@@ -1,7 +1,7 @@
 // Tiny global store (no library): get/set/subscribe + a React hook, and an event bus between React and the map.
 import { useSyncExternalStore } from 'react';
 
-export type Toast = { id: number; kind: 'deed' | 'level' | 'xp' | 'info' | 'error'; title: string; body?: string; xp?: number; icon?: string };
+export type Toast = { id: number; kind: 'info' | 'error'; title: string; body?: string; icon?: string };
 export type Live = { role?: string; thread?: string; kind?: string; party?: string; steps: any[]; working: boolean; error?: string | null; updatedAt?: number };
 export type BrowserHumanNeed = { kind: 'captcha' | 'login'; reason: string };
 export type BrowserFrame = { url?: string; title?: string; image?: string; active?: boolean; signed?: boolean; interactive?: boolean; needsHuman?: BrowserHumanNeed | null; at?: number };
@@ -9,7 +9,7 @@ export type BrowserModalTarget = { role: string; interactive?: boolean; url?: st
 export type ActivityNote = { text: string; at: number; error?: boolean; party?: string; thread?: string };
 /** A request for access still waiting for the CEO. The member walks over and asks in a balloon over their head. */
 export type OpenSignoff = { id: string; thread: string; role: string; capability: string; scope: string; why?: string; risk?: string; signin?: boolean };
-export type Modal = null | 'parties' | 'deeds' | 'settings' | 'member' | 'add' | 'request' | 'browser';
+export type Modal = null | 'parties' | 'settings' | 'member' | 'add' | 'request' | 'browser';
 
 type State = {
   companyId: string | null;

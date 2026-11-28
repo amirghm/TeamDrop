@@ -108,7 +108,6 @@ button, input, select, textarea { font-family: inherit; font-size: inherit; }
 .hud-left { display: flex; gap: 10px; padding: 8px 12px; align-items: center; min-width: 260px; background: color-mix(in srgb, var(--parchment) 25%, #fffaf0); }
 .hud-left > .portrait { background: color-mix(in srgb, var(--turquoise) 15%, #f7faf9); }
 .hud-title { font-size: calc(18px * var(--display-scale)); font-weight: 600; } .lv { background: color-mix(in srgb, var(--gold) 20%, #ffe09a); color: var(--ink); border: 1px solid var(--ink); padding: 0 6px; margin-left: 4px; font-size: calc(14px * var(--display-scale)); }
-.xpbar { height: 10px; border: 2px solid var(--ink); background: #fffefb; margin: 4px 0; width: 200px; } .xpbar i { display: block; height: 100%; background: linear-gradient(90deg, color-mix(in srgb, var(--turquoise) 25%, #63dfce), color-mix(in srgb, var(--gold) 20%, #ffce68)); transition: width .6s; }
 .hud-sub { font-size: 13px; color: var(--ink); }
 .hud-sub { display: flex; align-items: baseline; gap: 4px; }
 .hud-rank { font-size: 10px; opacity: .7; white-space: nowrap; }
@@ -193,8 +192,6 @@ button, input, select, textarea { font-family: inherit; font-size: inherit; }
 .request-dialog .signoff-card { margin-bottom: 0; }
 .pending-requests { display: flex; flex-wrap: wrap; flex: none; gap: 6px; padding: 8px 12px; border-bottom: 1px dashed var(--ink); }
 .modal h2 { margin: 0; } .modal h2 small { font-size: 14px; opacity: .7; } .modal h3 { margin: 18px 0 6px; }
-.deed-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-top: 10px; }
-.deed { border: 2px solid var(--ink); background: #fffaf0; padding: 10px 8px; display: grid; justify-items: center; text-align: center; gap: 4px; opacity: .55; filter: grayscale(.8); } .deed-name { font-weight: 600; font-size: calc(14px * var(--display-scale)); } .deed-desc { font-size: 13px; } .deed-meta { font-size: 12px; opacity: .7; }
 .brains { width: 100%; border-collapse: collapse; } .brains td { padding: 4px; border-bottom: 1px dashed rgba(0,0,0,.2); vertical-align: middle; } .brains td:first-child { width: 34%; }
 .endpoint { display: grid; grid-template-columns: 120px 1fr 1fr; gap: 6px; align-items: center; margin-bottom: 6px; }
 
@@ -413,7 +410,6 @@ select.field.small { padding-right: 26px; }
 .turn-did { display: flex; flex-wrap: wrap; gap: 4px 6px; margin: 4px 0 2px; } .turn-did span { font-size: 12px; padding: 1px 8px; border: 2px solid color-mix(in srgb, var(--ink) 45%, transparent); background: rgba(255,255,255,.35); border-radius: 10px; opacity: .85; } .turn-did span::before { content: '▸ '; opacity: .6; } .turn-did.noted span::before { content: '📝 '; opacity: 1; }
 
 /* ---------- v1: parties, onboarding, crew ---------- */
-.deed.done { opacity: 1; filter: none; }
 .hud-badge { margin-left: 4px; font-size: 11px; padding: 0 5px; border: 1px solid var(--ink); background: #fffaf0; } .hud-badge.alert { background: var(--gold); animation: bob 1s ease-in-out infinite; }
 .cb-add { width: 32px; height: 32px; border: 2px dashed var(--ink); background: color-mix(in srgb, var(--parchment) 70%, transparent); font-size: 20px; line-height: 1; color: var(--ink); }
 .add-agent { width: min(520px, 94vw); display: grid; gap: 8px; } .add-agent label, .settings label, .ob-form label { display: grid; gap: 3px; font-size: 13px; font-weight: 700; }

@@ -16,7 +16,6 @@ import crypto from 'node:crypto';
 import { createThread, getThread, listThreads, readEvents, appendEvent, updateThread } from './threads.mjs';
 import { runTurn, isWorking, stopTurn, openSignoffs } from './agents/runner.mjs';
 import { publicFiles } from './attachments.mjs';
-import { gameFor } from './game.mjs';
 import { ensureShared, sharedDir, listShared, syncAttachments } from './party-files.mjs';
 
 const dirOf = (ctx) => path.join(ctx.dir, 'parties');
@@ -53,7 +52,6 @@ export function saveParty(ctx, input, id = null, { starter = false } = {}) {
   const now = new Date().toISOString();
   const p = id ? getParty(ctx, id) : { id: crypto.randomUUID(), created_at: now };
   Object.assign(p, { name, goal: str(input.goal, 2000), members });
-  if (!id && !starter) gameFor(ctx).event('party.created');
   const saved = write(ctx, p);
   ensureShared(ctx, saved.id);          // its shared folder (party-files.mjs) is there from the start, and stays when the party is deleted
   return saved;
@@ -179,9 +177,6 @@ export async function runParty(ctx, tid, text, files, emit) {
   const msg = String(text ?? '').trim();
   appendEvent(ctx, tid, { type: 'ceo.message', text: msg, ...(files.length ? { attachments: publicFiles(files) } : {}) });
   if (!thread.title) updateThread(ctx, tid, { title: msg.slice(0, 48) || files[0]?.name || 'Party chat' });
-  const game = gameFor(ctx), notes = [];
-  game.event('chat.sent').xp('chat_message', notes);
-  const n0 = game.check(notes); if (n0.length) emit({ type: 'game', notes: n0, state: game.snapshot() });
   await chain(ctx, tid, party, members, ceoSpeakers(ctx, msg, members), files, emit);
 }
 
@@ -216,7 +211,6 @@ async function chain(ctx, tid, party, members, first, files, emit) {
       spoke.add(speaker);
       if (openSignoffs(ctx, tid).some((w) => w.role === speaker)) { paused = true; break; }   // the queue stays saved on the thread: answering the signoff carries on with the rest
       const next = mentionOf(ctx, r.shown, members, speaker);
-      if (next) gameFor(ctx).event('party.handoff');
       if (next && !queue.includes(next)) queue.push(next);
     }
   } finally {
@@ -224,12 +218,7 @@ async function chain(ctx, tid, party, members, first, files, emit) {
     const wasStopped = stopped.delete(tid);
     try { updateThread(ctx, tid, { speaker: null, state: 'waiting', queue: paused ? queue : [] }); } catch { /* the chat was deleted */ }
     if (limit) appendEvent(ctx, tid, { type: 'party.paused', turns, text: `The party paused after ${turns} turns. Say "continue" to let it carry on.` });
-    if (ok && !paused && !limit && !wasStopped && spoke.size) {
-      const game = gameFor(ctx), notes = [];
-      game.event('party.job_done').xp('party_done', notes);
-      if (spoke.size >= 3) game.event('party.big_job');
-      const n = game.check(notes); emit({ type: 'game', notes: n, state: game.snapshot() });
-    }
+    if (ok && !paused && !limit && !wasStopped && spoke.size) emit({ type: 'party.done', thread: tid, party: party.id, members: [...spoke] });
     emit({ type: 'party.idle', thread: tid });
   }
 }

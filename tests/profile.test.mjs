@@ -36,7 +36,6 @@ test('authenticated profile updates appear in boot and across worlds without alt
   assert.equal((await call('GET', '/api/profile', undefined, {}, false)).status, 401);
   assert.equal((await call('PUT', '/api/profile', { name: 'Ada' }, {}, false)).status, 401);
   const a = await newCompany({ name: 'Profile One' }), b = await newCompany({ name: 'Profile Two' });
-  const before = (await call('GET', a.root + '/company')).data.state;
   const beforeArt = (await call('GET', a.root + '/company')).data.art.atlas;
   const saved = await call('PUT', '/api/profile', { name: 'Ada', about: 'I build useful things.', avatar: 'agent_2' });
   assert.equal(saved.status, 200); assert.equal(saved.data.name, 'Ada');
@@ -44,8 +43,6 @@ test('authenticated profile updates appear in boot and across worlds without alt
   assert.deepEqual((await call('GET', a.root + '/company')).data.art.atlas, beforeArt);
   assert.equal((await call('GET', '/api/boot')).data.profile.about, 'I build useful things.');
   for (const world of [a, b]) assert.equal((await call('GET', world.root + '/company')).data.profile.name, 'Ada');
-  const after = (await call('GET', a.root + '/company')).data.state;
-  assert.equal(before.xp, after.xp); assert.equal(before.level, after.level); assert.equal(before.title, after.title);
   assert.equal((await call('PUT', '/api/profile', { about: null })).status, 400);
 });
 

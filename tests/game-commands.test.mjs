@@ -164,7 +164,7 @@ test('on the map: the nearest prop, where to stand, which way to face, and the s
   assert.equal(m.facing({ x: 0, y: 0 }, { x: 9, y: 1 }), 'right');
   assert.equal(m.clampQueue(Array.from({ length: 30 }, (_, i) => i), 12).length, 12);
   assert.deepEqual(m.clampQueue(undefined), []);
-  assert.deepEqual(Object.keys(m.PANELS).sort(), ['deeds', 'parties', 'settings']);
+  assert.deepEqual(Object.keys(m.PANELS).sort(), ['parties', 'settings']);
   const { loadPacks: lp, packRoots: pr } = await import('../tools/lib/packs.mjs');
   const cfg = lp(pr(home)).byKind.game_commands.game_commands;
   assert.deepEqual([...cfg.panels].sort(), Object.keys(m.PANELS).sort(), 'the pack and the client agree on the screens');

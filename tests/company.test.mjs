@@ -1,4 +1,4 @@
-// Companies, the crew, XP and deeds.
+// Companies and the crew.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -7,40 +7,15 @@ import os from 'node:os';
 import { home, makeCompany, saveCompany } from './helpers/company.mjs';
 import { startServer, call, newCompany } from './helpers/server.mjs';
 
-const { parse, evaluate } = await import('../tools/lib/dsl.mjs');
-const { gameFor, xpFor } = await import('../engine/server/game.mjs');
 const { atlasFor } = await import('../engine/server/art.mjs');
 const { projectOf } = await import('../engine/server/benches.mjs');
 const { runTurn } = await import('../engine/server/agents/runner.mjs');
 const { createThread } = await import('../engine/server/threads.mjs');
 
-test('the deed language: events, counts, counters, all/any', () => {
-  const ctx = { events: { 'party.job_done': 3 }, counters: { 'crew.agents': 2 } };
-  assert.equal(evaluate(parse('event:party.job_done'), ctx), true);
-  assert.equal(evaluate(parse('count(event:party.job_done) >= 3'), ctx), true);
-  assert.equal(evaluate(parse('crew.agents >= 3'), ctx), false);
-  assert.equal(evaluate(parse('any(crew.agents >= 3, event:party.job_done)'), ctx), true);
-  assert.equal(evaluate(parse('all(crew.agents >= 3, event:party.job_done)'), ctx), false);
-  assert.throws(() => parse('rm -rf'), /cannot read/);
-});
-
-test('a new company: its folder, its crew, ids that never clash, and the founding deed', () => {
+test('a new company: its folder, its crew, ids that never clash', () => {
   const ctx = makeCompany({ name: 'Tea & Co', crew: [{ name: 'Ada' }, { name: 'Ada' }, { name: '' }] });
   assert.ok(fs.existsSync(path.join(home, 'companies', ctx.id, 'company.yaml')));
   assert.deepEqual(ctx.crew.map((c) => [c.id, c.role]), [['dot', 'companion'], ['ada', 'agent'], ['ada-2', 'agent']], 'nameless members are skipped');
-  const game = gameFor(ctx);
-  assert.ok(game.s.deeds.company_founded);
-  assert.equal(game.s.level, 1);
-});
-
-test('XP: chat is capped per day, finished work is not, levels follow the curve', () => {
-  const ctx = makeCompany();
-  const game = gameFor(ctx), notes = [];
-  for (let i = 0; i < 100; i++) game.xp('chat_message', notes);
-  assert.equal(game.s.chat.xp, ctx.interactions.xp.chat_per_day, 'chat stops at the daily cap');
-  game.xp('party_done', notes).check(notes);
-  assert.ok(notes.some((n) => n.type === 'level'));
-  assert.ok(game.s.xp >= xpFor(game.s.level, ctx.interactions.levels) && game.s.xp < xpFor(game.s.level + 1, ctx.interactions.levels));
 });
 
 test('every crew member has sprites on the default sheets', () => {

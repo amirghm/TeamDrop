@@ -15,7 +15,6 @@ import { MemberPanel } from '../ui/MemberPanel';
 import { MemberSettings } from '../ui/MemberSettings';
 import { PartyHall } from '../ui/PartyHall';
 import { PartyPanel } from '../ui/PartyPanel';
-import { Deeds } from '../ui/Deeds';
 import { Settings } from '../ui/Settings';
 import { RequestDialog } from '../ui/Requests';
 import { BrowserModal } from '../ui/BrowserModal';
@@ -80,7 +79,6 @@ export function Game({ wid, onExit }: { wid: string; onExit: () => void }) {
       if (m.type === 'browser') handleBrowser(m);
       if (m.type === 'profile') setState(s => ({ company: s.company ? { ...s.company, profile: m.profile } : s.company }));
       if (m.type === 'signin') emit('signin', m);
-      if (m.type === 'game') handleGame(m);
       if (m.type === 'command') {
         emit('command', m);
         for (const c of m.commands ?? []) if (c.do === 'show' && PANELS[c.panel]) setState({ modal: PANELS[c.panel] });
@@ -111,7 +109,6 @@ export function Game({ wid, onExit }: { wid: string; onExit: () => void }) {
       {company && talkingTo && <MemberPanel key={`${wid}:${talkingTo}`} id={talkingTo} />}
       {company && partyId && <PartyPanel key={`${wid}:${partyId}`} id={partyId} hidden={!!talkingTo} />}
       {company && modal === 'parties' && <PartyHall />}
-      {company && modal === 'deeds' && <Deeds />}
       {company && modal === 'settings' && <Settings />}
       {company && modal === 'request' && <RequestDialog />}
       {company && modal === 'browser' && <BrowserModal />}
@@ -210,10 +207,3 @@ function handleThreadEvent(m: any) {
   }
 }
 
-function handleGame(m: any) {
-  setState((s) => ({ company: s.company ? { ...s.company, state: m.state } : s.company }));
-  for (const n of m.notes ?? []) {
-    if (n.type === 'deed') { play('achievement.rare'); toast({ kind: 'deed', title: n.name, body: n.desc, xp: n.xp, icon: n.icon }, 5500); }
-    else if (n.type === 'level') { play('level.up'); toast({ kind: 'level', title: `Level ${n.level}`, body: n.title }); }
-  }
-}

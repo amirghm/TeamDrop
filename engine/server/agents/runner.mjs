@@ -20,7 +20,6 @@ import { grantsOf, folderGrants, consumeOnce, holds, checkScope } from '../gate.
 import { benchOf, benchesOf, projectOf } from '../benches.mjs';
 import { heldSecrets, redactEvent, redactSecrets, vaultHelp } from '../house.mjs';
 import { browserFor } from './browse.mjs';
-import { gameFor } from '../game.mjs';
 import { profileContext } from '../profile.mjs';
 import { applyMemory, memoryContext } from '../memory.mjs';
 import { attachmentPrompt, publicFiles, threadAttachments, getAttachment, saveAttachment, imageType } from '../attachments.mjs';
@@ -76,14 +75,8 @@ export async function runTurn(ctx, threadId, text, emit, attachments = [], { fro
   const thread = getThread(ctx, threadId);
   const ac = new AbortController();
   active.set(threadId, ac);
-  const game = gameFor(ctx), notes = [];
   try {
     if (record) appendEvent(ctx, threadId, { type: fromCEO ? 'ceo.message' : 'brief', text, ...(attachments.length ? { attachments: publicFiles(attachments) } : {}) });
-    if (record && fromCEO) {
-      game.event('chat.sent').xp('chat_message', notes);
-      const hour = new Date().getHours();
-      if (hour >= 2 && hour < 4) game.event('chat.night');
-    }
     updateThread(ctx, threadId, { state: 'working' });
     const role = speakerRole ?? thread.role;
     const r = await speak(ctx, thread, prompt ?? text, emit, ac.signal, attachments, role, !!speakerRole);
@@ -96,7 +89,6 @@ export async function runTurn(ctx, threadId, text, emit, attachments = [], { fro
   } finally {
     active.delete(threadId);
     try { if (getThread(ctx, threadId).state === 'working') updateThread(ctx, threadId, { state: 'waiting' }); } catch { /* deleted */ }
-    const n = game.check(notes); if (n.length) emit({ type: 'game', notes: n, state: game.snapshot() });
   }
 }
 

@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import YAML from 'yaml';
 
 export const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-const SINGLETONS = new Set(['achievements', 'permissions', 'providers', 'defaults', 'interactions', 'default_art', 'icons', 'scenery', 'game_commands']);
+const SINGLETONS = new Set(['permissions', 'providers', 'defaults', 'interactions', 'default_art', 'icons', 'scenery', 'game_commands']);
 
 export function expandHome(p) {
   return p && p.startsWith('~') ? path.join(os.homedir(), p.slice(1)) : p;

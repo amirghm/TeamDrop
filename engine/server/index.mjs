@@ -8,7 +8,6 @@ import { pipeline } from 'node:stream/promises';
 import { WebSocketServer } from 'ws';
 import { HOME, allPacks, listCompanies, companyCtx, saveCompany, createCompany, cleanMember, detected, migrateCompanies, addYourselfMessage } from './company.mjs';
 import { atlasFor, sheetImage } from './art.mjs';
-import { gameFor } from './game.mjs';
 import { listThreads, createThread, deleteThread, getThread, updateThread, readEvents, appendEvent, accessMessage } from './threads.mjs';
 import { runTurn, stopTurn, stopAllTurns, activeTurnCount, brainOf, isWorking, requestAccess, openSignoffs } from './agents/runner.mjs';
 import { openShared } from './party-files.mjs';
@@ -48,7 +47,6 @@ const withoutSecrets = (o) => JSON.parse(JSON.stringify(o ?? {}, (k, v) => (/^(a
 
 /** Everything the client needs to draw a company. */
 function companyView(ctx) {
-  const game = gameFor(ctx);
   const working = new Set(listThreads(ctx).filter((t) => t.state === 'working' && isWorking(t.id)).map((t) => (t.kind === 'party' ? t.speaker : t.role)).filter(Boolean));
   const k = ctx.packs.byKind;
   const scenery = k.scenery?.scenery ?? {};
@@ -70,8 +68,6 @@ function companyView(ctx) {
     parties: listParties(ctx),
     scenery: ctx.scenery(),
     art: { scenery, creatures: k.default_art?.default_art?.creatures ?? {}, house_sprites: k.default_art?.default_art?.illustrated_houses ?? [], atlas: atlasFor(ctx), agent_avatars: (k.default_art?.default_art?.characters?.rows ?? []).filter((r) => r.for === 'agent').map((r) => r.id) },
-    deeds: game.deedList().map(({ id, name, desc, hint, xp, icon, hidden }) => ({ id, name, desc, hint, xp, icon, hidden: !!hidden })),
-    state: game.snapshot(),
   };
 }
 const companyChanged = (id) => emitTo(id)({ type: 'company' });
@@ -118,7 +114,6 @@ route('POST', '/api/companies', async ({ req }) => {
   const { id, starters } = createCompany(await body(req));
   const ctx = companyCtx(id, { fresh: true });
   for (const x of starters) { try { saveParty(ctx, x, null, { starter: true }); } catch { /* a starter that no longer fits the crew is skipped */ } }
-  gameFor(ctx);
   return { id };
 });
 route('GET', '/api/companies/:id/company', ({ p }) => companyView(W(p)));
@@ -148,8 +143,6 @@ route('POST', '/api/companies/:id/crew', async ({ p, req }) => {
     if (folder) { const name = path.basename(folder) || 'Folder', id = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 24) || 'folder'; m.benches = [{ id: id === 'main' ? 'folder' : id, name, path: folder }]; m.default_bench = m.benches[0].id; }
     d.crew.push(m); added = m.id;
   });
-  const game = gameFor(next), n = game.check([]);
-  if (n.length) emitTo(p.id)({ type: 'game', notes: n, state: game.snapshot() });
   companyChanged(p.id);
   return { ...companyView(next), added };
 });
@@ -341,16 +334,15 @@ route('GET', '/api/companies/:id/signoffs/open', ({ p }) => {
   return listThreads(ctx).flatMap((t) => openSignoffs(ctx, t.id).map((w) => ({ id: w.id, thread: t.id, role: w.role, capability: w.capability, scope: w.scope, why: w.why ?? '', risk: w.risk, signin: !!w.signin, at: w.at })));
 });
 route('POST', '/api/companies/:id/threads/:tid/signoffs/:wid', async ({ p, req }) => {
-  const ctx = W(p), emit = emitTo(p.id), game = gameFor(ctx), b = await body(req);
+  const ctx = W(p), emit = emitTo(p.id), b = await body(req);
   const thread = getThread(ctx, p.tid);
   const events = readEvents(ctx, p.tid), ask = events.find((e) => e.type === 'signoff.request' && e.id === p.wid);
   if (!ask) fail('unknown request', 404);
   if (events.some((e) => e.type === 'signoff.answered' && e.id === p.wid)) fail('already answered', 409);
   if (!(ctx.packs.byKind.permissions?.permissions?.answers ?? []).some((a) => a.id === b.answer)) fail('unknown answer');
   if (b.answer === 'always' && ctx.packs.byKind.permissions?.permissions?.capabilities?.[ask.capability]?.seal === 'every_time') fail('this kind of signoff is never given for good; allow it once or for this session');
-  const notes = [];
   let scope = ask.scope;
-  if (b.answer === 'deny') { deny(ctx, { role: ask.role, capability: ask.capability, scope }); game.event('signoff.refused'); }
+  if (b.answer === 'deny') { deny(ctx, { role: ask.role, capability: ask.capability, scope }); }
   else {
     scope = checkScope(ctx, ask.capability, b.scope ?? ask.scope);
     // a secret the member asked for is pasted into the card; it goes straight into their vault, never into the thread
@@ -358,11 +350,9 @@ route('POST', '/api/companies/:id/threads/:tid/signoffs/:wid', async ({ p, req }
     if (ask.capability === 'secret.use' && !hasSecret(ctx, ask.role, scope)) fail(`paste the value of ${scope} first`);
     if (ask.signin && !browse.signedInTo(ctx, ask.role, scope)) fail(`sign in to ${scope} first, then allow`);
     if (!holds(ctx, ask.role, ask.capability, scope)) grant(ctx, { role: ask.role, capability: ask.capability, scope: ask.capability.startsWith('fs.') ? `${scope}/**` : scope, answer: b.answer });
-    game.event('signoff.granted').xp('signoff_granted', notes);
   }
   const ev = appendEvent(ctx, p.tid, { type: 'signoff.answered', id: p.wid, role: ask.role, answer: b.answer, scope });
   emit({ type: 'thread.event', thread: p.tid, role: ask.role, kind: thread.kind, party: thread.party, ev });
-  const n = game.check(notes); if (n.length) emit({ type: 'game', notes: n, state: game.snapshot() });
   // pick the work back up once the member is idle (the CEO may answer while their last turn is still ending) and no
   // other request of theirs is waiting: a party room carries on, a chat continues on request
   const resume = thread.kind === 'party' ? b.continue !== false : b.answer !== 'deny' && b.continue !== false;
@@ -442,7 +432,6 @@ route('POST', '/api/companies/:id/browser/:role/:tool', async ({ p, q, req }) =>
 route('GET', '/api/companies/:id/parties', ({ p }) => listParties(W(p)));
 route('POST', '/api/companies/:id/parties', async ({ p, req }) => {
   const ctx = W(p), party = saveParty(ctx, await body(req));
-  const game = gameFor(ctx), n = game.check([]); if (n.length) emitTo(p.id)({ type: 'game', notes: n, state: game.snapshot() });
   companyChanged(p.id);
   return { ...companyView(companyCtx(p.id, { fresh: true })), added: party.id };
 });
