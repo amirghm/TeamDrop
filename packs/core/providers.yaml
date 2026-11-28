@@ -40,6 +40,7 @@ providers:
     models: { source: endpoint, path: /models }
     presets:
       openai-compatible: { base_url: "" }          # any address: type it, then the key
+      gemini:     { base_url: "https://generativelanguage.googleapis.com/v1beta/openai", api_key_env: GEMINI_API_KEY }   # Google AI Studio key
       openrouter: { base_url: "https://openrouter.ai/api/v1" }
       openai:     { base_url: "https://api.openai.com/v1", api: responses }   # OpenAI itself
       ollama:     { base_url: "http://localhost:11434/v1", api_key: null }

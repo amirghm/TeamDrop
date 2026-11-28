@@ -173,6 +173,11 @@ function planOf(ctx) {
 }
 
 // ---------- the team ----------
+/** The harness a new team thinks with when none was picked: Antigravity (Gemini) if it is installed, else the first one found. */
+export function defaultBrain(found = detected()) {
+  const pick = found.find((d) => d.id === 'antigravity') ?? found[0];
+  return { provider: pick?.id ?? 'none' };
+}
 const BRAIN = (b) => (b && typeof b === 'object' ? { provider: str(b.provider, 40) || 'none', ...(str(b.model, 120) ? { model: str(b.model, 120) } : {}), ...(str(b.name, 40) ? { name: str(b.name, 40) } : {}) } : undefined);
 /** A clean teammate from client input (name, job, description, personality, brain, folder). */
 export function cleanMember(input, taken, role = 'agent') {
@@ -210,7 +215,8 @@ export function createCompany(input) {
   while (fs.existsSync(path.join(companiesDir(), id))) id = `${slug(name) || 'company'}-${++n}`;
   const project = input.project ? checkProject({ packs, dir: path.join(companiesDir(), id) }, String(input.project).trim()) : null;
   const taken = new Set(['ceo']);
-  const brain = BRAIN(input.brain);
+  // no model picked: the first harness found on this computer, Antigravity (Gemini) first
+  const brain = BRAIN(input.brain) ?? defaultBrain();
   const companion = cleanMember({ ...theme.companion, ...(input.companion ?? {}), brain: input.companion?.brain ?? brain }, taken, 'companion');
   // `slot` = the member's index in the template's crew, so starter projects still find them after edits in the form
   const own = Array.isArray(input.projects);
