@@ -20,11 +20,15 @@ import { RequestDialog } from '../ui/Requests';
 import { BrowserModal } from '../ui/BrowserModal';
 import { Toasts } from '../ui/Toasts';
 import { AgentBalloons } from '../ui/AgentBalloons';
+import { VoiceDock } from '../ui/VoiceDock';
+import { stop as stopVoice, introduce, pttDown, pttUp } from '../voice';
 import { lastActivityLine } from '../activity';
+import { useHintShown } from '../ui/hintPref';
 
 export function Game({ wid, onExit }: { wid: string; onExit: () => void }) {
   const host = useRef<HTMLDivElement>(null);
   const company = useStore((s) => s.company);
+  const showHint = useHintShown();
   const talkingTo = useStore((s) => s.talkingTo);
   const modal = useStore((s) => s.modal);
   const partyId = useStore((s) => s.partyId);
@@ -42,7 +46,9 @@ export function Game({ wid, onExit }: { wid: string; onExit: () => void }) {
         if (dead) return;
         await loadGenerated(w.art.atlas, (name) => artImage(name));
         setState({ companyId: wid, company: w, talkingTo: null, modal: null, partyId: null, partyEdit: null, live: {}, browsers: {}, activityNotes: {}, openSignoffs: [], request: null });
-        void loadOpenSignoffs(wid);                    // requests for access that were waiting before this window opened
+        void loadOpenSignoffs(wid);
+        // a company that was just dropped: the team introduces itself out loud, once
+        try { if (sessionStorage.getItem('td.intro') === wid) { sessionStorage.removeItem('td.intro'); setTimeout(() => void introduce(wid), 1500); } } catch { /* storage unavailable */ }                    // requests for access that were waiting before this window opened
         // what each member's browser last showed (a window opened after they stopped browsing)
         for (const c of w.crew) api(`/companies/${wid}/browser/${c.id}`).then((f) => { if (!dead && f?.image) handleBrowser({ ...f, role: c.id, active: false }); }).catch(() => {});
         applyUiTheme(brandPalette(w.company?.brand?.colors, w.theme.palette));
@@ -59,8 +65,26 @@ export function Game({ wid, onExit }: { wid: string; onExit: () => void }) {
         if (import.meta.env.DEV) (window as any).__tdGame = game;
       } catch (e: any) { setErr(e.message); }
     })();
-    return () => { dead = true; game?.destroy(true); resetUiTheme(); };
+    return () => { dead = true; game?.destroy(true); resetUiTheme(); stopVoice(); };
   }, [wid]);
+
+  // walkie-talkie: hold Space to talk (it starts the call), let go to send; Space over a teammate who is talking interrupts them
+  useEffect(() => {
+    const typing = (t: EventTarget | null) => { const el = t as HTMLElement | null; return !!el && (el.isContentEditable || /^(INPUT|SELECT)$/.test(el.tagName) || (el.tagName === 'TEXTAREA' && !(el as HTMLTextAreaElement).readOnly)); };
+    let held = false;
+    const down = (e: KeyboardEvent) => {
+      if (e.code !== 'Space' || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (held) { e.preventDefault(); return; }                                       // key repeat while held
+      if (typing(e.target) || getState().modal || document.querySelector('.confirm-bg')) return;
+      e.preventDefault(); held = true;
+      (document.activeElement as HTMLElement | null)?.blur?.();                       // a focused button would also "click" on Space
+      pttDown();
+    };
+    const up = (e: KeyboardEvent) => { if (e.code !== 'Space' || !held) return; e.preventDefault(); held = false; pttUp(); };
+    const lost = () => { if (held) { held = false; pttUp(); } };
+    window.addEventListener('keydown', down, true); window.addEventListener('keyup', up, true); window.addEventListener('blur', lost);
+    return () => { window.removeEventListener('keydown', down, true); window.removeEventListener('keyup', up, true); window.removeEventListener('blur', lost); };
+  }, []);
 
   // live events
   useEffect(() => {
@@ -82,6 +106,7 @@ export function Game({ wid, onExit }: { wid: string; onExit: () => void }) {
       // a project's chat starts: its team meets around the meeting table; when it is done they go back to their desks
       if (m.type === 'party.gather') { meetings.set(m.thread, m.members); emit('gather', { ids: m.members }); }
       // the meeting ends with the project's turns, however they end (done, or an error): everyone goes back to their desk
+      if (m.type === 'party.idle') emit('party-idle', m);
       if (m.type === 'party.done' || m.type === 'party.idle') { const ids = meetings.get(m.thread) ?? m.members; meetings.delete(m.thread); if (ids?.length) setTimeout(() => emit('meeting-over', { ids }), 3500); }
       if (m.type === 'browser') handleBrowser(m);
       if (m.type === 'profile') setState(s => ({ company: s.company ? { ...s.company, profile: m.profile } : s.company }));
@@ -113,6 +138,7 @@ export function Game({ wid, onExit }: { wid: string; onExit: () => void }) {
       <div ref={host} className="phaser-host" />
       {company && <Hud onExit={onExit} />}
       {company && <CrewBar />}
+      {company && <VoiceDock />}
       {company && <AgentBalloons />}
       {company && talkingTo && <MemberPanel key={`${wid}:${talkingTo}`} id={talkingTo} />}
       {company && partyId && <PartyPanel key={`${wid}:${partyId}`} id={partyId} hidden={!!talkingTo} />}
@@ -122,7 +148,7 @@ export function Game({ wid, onExit }: { wid: string; onExit: () => void }) {
       {company && modal === 'browser' && <BrowserModal />}
       {company && modal === 'member' && talkingTo && <MemberSettings key={`settings:${talkingTo}`} id={talkingTo} />}
       <Toasts />
-      {company && !talkingTo && !partyId && !modal && <div className="hint">WASD or click to walk · E to talk · your secretary waits at the reception · projects meet in the Meeting Room</div>}
+      {company && showHint && !talkingTo && !partyId && !modal && <div className="hint">WASD or click to walk · E to talk · hold Space to talk by voice · your secretary waits at the reception · projects meet in the Meeting Room</div>}
     </div>
   );
 }
@@ -152,6 +178,7 @@ function handleBrowser(m: any) {
 
 const nameOf = (role?: string) => getState().company?.crew?.find((c: any) => c.id === role)?.name ?? 'Someone';
 function handleThreadEvent(m: any) {
+  emit('thread-ev', m);                                  // the voice loop listens for the answers
   const { thread, role, ev, kind, party } = m;
   const threadKind = kind ?? ev.thread?.kind;
   const partyId = party ?? ev.thread?.party;

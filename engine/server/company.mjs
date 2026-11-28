@@ -12,6 +12,7 @@ import { officePlan } from './office.mjs';
 import { addCliDirs } from '../../tools/lib/cli-path.mjs';
 import { checkProject } from './benches.mjs';
 import { DATA_SCHEMA, isNewer, migrateDoc, newerMessage, schemaOf } from './schema.mjs';
+import { agentRows, cleanGender, cleanLanguage, genderOf, pickVoices } from './voices.mjs';
 
 const core = loadPacks([path.join(REPO, 'packs', 'core')]);
 addCliDirs(core.byKind.providers?.providers?.bin_dirs);
@@ -92,6 +93,7 @@ function memberView(m, order, packs, theme, doc) {
     job: m.job || def.job || '',
     function: m.function || '',
     objectives: Array.isArray(m.objectives) ? m.objectives : [],
+    gender: m.gender ?? null, speech: m.voice ?? null, intro: m.intro ?? '',
     avatar: m.avatar ? String(m.avatar).replace(/^portrait_/, '') : null,
     voice: m.personality || (role === 'companion' ? theme.companion?.voice_style : theme.agent_voice) || 'a friendly voice',
     look: role === 'companion' ? { form: m.form ?? theme.companion?.form ?? 'person', species: m.species ?? theme.companion?.species ?? 'helper' } : null,
@@ -126,6 +128,15 @@ export function companyCtx(id, { fresh = false } = {}) {
   ctx.scenery = () => (ctx._plan ??= planOf(ctx));
   cache.set(id, ctx);
   return ctx;
+}
+
+/** Delete a company for good: everything TeamDrop keeps for it (its file, chats, memory, keys, sign-ins). The folders it worked in are the CEO's and stay. */
+export function deleteCompany(id) {
+  companyCtx(id);                                                     // checks the id and that it exists
+  const dir = path.resolve(companiesDir(), id);
+  if (path.dirname(dir) !== path.resolve(companiesDir())) bad('bad company id');
+  fs.rmSync(dir, { recursive: true, force: true });
+  cache.delete(id);
 }
 
 /** Edit company.yaml through a function, then reload the context. */
@@ -192,6 +203,9 @@ export function cleanMember(input, taken, role = 'agent') {
   if (str(input.job, 40)) m.job = str(input.job, 40);
   if (str(input.function, 400)) m.function = str(input.function, 400);
   if (str(input.personality, 200)) m.personality = str(input.personality, 200);
+  const gender = cleanGender(input.gender); if (gender) m.gender = gender;
+  if (str(input.intro, 300)) m.intro = str(input.intro, 300);
+  if (input.voice && typeof input.voice === 'object' && /^[\w-]{6,40}$/.test(String(input.voice.id ?? ''))) m.voice = { id: String(input.voice.id), name: str(input.voice.name, 40), language: cleanLanguage(input.voice.language) };
   const objectives = (Array.isArray(input.objectives) ? input.objectives : []).map((o) => str(o, 200)).filter(Boolean).slice(0, 5);
   if (objectives.length) m.objectives = objectives;
   if (str(input.avatar, 40)) m.avatar = str(input.avatar, 40).replace(/^portrait_/, '');
@@ -227,12 +241,36 @@ export function createCompany(input) {
   const given = Array.isArray(input.crew) ? input.crew.map((c, i) => (own && !Number.isInteger(c?.slot) ? { ...c, slot: i } : c)) : (template.crew ?? []).map((c, i) => ({ ...c, name: theme.agent_names?.[i], slot: i }));
   const bySlot = new Map();
   const crew = given.slice(0, 30).filter((c) => str(c?.name, 40)).map((c) => { const m = cleanMember({ brain, ...c }, taken); if (Number.isInteger(c.slot)) bySlot.set(c.slot, m.id); return m; });
+  // a drop knows each teammate's gender (from the name): they wear an avatar of that gender, and sound like it
+  const rows = agentRows(packs), usedAvatar = new Set(crew.map((m) => m.avatar).filter(Boolean));
+  for (const m of crew) {
+    if (m.avatar || !m.gender) continue;
+    const pick = rows.find((r) => r.gender === m.gender && !usedAvatar.has(r.id)) ?? rows.find((r) => !usedAvatar.has(r.id));
+    if (pick) { m.avatar = pick.id; usedAvatar.add(pick.id); }
+  }
+  const language = cleanLanguage(input.language);
+  const people = [{ id: companion.id, gender: genderOf({ packs, crew: [] }, { ...companion }) }, ...crew.map((m) => ({ id: m.id, gender: m.gender ?? genderOf({ packs, crew: crew.map((c) => ({ ...c, role: 'agent' })) }, m) }))];
+  const voices = pickVoices(people, { language, seed: id });
+  for (const m of [companion, ...crew]) { const v = voices.get(m.id); if (v && !m.voice) m.voice = { id: v.id, name: v.name, language: v.language }; m.gender ??= people.find((p) => p.id === m.id)?.gender; }
   const dir = path.join(companiesDir(), id);
   fs.mkdirSync(path.join(dir, 'workbenches'), { recursive: true });
   if (!project) fs.mkdirSync(path.join(dir, 'project'), { recursive: true });
-  const doc = { id, name, about: '', ...cleanProfile(input), ...(project ? { project } : {}), template: template.id ?? 'blank', theme: theme.id ?? 'default', seed: newSeed(), created_at: new Date().toISOString(), schema: DATA_SCHEMA, crew: [companion, ...crew] };
+  const doc = { id, name, about: '', language, ...cleanProfile(input), ...(project ? { project } : {}), template: template.id ?? 'blank', theme: theme.id ?? 'default', seed: newSeed(), created_at: new Date().toISOString(), schema: DATA_SCHEMA, crew: [companion, ...crew] };
   writeDoc(dir, doc);
   return { id, starters: (own ? input.projects.slice(0, 4) : (template.parties ?? [])).map((p) => ({ name: p.name, goal: p.goal, members: (p.members ?? []).map((i) => bySlot.get(i)).filter(Boolean) })) };
 }
 
 export const newId = () => crypto.randomUUID();
+
+/**
+ * Every teammate gets a gender and a voice, also in companies made before voices existed. Done once, when the voice is first
+ * needed, and saved: a teammate keeps the voice they were given.
+ */
+export function ensureVoices(ctx) {
+  const raw = ctx.doc.crew ?? [];
+  if (raw.every((m) => m.role === 'ceo' || (m.voice?.id && m.gender))) return ctx;
+  const language = cleanLanguage(ctx.doc.language);
+  const people = raw.filter((m) => !(m.voice?.id && m.gender)).map((m) => ({ id: m.id, gender: genderOf(ctx, m) }));
+  const voices = pickVoices(people, { language, seed: ctx.id, taken: raw.map((m) => m.voice?.id).filter(Boolean) });
+  return saveCompany(ctx, (d) => { for (const m of d.crew ?? []) { const p = people.find((x) => x.id === m.id), v = voices.get(m.id); if (p) { if (!m.gender) { m.gender = p.gender; if (m.role === 'agent') m.gender_by = 'avatar'; } if (v && !m.voice?.id) m.voice = { id: v.id, name: v.name, language: v.language }; } } if (!d.language) d.language = language; });
+}

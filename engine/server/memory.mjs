@@ -74,7 +74,7 @@ export function dropChat(ctx, id, chat) { save(ctx, id, 'chats.json', load(ctx, 
 
 // ---------- what a member is shown ----------
 /** The notebook (always) and the latest chat summaries (when a chat starts fresh), as prompt text. */
-export function memoryContext(ctx, role, threadId, { recent = true } = {}) {
+export function memoryContext(ctx, role, threadId, { recent = true, instructions = true } = {}) {
   if (!memoryOn(ctx)) return '';
   try {
     const c = cfg(ctx), list = notes(ctx, role);
@@ -82,7 +82,7 @@ export function memoryContext(ctx, role, threadId, { recent = true } = {}) {
       ...(list.length ? list.map((n) => `- [${n.id}] ${n.text}`) : ['- (empty)'])];
     const past = recent ? chats(ctx, role).filter((s) => s.chat !== threadId).slice(0, c.recent_chats ?? 5) : [];
     if (past.length) lines.push('', 'Your latest other chats:', ...past.map((s) => `- [chat ${s.chat}] "${s.title ?? 'Chat'}" (${day(s.at)}): ${s.summary}`));
-    return [lines.join('\n'), c.instructions ?? ''].filter(Boolean).join('\n\n');
+    return [lines.join('\n'), instructions ? c.instructions ?? '' : ''].filter(Boolean).join('\n\n');
   } catch { return ''; }
 }
 

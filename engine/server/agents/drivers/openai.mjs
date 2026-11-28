@@ -37,7 +37,7 @@ export async function run({ system, prompt, images = [], history = [], model, cf
   const messages = [{ role: 'system', content: system }, ...history, { role: 'user', content }];
   let text = '';
   for (let round = 0; round < maxRounds; round++) {
-    const req = { model, stream: true, messages, ...(useTools ? { tools: tools.specs, tool_choice: 'auto' } : {}) };
+    const req = { model, stream: true, messages, ...(cfg.reasoning_effort ? { reasoning_effort: cfg.reasoning_effort } : {}), ...(useTools ? { tools: tools.specs, tool_choice: 'auto' } : {}) };
     let res = await fetch(url, { method: 'POST', signal, headers: { 'content-type': 'application/json', ...(key ? { authorization: `Bearer ${key}` } : {}) }, body: JSON.stringify(req) });
     if (!res.ok && useTools && [400, 404, 422].includes(res.status)) {
       const err = await res.text();

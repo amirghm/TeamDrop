@@ -64,7 +64,23 @@ export function companyContext(doc) {
   return lines.length ? `About ${doc.name}:\n${lines.map((l) => `- ${l}`).join('\n')}${brief}\nKeep your work true to this company: its product, its customers and its voice.` : `${doc.name} has not described itself yet. Ask the CEO what the company does when it matters.`;
 }
 
-function systemPrompt(ctx, id, benchId, scope = {}, threadId = null) {
+/** The model a voice reply is written by: small and fast (about half a second to the first word), through Gemini's OpenAI-compatible API. */
+export const VOICE_MODEL = () => process.env.VOICE_MODEL || 'gemini-3.1-flash-lite';
+const GEMINI_OPENAI = 'https://generativelanguage.googleapis.com/v1beta/openai';
+
+/** Told to every teammate in every turn: this is real work for a real company, so only what is true may be said. */
+export const TRUTH = "This is real work for a real company, not role-play. Say only what is true: never invent facts, figures, metrics, names, files, tickets, results, deadlines or progress. Never say you did, saved, shared, sent, published or finished something unless you actually did it in this conversation with a tool and saw it succeed (or it is recorded above in your notes or the chat). If you do not know, say \"I don't know\" or \"I have no update on that yet\". If you need more information, a file, a decision or access to do the job, say exactly what you need and ask the CEO for it instead of guessing or pretending. An honest \"I can't do that yet, I need X\" is always better than a made-up answer. Do not promise what you cannot deliver.";
+
+/**
+ * Voice is a layer on top of the normal chat: the CEO's words arrive as a message, the teammate works exactly as in a written chat
+ * (same brain, tools, access and sign-offs), and the reply is a normal chat message. Only its first paragraph is read aloud.
+ */
+export const VOICE_LAYER = "The CEO is talking to you by voice (their message is flagged [voice]). What they said arrived as a normal chat message: do the job exactly as you would in a written chat, with all your tools and access, and answer in the chat as usual. Your reply is also read aloud, but only its FIRST paragraph, so keep that paragraph as small as possible: one short sentence, two at most (under 30 words), in the language the CEO speaks, plain spoken words, saying what you did or found, or what you need from them; no markdown, lists, links, code, emojis or stage directions in it. Put any details, lists and links after a blank line: those are written in the chat, not spoken. If you are going to use a tool (look something up, open a file, run a command, browse), FIRST write one short, natural filler sentence as its own paragraph, like a person would say, then do the work. Vary it each time and match the request, for example: \"Aha, one moment, let me check.\", \"Got it, give me a second.\", \"Sure, I'm looking at it now.\", \"Okay, hold on, checking that.\" Skip the filler when you can answer at once without a tool. When one tool call is followed by another, write one short sentence between them (under 15 words, its own paragraph, spoken aloud) saying what you just found or what you check next, like \"Found it, now looking at the second one.\", so the CEO is kept in the loop; never repeat the same wording. A teammate only answers when you write @Name in your reply (the @ is not read aloud), so never address or ask a teammate anything unless you need them to act next.";
+
+/** Told to the fast, tool-less voice model (VOICE_FAST=1 only): what they write is spoken aloud. */
+export const VOICE_RULES = "This is a live VOICE conversation: the CEO is speaking to you and your reply will be read aloud. Answer in one to three short, natural spoken sentences (at most 45 words in total), in the language the CEO speaks. Talk for yourself. A teammate only answers you when you write @Name in your reply (the @ is not read aloud), and plain names do nothing, so never address or ask a teammate anything unless you really need them to act next; then write @Name and say what you need. No markdown, lists, links, code, emojis or stage directions. Do not describe your tools or steps. While speaking you have no tools: you cannot open, create, save, share or send anything, browse, or look anything up, so never claim or imply that you did or just did. For an update, report only what your notes, objectives and this conversation really show; if there is nothing yet, say so plainly. If the request needs real work, say that it needs a written chat with you (where you can use your tools) and say what you need from the CEO to start. If you are not sure, say so briefly.";
+
+function systemPrompt(ctx, id, benchId, scope = {}, threadId = null, voice = false) {
   const m = ctx.member(id);
   const crew = ctx.crew.filter((c) => c.id !== id).map((c) => `${c.name} (${c.job}${c.function ? `: ${c.function}` : ''})`).join('; ') || 'nobody yet';
   const vars = { name: m.name, job: m.job, function: m.function || 'whatever the CEO asks', voice: m.voice, company: ctx.doc.name, about: ctx.doc.about || 'not described yet', crew,
@@ -77,7 +93,7 @@ function systemPrompt(ctx, id, benchId, scope = {}, threadId = null) {
   const env = ctx.interactions.envelope ?? {};
   const goals = m.objectives?.length ? `Your objectives at ${ctx.doc.name} (what you answer for; judge your work by them):\n${m.objectives.map((o) => `- ${o}`).join('\n')}` : '';
   return [base, companyContext(ctx.doc), goals, profileContext(ctx.home), memoryContext(ctx, id, threadId), benchNote, `Your sign-offs (access): ${signoffs}. You have no other access; if you need more, ask for it in the "access" list so the CEO can grant it.`,
-    env.instructions ?? '', vaultHelp(ctx, id), commandHelp(ctx, id, scope)].filter(Boolean).join('\n\n');
+    env.instructions ?? '', vaultHelp(ctx, id), commandHelp(ctx, id, scope), TRUTH, voice ? VOICE_LAYER : ''].filter(Boolean).join('\n\n');
 }
 
 /**
@@ -86,7 +102,7 @@ function systemPrompt(ctx, id, benchId, scope = {}, threadId = null) {
  * A project's room has several speakers: the project passes `role` (who speaks now) and `prompt` (what that member is told:
  * the room so far), and records the messages itself (`record: false`). Such a turn keeps no CLI session of its own.
  */
-export async function runTurn(ctx, threadId, text, emit, attachments = [], { fromCEO = true, role: speakerRole = null, prompt = null, record = true } = {}) {
+export async function runTurn(ctx, threadId, text, emit, attachments = [], { fromCEO = true, role: speakerRole = null, prompt = null, record = true, voice = false } = {}) {
   if (active.has(threadId)) throw Object.assign(new Error('this teammate is still working on the last message'), { status: 409 });
   const thread = getThread(ctx, threadId);
   const ac = new AbortController();
@@ -95,7 +111,7 @@ export async function runTurn(ctx, threadId, text, emit, attachments = [], { fro
     if (record) appendEvent(ctx, threadId, { type: fromCEO ? 'ceo.message' : 'brief', text, ...(attachments.length ? { attachments: publicFiles(attachments) } : {}) });
     updateThread(ctx, threadId, { state: 'working' });
     const role = speakerRole ?? thread.role;
-    const r = await speak(ctx, thread, prompt ?? text, emit, ac.signal, attachments, role, !!speakerRole);
+    const r = await speak(ctx, thread, prompt ?? text, emit, ac.signal, attachments, role, !!speakerRole, voice);
     const patch = { state: 'waiting' };
     if (!speakerRole) { patch.session_id = r.sessionId ?? thread.session_id; if (r.sessionProvider) patch.session_provider = r.sessionProvider; }
     if (!thread.title && !speakerRole) patch.title = r.meta?.title || text.slice(0, 48) || attachments[0]?.name || 'Chat';
@@ -131,7 +147,7 @@ export function catchUp(turns, maxChars = 12000) {
   return lines.length ? `This chat is already under way; you are picking it up with a fresh mind. The conversation so far:\n\n${lines.join('\n\n')}\n\n---\nThe CEO's new message:\n` : '';
 }
 
-async function speak(ctx, thread, text, emit, signal, attachments, role, inRoom) {
+async function speak(ctx, thread, text, emit, signal, attachments, role, inRoom, voice = false) {
   const threadId = thread.id;
   const brain = brainOf(ctx, role);
   const reactions = ctx.interactions.reactions ?? {};
@@ -210,13 +226,26 @@ async function speak(ctx, thread, text, emit, signal, attachments, role, inRoom)
     // the engine's own tools reach every brain, except a command harness whose pack did not ask for them (`mcp_args`): telling that one
     // it has a browser would send it looking for tools it cannot call, and it gets no bridge, token or config file
     const bridged = brain.driver !== 'command' || !!brain.spec?.mcp_args?.length;
-    const system = [systemPrompt(ctx, role, thread.bench, scope, threadId), web.call && bridged ? ctx.interactions.agent?.browser?.instructions : ''].filter(Boolean).join('\n\n');
+    const system = [systemPrompt(ctx, role, thread.bench, scope, threadId, voice), web.call && bridged ? ctx.interactions.agent?.browser?.instructions : ''].filter(Boolean).join('\n\n');
     // with no session to resume, a CLI brain is told the conversation so far; the API driver is handed the history itself
+    // A voice reply does not go through the teammate's own (slower) harness: it is written by a small fast model that has the same
+    // knowledge of the company, the teammate's role and objectives, the memory and the chat so far, and streams word by word so the
+    // answer can be spoken while it is still being written. Work that needs tools is done in a normal chat, not out loud.
+    const fast = voice && process.env.VOICE_FAST === '1' && !!process.env.GEMINI_API_KEY && brain.driver !== 'scripted';       // off by default: voice is a layer on the normal chat, the teammate works with all their tools
+    const fastSystem = fast ? [String(ctx.member(role).prompt).replace(/\{(\w+)\}/g, (_, k) => ({ name: ctx.member(role).name, job: ctx.member(role).job, function: ctx.member(role).function || 'whatever the CEO asks', voice: ctx.member(role).voice, company: ctx.doc.name, about: ctx.doc.about || 'not described yet' })[k] ?? ''),
+      companyContext(ctx.doc), ctx.member(role).objectives?.length ? `Your objectives at ${ctx.doc.name}:\n${ctx.member(role).objectives.map((o) => `- ${o}`).join('\n')}` : '',
+      `Your teammates: ${ctx.crew.filter((c) => c.id !== role).map((c) => `${c.name} (${c.job || 'assistant'})`).join(', ') || 'nobody yet'}.`,
+      profileContext(ctx.home), memoryContext(ctx, role, threadId, { instructions: false }), TRUTH, VOICE_RULES].filter(Boolean).join('\n\n') : '';
     const drive = async (sessionId) => {
+    if (fast) {
+      const prior = (inRoom ? [] : history(ctx, threadId).slice(0, -1)).map((turn) => ({ role: turn.role, content: turn.content }));
+      const r = await openai.run({ system: fastSystem, prompt: text, history: prior, model: VOICE_MODEL(), cfg: { base_url: GEMINI_OPENAI, api_key: process.env.GEMINI_API_KEY, reasoning_effort: 'none' }, tools: null, signal, onEvent });
+      return { ...r, text: String(r.text ?? '').split(/\n\s*(?:summary|remember|forget|access)\s*:/i)[0].trim() };      // a spoken reply is the words only
+    }
     const catchup = !inRoom && !sessionId && brain.driver !== 'openai' ? catchUp(history(ctx, threadId).slice(0, -1)) : '';
     // Resumed CLI sessions retain their first system prompt, so refresh personal context and the notebook in the new turn too.
     const personal = sessionId && brain.driver !== 'openai' ? [profileContext(ctx.home), memoryContext(ctx, role, threadId, { recent: false })].filter(Boolean).join('\n\n') : '';
-    const common = { bin: brain.bin, system, prompt: [personal, catchup + attachmentPrompt(text, attachments)].filter(Boolean).join('\n\n'), sessionId, cwd, model: brain.model, signal, onEvent };
+    const common = { bin: brain.bin, system, prompt: [personal, (voice ? '[voice] ' : '') + catchup + attachmentPrompt(text, attachments)].filter(Boolean).join('\n\n'), sessionId, cwd, model: brain.model, signal, onEvent };
     let result;
     if (brain.driver === 'scripted') result = await scripted.run({ ctx, role, onEvent });
     else if (brain.provider === 'claude-code') result = await claude.run({ ...common, env: heldSecrets(ctx, role), tools, allowed: [...allowed, ...(web.allowed ?? [])], addDirs, mcp: web.mcp });

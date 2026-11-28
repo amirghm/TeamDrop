@@ -93,6 +93,8 @@ const [T1, T2, T3, L, R, B1, B2, B3] = MEETING_SEATS.keys();
 export const MEETING_LAYOUTS = [[T2], [L, R], [L, T2, R], [T1, T3, B1, B3], [L, T1, T3, R, B2], [L, T1, T3, R, B1, B3], [L, T1, T2, T3, R, B1, B3], [L, T1, T2, T3, R, B1, B2, B3]]
   .map((k) => k.map((i) => MEETING_SEATS[i]));
 export const LOUNGE_SEATS = [{ x: 37, y: 8 }, { x: 39, y: 8 }, { x: 41, y: 8 }, { x: 41, y: 10 }, { x: 38, y: 13 }];
+/** The cat's bed in the lounge (tiles): where it curls up for a long nap, and the spot in front of it it hops down to. */
+export const CAT_BED = { x: 43, y: 13.45, front: { x: 43, y: 15.2 } };
 export const SPAWN = { x: 24, y: 12 };
 /** Where teammates rest by the lounge sofa, in tiles: standing in front of its cushions, facing the room. */
 export const SOFA = { seats: [{ x: 36.9, y: 8.45 }, { x: 39.1, y: 8.45 }, { x: 41.3, y: 8.45 }] };
@@ -131,6 +133,7 @@ export function officePlan({ agents = 0, seed = '' } = {}) {
     plaza: PLACES.lobby, lobby: PLACES.lobby, places: PLACES,
     meeting: { table: FURNITURE.find((f) => f.id === 'meeting_table'), seats: MEETING_SEATS, layouts: MEETING_LAYOUTS },
     lounge: { seats: LOUNGE_SEATS },
+    cat_bed: CAT_BED,
     logo: FURNITURE.find((f) => f.id === 'logo_wall'), counter_front: COUNTER_FRONT, sofa: SOFA,
     post: RECEPTION_POST, zoom: VIEW.zoom, char_scale: VIEW.char_scale,
     spawn: SPAWN, particles: 'none',

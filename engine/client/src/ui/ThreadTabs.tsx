@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { api } from '../api';
 import { play } from '../audio/sfx';
-import { str, toast, useStore } from '../store';
+import { on, str, toast, useStore } from '../store';
 import { useConfirm } from './ConfirmDialog';
 
 type Chat = { id: string; kind: string; title: string | null; state: string };
@@ -12,6 +12,8 @@ export function useChatThreads(wid: string, listPath: string, createPath: string
   const [threads, setThreads] = useState<Chat[] | null>(null);
   const [selected, select] = useState<string | null>(null);
   const [revision, reload] = useState(0);
+  const focus = useRef<string | null>(null);                  // a chat to show as soon as it is in the list (a voice chat that just started)
+  useEffect(() => { const off = on('focus-thread', ({ thread }: { thread: string }) => { focus.current = thread; select(thread); }); return () => { off(); }; }, []);
   const active = threads?.find((t) => t.id === selected) ?? threads?.find((t) => t.kind === 'chat') ?? threads?.[0];
 
   useEffect(() => {
@@ -19,7 +21,7 @@ export function useChatThreads(wid: string, listPath: string, createPath: string
     api(listPath).then((list: Chat[]) => {
       if (!live) return;
       setThreads(list);
-      select((id) => list.some((t) => t.id === id) ? id : list.find((t) => t.kind === 'chat')?.id ?? list[0]?.id ?? null);
+      select((id) => { const f = focus.current; if (f && list.some((t) => t.id === f)) { focus.current = null; return f; } return list.some((t) => t.id === id) ? id : list.find((t) => t.kind === 'chat')?.id ?? list[0]?.id ?? null; });
     }).catch((e) => { if (live) toast({ kind: 'error', title: e.message }); });
     return () => { live = false; };
   }, [listPath, version, revision]);

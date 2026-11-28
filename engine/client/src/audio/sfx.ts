@@ -27,6 +27,8 @@ const SFX: Record<string, () => void> = {
   'ui.click': () => tone(660, 0.05, 'square', 0.08),
   'ui.open': () => { noise(0.12, 0.12, 3000, 0.7); tone(440, 0.08, 'triangle', 0.06, 0.03, 1.5); },
   'ui.error': () => tone(140, 0.25, 'sawtooth', 0.12, 0, 0.6),
+  // the end of a call: two soft notes going down
+  'voice.end': () => { tone(880, 0.1, 'sine', 0.13); tone(587, 0.2, 'sine', 0.11, 0.09); },
   'chat.letter': () => tone(1200 + Math.random() * 300, 0.015, 'square', 0.03),
   'currency.coin': () => { tone(1320, 0.08, 'square', 0.1); tone(1760, 0.18, 'square', 0.08, 0.06); },
   'currency.gem': () => [0, 0.05, 0.1].forEach((d, i) => tone(1568 * (1 + i * 0.25), 0.25, 'sine', 0.08, d)),

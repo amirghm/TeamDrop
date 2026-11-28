@@ -2,6 +2,9 @@ import { useEffect, useId, useRef, useState, type ReactNode, type DragEvent } fr
 import { api, uploadFile } from '../api';
 import { fileSize, type Attachment } from './MessageFiles';
 import { activeMention, mentionSuggestions, type MentionMember } from './mentions';
+import { memberOf } from '../store';
+import { stop as hangUp, toggleMute, useVoice } from '../voice';
+import { MicOff, MicOn } from './VoiceDock';
 
 type Pending = {id:string;name:string;size:number;file?:File;preview?:string;uploaded?:Attachment};
 export function useChatDraft({wid,thread,working,onEvents}:{wid:string;thread:string;working:boolean;onEvents:(update:any)=>void}) {
@@ -52,6 +55,16 @@ export function ChatComposer({draft,placeholder,working,onStop,extra,children,hi
   const input=useRef<HTMLInputElement>(null);
   const textarea=useRef<HTMLTextAreaElement>(null), listId=useId();
   const [caret,setCaret]=useState(0),[selected,setSelected]=useState(0),[dismissed,setDismissed]=useState(false);
+  // a call is on: what you say appears in this box as you speak (and is sent when you stop), and you can type here as well
+  const voice=useVoice(), calling=voice.mode!=='off', auto=useRef(false);
+  useEffect(()=>{
+    if(!calling){auto.current=false;return;}
+    if(voice.phase==='listening'||voice.phase==='starting'){ if(voice.heard&&(auto.current||!draft.text)){auto.current=true;draft.setText(voice.heard);} }
+    else if(auto.current){auto.current=false;draft.setText('');}                          // it was sent: it is in the chat now
+  },[calling,voice.heard,voice.phase]);
+  const submit=()=>{ if(!calling)void draft.send(); };                                   // during a call the box only shows what you say
+  const partner=voice.target?memberOf(voice.target)?.name:null;
+  const status=voice.error?voice.error:voice.holding?'Listening… let go of Space to send':voice.ptt&&voice.muted&&voice.phase==='listening'?'Muted: hold Space to talk':voice.muted?'Microphone muted: unmute to talk':voice.phase==='listening'?'Listening… just talk, or hold Space':voice.phase==='thinking'?'Thinking…':voice.phase==='speaking'?'Speaking… (talk to interrupt)':'Starting the microphone…';
   const mention=activeMention(draft.text,caret);
   const suggestions=mention&&!dismissed?mentionSuggestions(mentionMembers,mention.query):[];
   const active=Math.min(selected,Math.max(0,suggestions.length-1));
@@ -62,7 +75,7 @@ export function ChatComposer({draft,placeholder,working,onStop,extra,children,hi
     draft.setText(prefix+suffix);setDismissed(true);setCaret(prefix.length);
     requestAnimationFrame(()=>{textarea.current?.focus();textarea.current?.setSelectionRange(prefix.length,prefix.length);});
   };
-  return <div className="composer">
+  return <div className={`composer${calling?' calling':''}`}>
     {draft.files.length>0&&<div className="pending-files" aria-label="Files to send">{draft.files.map(f=><div className="pending-file" key={f.id}>
       {f.preview&&<img src={f.preview} alt={f.name}/>}<span><b dir="auto">{f.name}</b><small>{fileSize(f.size)}{f.uploaded?' · Ready':''}</small></span><button className="x" disabled={draft.busy} aria-label={`Remove ${f.name}`} onClick={()=>draft.remove(f.id)}>✕</button>
     </div>)}</div>}
@@ -71,8 +84,8 @@ export function ChatComposer({draft,placeholder,working,onStop,extra,children,hi
       {suggestions.length>0&&<div id={listId} className="mention-suggestions" role="listbox" aria-label="Mention teammates">
         {suggestions.map((m,i)=><button type="button" id={`${listId}-${i}`} key={m.id} role="option" aria-selected={i===active} className={i===active?'selected':''} onPointerDown={e=>e.preventDefault()} onClick={()=>insert(m)}><strong dir="auto">@{m.name}</strong>{m.job&&<small dir="auto">{m.job}</small>}</button>)}
       </div>}
-      <textarea ref={textarea} dir="auto" aria-label={placeholder} aria-autocomplete="list" aria-controls={suggestions.length?listId:undefined} aria-expanded={suggestions.length>0} aria-activedescendant={suggestions.length?`${listId}-${active}`:undefined} value={draft.text} placeholder={placeholder} rows={2} disabled={draft.busy}
-        onChange={e=>{draft.setText(e.target.value);setCaret(e.target.selectionStart);setSelected(0);setDismissed(false);}}
+      <textarea ref={textarea} dir="auto" aria-label={placeholder} aria-autocomplete="list" aria-controls={suggestions.length?listId:undefined} aria-expanded={suggestions.length>0} aria-activedescendant={suggestions.length?`${listId}-${active}`:undefined} value={draft.text} placeholder={calling?(voice.ptt&&voice.muted&&voice.phase==='listening'?'Muted: hold Space to talk…':voice.muted?'Microphone muted':voice.phase==='thinking'?'Thinking…':voice.phase==='speaking'?'Speaking…':'Listening…'):placeholder} rows={2} disabled={draft.busy} readOnly={calling}
+        onChange={e=>{auto.current=false;draft.setText(e.target.value);setCaret(e.target.selectionStart);setSelected(0);setDismissed(false);}}
         onSelect={e=>setCaret(e.currentTarget.selectionStart)}
         onBlur={()=>setDismissed(true)} onFocus={()=>setDismissed(false)}
         onPaste={e=>{if(e.clipboardData.files.length){e.preventDefault();draft.addFiles(e.clipboardData.files);}}}
@@ -83,16 +96,18 @@ export function ChatComposer({draft,placeholder,working,onStop,extra,children,hi
             if(e.key==='Escape'){e.preventDefault();e.stopPropagation();setDismissed(true);return;}
             if((e.key==='Enter'&&!e.shiftKey)||e.key==='Tab'){e.preventDefault();insert(suggestions[active]);return;}
           }
-          if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();void draft.send();}
+          if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();submit();}
         }}/>
     </div>
     <div className="composer-actions">
       <input ref={input} type="file" multiple hidden onChange={e=>{if(e.target.files)draft.addFiles(e.target.files);e.target.value='';}}/>
-      <button className="btn small" title="Attach files" aria-label="Attach files" disabled={draft.busy} onClick={()=>input.current?.click()}>＋ File</button>
-      {extra}
-      {working?<button className="btn small" onClick={onStop}>Stop</button>:<button className="btn small primary" disabled={draft.busy||(!draft.text.trim()&&!draft.files.length)} onClick={()=>void draft.send()}>{draft.busy?'Sending…':'Send'}</button>}
+      {!calling&&<button className="btn small" title="Attach files" aria-label="Attach files" disabled={draft.busy} onClick={()=>input.current?.click()}>＋ File</button>}
+      {!calling&&extra}
+      {calling&&<button type="button" className={`btn small ${voice.muted?'on-mute':''}`} title={voice.muted?'Unmute the microphone':'Mute the microphone'} aria-pressed={voice.muted} onClick={toggleMute}>{voice.muted?<MicOff/>:<MicOn/>}{voice.muted?'Unmute':'Mute'}</button>}
+      {calling&&<button type="button" className="btn small hangup" onClick={hangUp}>Hang up</button>}
+      {!calling&&(working?<button className="btn small" onClick={onStop}>Stop</button>:<button className="btn small primary" disabled={draft.busy||(!draft.text.trim()&&!draft.files.length)} onClick={submit}>{draft.busy?'Sending…':'Send'}</button>)}
     </div>
-    {hint??<div className="composer-hint">Drop or paste files to attach · Shift+Enter for a new line</div>}
+    {calling?<div className="composer-hint voice-status"><b>{partner?`Talking with ${partner}`:'All hands'}</b> · {status}</div>:(hint??<div className="composer-hint">Drop or paste files to attach · Shift+Enter for a new line</div>)}
     {children}
   </div>;
 }

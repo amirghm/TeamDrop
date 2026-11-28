@@ -8,6 +8,7 @@ import { Portrait } from './Portrait';
 import { ThreadView } from './Thread';
 import { ThreadTabs, useChatThreads } from './ThreadTabs';
 import { PendingRequests } from './Requests';
+import { startCall, stop as stopVoice, useVoice } from '../voice';
 
 export function MemberPanel({ id }: { id: string }) {
   const wid = useStore((s) => s.companyId)!;
@@ -18,6 +19,7 @@ export function MemberPanel({ id }: { id: string }) {
   const chats = useChatThreads(wid, `${path}?role=${encodeURIComponent(id)}`, path, { role: id });
   const following = useStore((s) => s.following.includes(id));
   const browser = useStore((s) => s.browsers[id]);
+  const voice = useVoice(), calling = voice.mode !== 'off' && voice.target === id;
   if (!m) return null;
   const closeBrowser = async () => {
     play('ui.click');
@@ -30,13 +32,14 @@ export function MemberPanel({ id }: { id: string }) {
         <Portrait role={id} size={64} />
         <div className="cp-who">
           <div className="cp-name" dir="auto" title={m.name}>{m.name}</div>
-          <div className="cp-job"><span className="job-tag" dir="auto">{m.job || (m.role === 'companion' ? 'Secretary' : 'Agent')}</span></div>
-          <div className="cp-meta"><span className="brain">{m.brain_label ?? 'no brain yet'}</span></div>
+          <div className="cp-job"><span className="job-tag" dir="auto" title={m.job || undefined}>{m.job || (m.role === 'companion' ? 'Secretary' : 'Agent')}</span></div>
+          <div className="cp-meta"><span className="brain" title={m.brain_label ?? undefined}>{m.brain_label ?? 'no brain yet'}</span></div>
         </div>
         <div className="cp-actions">
           {following
             ? <IconButton icon="following" active title={`${m.name} is following you: send them home`} onClick={() => { play('ui.click'); emit('dismiss', { ids: [id] }); }} />
             : <IconButton icon="call" title={`Call ${m.name} over`} onClick={() => { play('ui.click'); emit('summon', { ids: [id] }); }} />}
+          {m.role !== 'ceo' && m.speech && <IconButton icon="phone" active={calling} title={calling ? `Hang up on ${m.name}` : `Talk with ${m.name} out loud`} onClick={() => { play('ui.click'); if (calling) stopVoice(); else startCall(id); }} />}
           <IconButton icon={wide ? 'shrink' : 'expand'} title={wide ? 'Back to the normal width' : 'Make the chat wider'} onClick={() => { play('ui.click'); toggleWidePanel(); }} />
           <IconButton icon="gear" title="Settings" onClick={() => { play('ui.open'); setState({ modal: 'member' }); }} />
           <IconButton icon="close" title="Close" onClick={() => setState({ talkingTo: null })} />

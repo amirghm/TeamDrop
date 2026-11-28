@@ -29,21 +29,21 @@ characters:
   # agent is the same kind of character, each row is just another face).
   rows:
     - { id: ceo,      for: ceo,      note: "the player: always the first row" }
-    - { id: companion,    for: companion,    note: "the secretary: the CEO's right hand, who waits at the reception" }
-    - { id: agent_1,       for: agent }
-    - { id: agent_2,       for: agent }
-    - { id: agent_3,       for: agent }
-    - { id: agent_4,       for: agent }
-    - { id: agent_5,       for: agent }
-    - { id: agent_6,       for: agent }
-    - { id: agent_7,       for: agent }
-    - { id: agent_8,       for: agent }
-    - { id: agent_9,       for: agent }
-    - { id: agent_10,      for: agent }
-    - { id: agent_11,      for: agent }
-    - { id: agent_12,      for: agent }
-    - { id: agent_13,      for: agent }
-    - { id: agent_14,      for: agent }
+    - { id: companion,    for: companion, gender: female,    note: "the secretary: the CEO's right hand, who waits at the reception" }
+    - { id: agent_1,       for: agent, gender: male }
+    - { id: agent_2,       for: agent, gender: female }
+    - { id: agent_3,       for: agent, gender: male }
+    - { id: agent_4,       for: agent, gender: female }
+    - { id: agent_5,       for: agent, gender: female }
+    - { id: agent_6,       for: agent, gender: female }
+    - { id: agent_7,       for: agent, gender: male }
+    - { id: agent_8,       for: agent, gender: female }
+    - { id: agent_9,       for: agent, gender: female }
+    - { id: agent_10,      for: agent, gender: male }
+    - { id: agent_11,      for: agent, gender: male }
+    - { id: agent_12,      for: agent, gender: female }
+    - { id: agent_13,      for: agent, gender: female }
+    - { id: agent_14,      for: agent, gender: female }
 
 sheets:
   cat:   # the office cat (tools/office-cat.mjs): walking toward the viewer, right, away (4 frames each), its idle poses,

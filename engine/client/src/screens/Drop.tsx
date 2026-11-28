@@ -44,7 +44,7 @@ export function Drop({ canGoBack, onDone, onCancel }: { canGoBack: boolean; onDo
         if (now !== last) { last = now; if (j.steps.some((s) => s.state === 'done')) play('ui.click'); }
         if (j.done) {
           if (j.error) { setError(j.error); play('ui.error'); setStarting(false); return; }
-          play('trial.passed'); setTimeout(() => alive.current && j.company && onDone(j.company), 900); return;
+          play('trial.passed'); try { sessionStorage.setItem('td.intro', j.company ?? ''); } catch { /* storage unavailable */ } setTimeout(() => alive.current && j.company && onDone(j.company), 900); return;
         }
         await new Promise((r) => setTimeout(r, 500));
       }

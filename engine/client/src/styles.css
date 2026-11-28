@@ -642,3 +642,35 @@ select.field.small { padding-right: 26px; }
 .drop-actions .btn { display: flex; align-items: center; justify-content: center; text-align: center; font-size: 18px; padding: 10px 18px; width: auto; }
 .drop-actions .btn.big { flex: 1; }
 .drop-logo { display: block; margin: 0 auto 4px; width: 72px; height: 72px; object-fit: contain; padding: 6px; background: #fff; border: 2px solid var(--ink); border-radius: 10px; animation: pop .3s ease-out both; }
+/* the job and the model of a teammate: one line each, cut with an ellipsis (the full text is the tooltip) */
+.cp-job .job-tag, .cp-meta > .brain { display: block; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; }
+.cp-meta { flex-wrap: nowrap; min-width: 0; } .cp-meta > .brain { min-width: 0; }
+.cp-meta > .brain { font-size: 12px; }
+
+/* talking with the team out loud */
+.voice-dock { position: absolute; right: 16px; bottom: 16px; z-index: 4; display: grid; justify-items: end; gap: 6px; max-width: min(380px, calc(100% - 32px)); pointer-events: auto; }
+.voice-row { display: flex; align-items: center; gap: 10px; }
+.voice-btn { width: 76px; height: 76px; border-radius: 50%; border: 3px solid var(--ink); background: var(--gold); color: var(--ink); display: grid; place-items: center; cursor: pointer; box-shadow: 0 3px 0 var(--ink), 0 6px 14px rgba(0,0,0,.35); transition: transform .08s; }
+.voice-btn:hover { transform: translateY(-2px); } .voice-btn:active { transform: translateY(1px); }
+.voice-btn.on { background: var(--danger); color: #fff; }
+.voice-btn.listening { animation: voice-pulse 1.3s ease-in-out infinite; } .voice-btn.speaking { background: var(--turquoise); color: var(--ink); animation: voice-pulse 1.6s ease-in-out infinite; }
+.voice-btn.thinking, .voice-btn.starting { background: var(--clay); color: #fff; }
+@keyframes voice-pulse { 0%, 100% { box-shadow: 0 3px 0 var(--ink), 0 0 0 0 color-mix(in srgb, var(--gold) 70%, transparent); } 50% { box-shadow: 0 3px 0 var(--ink), 0 0 0 14px transparent; } }
+.voice-hint { color: var(--parchment); background: rgba(0,0,0,.5); padding: 1px 8px; font-size: 13px; line-height: 18px; height: 20px; white-space: nowrap; } .voice-hint.muted { background: var(--clay); color: #fff; }
+.voice-chat { font-size: 14px; padding: 6px 12px; }
+.voice-caption { background: var(--parchment); border: 3px solid var(--ink); padding: 8px 10px; font-size: 14px; line-height: 1.4; display: grid; gap: 3px; box-shadow: 0 3px 0 var(--ink); max-width: 100%; }
+.voice-caption small { opacity: .7; font-weight: 700; } .voice-caption .you b { color: var(--lapis); } .voice-caption .them b { color: var(--clay); } .voice-caption.err { background: #f4d4cf; color: var(--danger); font-weight: 700; }
+.voice-in-panel { padding: 6px 10px; border-bottom: 3px solid var(--ink); } .voice-in-panel .voice-caption { box-shadow: none; border-width: 2px; }
+.voice-bar { flex: none; margin-top: auto; display: flex; gap: 8px; align-items: stretch; padding: 8px 10px; border-top: 3px solid var(--ink); background: color-mix(in srgb, var(--parchment) 80%, var(--gold)); }
+.voice-bar .voice-caption { flex: 1; min-width: 0; box-shadow: none; border-width: 2px; }
+.btn.hangup { background: var(--danger); color: #fff; font-size: 16px; padding: 8px 16px; align-self: center; white-space: nowrap; }
+.voice-send { justify-self: start; margin-top: 2px; }
+.composer-actions .btn.hangup { background: var(--danger); color: #fff; } .composer-actions .btn.on-mute { background: var(--clay); color: #fff; } .composer-actions .btn svg { margin-right: 4px; }
+.voice-status { opacity: 1; } .voice-status b { color: var(--lapis); }
+.composer.calling textarea { cursor: default; }
+@media (max-width: 640px) { .hud { flex-direction: column; gap: 8px; } .hud-right { order: -1; margin-left: auto; } .hud-left { min-width: 0; align-self: stretch; } }
+.party-item.all-hands { border-style: solid; background: color-mix(in srgb, var(--parchment) 70%, #fffaf0); }
+.voice-mute { width: 76px; height: 76px; border-radius: 50%; border: 3px solid var(--ink); background: #fffaf0; color: var(--ink); display: grid; place-items: center; cursor: pointer; box-shadow: 0 3px 0 var(--ink), 0 6px 14px rgba(0,0,0,.35); }
+.voice-mute svg { width: 30px; height: 30px; } .voice-mute:hover { transform: translateY(-1px); }
+.voice-mute.on { background: var(--clay); color: #fff; }
+.voice-caption.open { cursor: pointer; } .voice-caption.open:hover { background: color-mix(in srgb, var(--parchment) 80%, #fff); } .voice-caption.open:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }

@@ -58,6 +58,7 @@ export function saveParty(ctx, input, id = null, { starter = false } = {}) {
 }
 export function deleteParty(ctx, id) {
   const p = getParty(ctx, id);
+  if (p.all_hands) bad('the all-hands room stays: it is where the whole team talks with you');
   if (partyChats(ctx, p.id).some((t) => partyBusy(t.id))) bad('this project is busy; stop it first', 409);
   fs.rmSync(fileOf(ctx, id), { force: true });
   return { ok: true };
@@ -158,7 +159,7 @@ export function roomPrompt(ctx, party, tid, role) {
     sharedText(ctx, party.id),
     'This is the project room: everybody sees every message. Below is the conversation so far.',
     transcript(ctx, tid, party.id, copies),
-    `Now it is your turn, ${m.name}. Do the part of the work that is yours and reply in the room. If you need a teammate to act next, write @Name in your reply and say exactly what you need from them; that teammate speaks next. Mention nobody unless you need them to act. When the job (or your part of it, with nobody else needed) is finished, reply with the result and mention nobody: that ends the job.`,
+    `Now it is your turn, ${m.name}. Do the part of the work that is really yours and reply in the room, truthfully: report only what you actually did or know, and if you lack information, a file or access, say what you need and ask the CEO. If you need a teammate to act next, write @Name in your reply and say exactly what you need from them; that teammate speaks next. A teammate answers only when you write @Name (a name without the @ does nothing), so never address or ask a teammate anything without it, and mention nobody unless you need them to act. When the job (or your part of it, with nobody else needed) is finished, reply with the result and mention nobody: that ends the job.`,
   ].filter(Boolean).join('\n\n');
 }
 
@@ -167,7 +168,7 @@ export function roomPrompt(ctx, party, tid, role) {
  * The CEO writes in a project chat: the room takes turns until the job is done (or someone needs the CEO).
  * Resolves when the room goes quiet. `files` are given to the first speaker.
  */
-export async function runParty(ctx, tid, text, files, emit) {
+export async function runParty(ctx, tid, text, files, emit, { voice = false, speakers = null } = {}) {
   const thread = getThread(ctx, tid);
   if (thread.kind !== 'party') bad('not a project chat');
   const party = getParty(ctx, thread.party);
@@ -177,7 +178,7 @@ export async function runParty(ctx, tid, text, files, emit) {
   const msg = String(text ?? '').trim();
   appendEvent(ctx, tid, { type: 'ceo.message', text: msg, ...(files.length ? { attachments: publicFiles(files) } : {}) });
   if (!thread.title) updateThread(ctx, tid, { title: msg.slice(0, 48) || files[0]?.name || 'Project chat' });
-  await chain(ctx, tid, party, members, ceoSpeakers(ctx, msg, members), files, emit);
+  await chain(ctx, tid, party, members, speakers?.length ? speakers.filter((m) => members.includes(m)) : ceoSpeakers(ctx, msg, members), files, emit, voice);
 }
 
 /** The CEO answered a sign-off of a member in the room: that member carries on. */
@@ -190,22 +191,23 @@ export async function resumeParty(ctx, tid, role, emit) {
   await chain(ctx, tid, party, members, [role, ...waiting], [], emit);
 }
 
-async function chain(ctx, tid, party, members, first, files, emit) {
+async function chain(ctx, tid, party, members, first, files, emit, voice = false) {
   chains.add(tid); stopped.delete(tid);
-  const { max_turns: cap } = cfg(ctx);
   const spoke = new Set();
-  const queue = [first].flat().filter(Boolean), asked = new Set(queue);   // asked: the CEO's own picks, who also get the attached files
+  const queue = [first].flat().filter(Boolean), asked = new Set(queue);
+  const cap = voice ? queue.length + 2 : cfg(ctx).max_turns;      // out loud, the room does not wander: each one asked speaks once, plus at most two answers to an @mention between teammates
+  // asked (below): the CEO's own picks, who also get the attached files
   let turns = 0, paused = false, limit = false, ok = true;
   // A conversation brings the project to the CEO. Keep them there between replies instead of
   // replacing each member's movement queue with a trip to the hall and another trip home.
-  emit({ type: 'party.gather', thread: tid, party: party.id, members });
+  if (!voice) emit({ type: 'party.gather', thread: tid, party: party.id, members });        // out loud, the team stays where it is unless the CEO says to come (the mediator)
   try {
     while (queue.length && !stopped.has(tid)) {
       const speaker = queue.shift();
       if (turns >= cap) { limit = true; break; }
       turns++;
       updateThread(ctx, tid, { speaker, queue: [...queue] });
-      const r = await runTurn(ctx, tid, '', emit, asked.delete(speaker) ? files : [], { fromCEO: false, role: speaker, prompt: roomPrompt(ctx, party, tid, speaker), record: false })
+      const r = await runTurn(ctx, tid, '', emit, asked.delete(speaker) ? files : [], { fromCEO: false, role: speaker, prompt: roomPrompt(ctx, party, tid, speaker), record: false, voice })
         .catch((e) => ({ ok: false, error: e.message }));
       if (!r.ok) { ok = false; break; }
       spoke.add(speaker);
@@ -217,8 +219,25 @@ async function chain(ctx, tid, party, members, first, files, emit) {
     chains.delete(tid);
     const wasStopped = stopped.delete(tid);
     try { updateThread(ctx, tid, { speaker: null, state: 'waiting', queue: paused ? queue : [] }); } catch { /* the chat was deleted */ }
-    if (limit) appendEvent(ctx, tid, { type: 'party.paused', turns, text: `The project paused after ${turns} turns. Say "continue" to let it carry on.` });
+    if (limit && !voice) appendEvent(ctx, tid, { type: 'party.paused', turns, text: `The project paused after ${turns} turns. Say "continue" to let it carry on.` });
     if (ok && !paused && !limit && !wasStopped && spoke.size) emit({ type: 'party.done', thread: tid, party: party.id, members: [...spoke] });
     emit({ type: 'party.idle', thread: tid });
   }
+}
+
+
+// ---------- all hands ----------
+/**
+ * The room where the whole team is, kept for the company's lifetime: everything said to the team out loud lands here, and every
+ * answer too. Created the first time it is needed; teammates who joined since are added. Returns { party, thread }.
+ */
+export function ensureAllHands(ctx) {
+  const agents = ctx.crew.filter((c) => c.role === 'agent').map((c) => c.id);
+  if (!agents.length) bad('the team has no teammates yet');
+  let party = listParties(ctx).find((p) => p.all_hands);
+  if (!party) party = write(ctx, { id: crypto.randomUUID(), created_at: new Date().toISOString(), name: 'All hands', goal: 'The whole team, in one room: talk to everyone here, and only the right person answers.', members: agents, all_hands: true });
+  else if (agents.some((m) => !party.members.includes(m)) || party.members.some((m) => !agents.includes(m))) party = write(ctx, { ...party, members: agents });
+  ensureShared(ctx, party.id);
+  const thread = partyChats(ctx, party.id)[0] ?? createPartyChat(ctx, party.id, 'All hands');
+  return { party, thread };
 }

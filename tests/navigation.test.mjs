@@ -17,7 +17,7 @@ const { clearWalk, walkingPath, NavigationGrid } = await import(navigation);
 const { homeGeometry } = await import(geometry);
 const stub = stubModule(`
   export default { Scene: class {}, Display: { Color: { HexStringToColor: () => ({ color: 0 }) } }, Math: { Distance: { Between: (ax, ay, bx, by) => Math.hypot(ax - bx, ay - by) } } };
-  export const emit = () => {}, on = () => {}, play = () => {};
+  export const emit = () => {}, on = () => {}, toast = () => {}, play = () => {};
   export const nearestProp = () => {}, standSpots = () => {}, facing = () => {}, clampQueue = () => {};
   export const TEX = 1, CHAR_TEX = 1, BEE_SCALE = 1, IDLE_FRAME = 1, walkFrame = () => 0, BODY_FONT = 'sans-serif';
   let building;

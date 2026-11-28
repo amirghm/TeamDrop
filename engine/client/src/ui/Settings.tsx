@@ -10,6 +10,8 @@ import { notify, notifyPrefs, setNotifyPrefs } from '../notify';
 import { FolderPicker, useFolderDialog } from './FolderPicker';
 import { openAbout, APP_VERSION, BrandIcon } from './Brand';
 import { AddYourBrain } from './AddYourBrain';
+import { setHintShown, useHintShown } from './hintPref';
+import { useConfirm } from './ConfirmDialog';
 
 /** The same test as the server's: a variable name is SHOUTED; anything else in the key box is a key (and is masked). */
 const looksLikeEnvName = (s: string) => /^[A-Z_][A-Z0-9_]{1,63}$/.test(String(s).trim());
@@ -95,8 +97,12 @@ export function Settings({ focusCompany = false }: { focusCompany?: boolean }) {
         <DefaultFolder />
         <h3>Sound</h3>
         <label className="form-row"><span>Effects</span><input type="range" min={0} max={1} step={0.05} defaultValue={0.8} onChange={(e) => { setSfxVolume(Number(e.target.value)); play('ui.click'); }} /></label>
+        <h3>Office</h3>
+        <HintSetting />
         <h3>Notifications</h3>
         <NotifySettings />
+        <h3>Close the company</h3>
+        <DeleteCompany />
         <div className="settings-about"><p className="muted small">Saved on this computer in <code>{s.storage.company}</code></p><button className="link" onClick={openAbout}>About TeamDrop</button></div>
         <div className="row end"><button className="btn" onClick={close}>Cancel</button><button className="btn primary" disabled={saving} onClick={save}>{saving ? 'Saving…' : 'Save'}</button></div>
       </div>
@@ -255,6 +261,40 @@ function NotifySettings() {
       <label className="check"><input type="checkbox" checked={prefs.desktop} onChange={(e) => set({ desktop: e.target.checked })} /> Show a desktop notification when TeamDrop is in the background</label>
       <p className="muted small">The team's work itself (tool calls, typing) is silent. A notification means someone is waiting for your answer, or a job ended while you were away.</p>
       <div className="row"><button className="btn small" onClick={() => void sendTest()}>Send a test</button></div>
+    </>
+  );
+}
+
+/** The tip line at the bottom of the office. */
+function HintSetting() {
+  const shown = useHintShown();
+  return <label className="check"><input type="checkbox" checked={shown} onChange={(e) => setHintShown(e.target.checked)} /> Show the tips at the bottom of the office (how to walk and talk)</label>;
+}
+
+/** Permanently close the company: its team, chats, memory and keys go. The folders it worked in are yours and stay. */
+function DeleteCompany() {
+  const wid = useStore((s) => s.companyId)!, name = useStore((s) => s.company.company.name) as string;
+  const [ask, dialog] = useConfirm();
+  const [busy, setBusy] = useState(false);
+  const go = async () => {
+    let typed = '';
+    const yes = await ask({ title: `Close ${name} for good?`, danger: true, ok: 'Delete the company',
+      body: 'This deletes the team, every chat, their memory, saved keys and sign-ins. It cannot be undone. The folders your team worked in are not touched.',
+      input: { label: `Type "${name}" to confirm`, max: 120 }, onText: (t) => { typed = t; } });
+    if (!yes) return;
+    if (typed.trim() !== name.trim()) { toast({ kind: 'error', title: 'The name did not match: nothing was deleted' }); return; }
+    setBusy(true);
+    try {
+      await api(`/companies/${wid}`, { method: 'DELETE', body: { confirm: typed } });
+      try { localStorage.removeItem('td.lastCompany'); sessionStorage.setItem('td.atTitle', '1'); } catch { /* storage unavailable */ }
+      location.reload();
+    } catch (e: any) { toast({ kind: 'error', title: e.message }); setBusy(false); }
+  };
+  return (
+    <>
+      <p className="muted small">Close this company and delete everything TeamDrop keeps for it. Your own folders stay.</p>
+      <div className="row"><button type="button" className="btn small danger" disabled={busy} onClick={() => void go()}>{busy ? 'Deleting…' : 'Delete this company…'}</button></div>
+      {dialog}
     </>
   );
 }

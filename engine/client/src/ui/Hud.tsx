@@ -5,7 +5,7 @@ import { Icon } from './Icon';
 
 export function Hud({ onExit }: { onExit: () => void }) {
   const company = useStore((s) => s.company);
-  const parties = company.parties ?? [];
+  const parties = (company.parties ?? []).filter((p: any) => !p.all_hands);       // the all-hands room is always there: only projects are counted
   const open = (modal: 'settings' | 'parties') => { play('ui.open'); setState({ modal, partyEdit: null }); };
   return (
     <div className="hud" onPointerDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()}>

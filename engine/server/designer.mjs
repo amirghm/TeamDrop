@@ -2,6 +2,7 @@
 // mission, brand voice and colors), and a management team that fits the business. No starter projects: the meetings stay empty until the CEO starts one.
 // It reads the page text and looks at the site's share image or logo (multimodal), and answers in a fixed JSON schema.
 import { fetchImage, saturation } from './site.mjs';
+import { cleanGender, cleanLanguage } from './voices.mjs';
 
 const API = 'https://generativelanguage.googleapis.com/v1beta';
 const DEFAULT_MODEL = 'gemini-flash-latest';
@@ -17,6 +18,7 @@ const SCHEMA = {
     about: S('What the company does and for whom, in one or two plain sentences (max 300 characters).'),
     slogan: S('Its slogan or tagline, at most 60 characters so it fits on two lines of the sign in the lobby. Use the one on the site if there is one (shortened to fit, keeping its meaning and language); otherwise write a short one in its voice.'),
     mission: S('Why the company exists, in one sentence.'),
+    language: { type: 'STRING', enum: ['en', 'fr', 'de', 'es', 'pt'], description: 'The language of the company\'s own customers and website: en, fr, de, es or pt (the languages the team can speak aloud); en when it is another one.' },
     voice: S('The brand voice in a few words, e.g. "warm, calm and a little playful".'),
     brief: S('The business brief every teammate will read before every task: plain markdown, 1500 to 4000 characters, with these sections in order: "## What we offer" (each product or service, concretely, with prices or plans when the pages state them), "## Who it is for" (customers and their problems), "## What makes us different", "## Market and competitors" (who else is out there and how this company differs, from the market search), "## Key facts" (bullets: numbers, places, integrations, certifications, anything the pages state), "## Priorities now" (3 things a new team should push first, inferred from the site), "## How we talk" (voice, words to use and to avoid). Only what the pages and the search support: write "not stated on the site" instead of guessing.'),
     colors: { type: 'ARRAY', items: S('A brand color as #rrggbb.'), description: '2 to 4 brand colors, the main one first.' },
@@ -25,17 +27,19 @@ const SCHEMA = {
       items: {
         type: 'OBJECT',
         properties: {
-          name: S('A human first name, different for every teammate.'),
+          name: S('A human first name that clearly belongs to a man or a woman (and to the company\'s language), different for every teammate.'),
+          gender: { type: 'STRING', enum: ['male', 'female'], description: 'The gender of the person that first name belongs to. Mix men and women across the team: no more than 5 men and no more than 5 women.' },
+          intro: S('What this teammate says out loud to the CEO on the first day, in first person, in the company language: their name, position and what they will own, warm and in their personality (max 220 characters, two short sentences).'),
           job: S('The position, using the standard abbreviation when there is one: CTO, CMO, COO, CFO, CPO, CCO, CRO, CDO, CISO, or a "Head of …" title when no C-title fits. At most 4 words, never "Assistant" or "Specialist".'),
           function: S('What this executive owns in THIS company, concretely (max 200 characters).'),
           personality: S('A short personality that fits the brand (max 120 characters).'),
           objectives: { type: 'ARRAY', items: S('One objective, max 160 characters.'), description: '2 to 4 concrete objectives for this teammate in THIS company: what they must achieve, and how a good result is measured.' },
         },
-        required: ['name', 'job', 'function', 'personality', 'objectives'],
+        required: ['name', 'gender', 'intro', 'job', 'function', 'personality', 'objectives'],
       },
     },
   },
-  required: ['name', 'about', 'slogan', 'mission', 'voice', 'brief', 'colors', 'team'],
+  required: ['name', 'about', 'slogan', 'mission', 'language', 'voice', 'brief', 'colors', 'team'],
 };
 
 const SYSTEM = `You set up companies in TeamDrop, where a company's CEO works with a team of AI agents.
@@ -114,7 +118,7 @@ export function cleanDesign(out, site) {
     const name = clip(t?.name, 40).split(' ')[0];
     if (!name || names.has(name.toLowerCase())) continue;
     names.add(name.toLowerCase());
-    team.push({ name, job: clip(t.job, 40) || 'Generalist', function: clip(t.function, 400), personality: clip(t.personality, 200), objectives: (Array.isArray(t.objectives) ? t.objectives : []).map((o) => clip(o, 200)).filter(Boolean).slice(0, 5) });
+    team.push({ name, gender: cleanGender(t.gender), intro: clip(t.intro, 300), job: clip(t.job, 40) || 'Generalist', function: clip(t.function, 400), personality: clip(t.personality, 200), objectives: (Array.isArray(t.objectives) ? t.objectives : []).map((o) => clip(o, 200)).filter(Boolean).slice(0, 5) });
     if (team.length === 6) break;
   }
   if (!team.length) throw new DesignError('Gemini did not suggest a team');
@@ -125,7 +129,7 @@ export function cleanDesign(out, site) {
     name: clip(out?.name, 60) || clip(site.site_name, 60) || clip(site.title, 60) || site.host,
     about: clip(out?.about, 400), slogan: clip(out?.slogan, 120), mission: clip(out?.mission, 400), brief: clipText(out?.brief, 6000),
     brand: { colors: [...new Set(colors)].slice(0, 4), voice: clip(out?.voice, 200), ...(site.logo ? { logo: site.logo } : {}) },
-    team,
+    team, language: cleanLanguage(out?.language),
   };
 }
 
@@ -136,10 +140,37 @@ export async function designCompany(site, { allowPrivate = false } = {}) {
   const parts = [{ text: promptFor(site) }];
   const image = await fetchImage(site.image ?? site.logo, { allowPrivate });
   if (image) parts.push({ text: 'The site\'s share image or logo:' }, { inlineData: { mimeType: image.mime, data: image.data } });
-  const { model, out } = await generate(key, {
-    systemInstruction: { parts: [{ text: SYSTEM }] },
-    contents: [{ role: 'user', parts }],
-    generationConfig: { responseMimeType: 'application/json', responseSchema: SCHEMA, temperature: 0.6 },
+  // a model now and then answers with no usable team (or half a JSON): one more try before giving up
+  let last;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const { model, out } = await generate(key, {
+        systemInstruction: { parts: [{ text: SYSTEM }] },
+        contents: [{ role: 'user', parts }],
+        generationConfig: { responseMimeType: 'application/json', responseSchema: SCHEMA, temperature: 0.6 },
+      });
+      return { ...cleanDesign(out, site), model, looked_at_image: !!image };
+    } catch (e) { last = e; if (e?.status === 401 || e?.status === 503) throw e; }
+  }
+  throw last;
+}
+
+/** A small structured question to Gemini (used where speed matters: the router): resolves the parsed JSON answer. */
+export async function askJson({ system, prompt, schema, temperature = 0.1, model = null, timeoutMs = 90_000 }) {
+  const key = process.env.GEMINI_API_KEY;
+  if (!key) throw new DesignError('add GEMINI_API_KEY to the .env file', 503);
+  if (model) {
+    // a named model (the mediator's small fast one): no fallback search, a short timeout
+    const r = await fetch(`${API}/models/${model}:generateContent`, { method: 'POST', headers: { 'x-goog-api-key': key, 'content-type': 'application/json' }, signal: AbortSignal.timeout(timeoutMs),
+      body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig: { responseMimeType: 'application/json', responseSchema: schema, temperature } }) }).catch((e) => { throw new DesignError(`could not reach Gemini (${e.message})`); });
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) throw new DesignError(`Gemini: ${data?.error?.message ?? `HTTP ${r.status}`}`);
+    try { return JSON.parse((data.candidates?.[0]?.content?.parts ?? []).map((x) => x.text ?? '').join('')); } catch { throw new DesignError('Gemini answered something that is not JSON'); }
+  }
+  const { out } = await generate(key, {
+    systemInstruction: { parts: [{ text: system }] },
+    contents: [{ role: 'user', parts: [{ text: prompt }] }],
+    generationConfig: { responseMimeType: 'application/json', responseSchema: schema, temperature, thinkingConfig: { thinkingBudget: 0 } },
   });
-  return { ...cleanDesign(out, site), model, looked_at_image: !!image };
+  return out;
 }

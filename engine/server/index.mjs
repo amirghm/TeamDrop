@@ -7,18 +7,21 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { pipeline } from 'node:stream/promises';
 import { WebSocketServer } from 'ws';
-import { HOME, allPacks, listCompanies, companyCtx, saveCompany, createCompany, cleanMember, cleanProfile, detected, migrateCompanies, addYourselfMessage } from './company.mjs';
+import { HOME, allPacks, listCompanies, companyCtx, saveCompany, createCompany, ensureVoices, cleanMember, cleanProfile, detected, migrateCompanies, addYourselfMessage, deleteCompany } from './company.mjs';
 import { atlasFor, sheetImage } from './art.mjs';
 import { readSite } from './site.mjs';
 import { designCompany } from './designer.mjs';
 import { startDrop, dropState, dropLogo } from './drop.mjs';
 import { webResearch } from './research.mjs';
+import { speechToken, whoAnswers, legacyGenders } from './voice.mjs';
+import { mediate, lastLines, ACK, IDLE_MS } from './mediator.mjs';
+import { cleanLanguage } from './voices.mjs';
 import { officeArt, deskCells, companyLogo, logoForCompany, saveLogoUpload } from './office-art.mjs';
 import { claudeAuthStatus, startClaudeLogin, sendClaudeLoginCode, claudeLoginState } from './agents/claude-auth.mjs';
 import { listThreads, createThread, deleteThread, getThread, updateThread, readEvents, appendEvent, accessMessage } from './threads.mjs';
 import { runTurn, stopTurn, stopAllTurns, activeTurnCount, brainOf, isWorking, requestAccess, openSignoffs } from './agents/runner.mjs';
 import { openShared } from './party-files.mjs';
-import { listParties, getParty, saveParty, deleteParty, removeFromParties, partyChats, createPartyChat, runParty, resumeParty, stopParty, stopAllParties, partyBusy } from './parties.mjs';
+import { listParties, getParty, saveParty, deleteParty, removeFromParties, ensureAllHands, partyChats, createPartyChat, runParty, resumeParty, stopParty, stopAllParties, partyBusy } from './parties.mjs';
 import { adoptLegacyKeys, cleanProviders, hasKey, keyFor, looksLikeEnvName } from './keys.mjs';
 import { saveAttachmentStream, saveAttachment, publicFiles, getAttachment, resolveAttachments, replyFile, allowReplyFile, addReferences } from './attachments.mjs';
 import { listGrants, grant, revoke, checkFolder, checkScope, deny, holds } from './gate.mjs';
@@ -61,6 +64,7 @@ function officeAtlas(ctx) {
 
 /** Everything the client needs to draw a company. */
 function companyView(ctx) {
+  ctx = ensureVoices(ctx);                          // a teammate of an older company gets a gender and a voice the first time
   const working = new Set(listThreads(ctx).filter((t) => t.state === 'working' && isWorking(t.id)).map((t) => (t.kind === 'party' ? t.speaker : t.role)).filter(Boolean));
   const k = ctx.packs.byKind;
   const scenery = k.scenery?.scenery ?? {};
@@ -71,7 +75,7 @@ function companyView(ctx) {
     crew: ctx.crew.map((c) => {
       const b = brainOf(ctx, c.id);
       return { id: c.id, role: c.role, order: c.order, name: c.name, job: c.job, function: c.function, personality: ctx.doc.crew.find((m) => m.id === c.id)?.personality ?? '', look: c.look, home: c.home,
-        avatar: c.avatar ?? null,
+        avatar: c.avatar ?? null, gender: c.gender ?? null, speech: c.speech ?? null, intro: c.intro ?? '', objectives: c.objectives ?? [],
         brain: c.brain ?? null, brain_label: b.provider === 'none' ? null : `${b.label}${b.model ? ' · ' + b.model : ''}`, working: working.has(c.id),
         benches: benchesOf(ctx, c.id) };
     }),
@@ -88,9 +92,9 @@ function companyView(ctx) {
 const companyChanged = (id) => emitTo(id)({ type: 'company' });
 
 /** One turn in a chat with one member. */
-async function turn(ctx, tid, text, files = []) {
+async function turn(ctx, tid, text, files = [], opts = {}) {
   const emit = emitTo(ctx.id), thread = getThread(ctx, tid);
-  try { await runTurn(ctx, tid, text, emit, files); }
+  try { await runTurn(ctx, tid, text, emit, files, opts); }
   catch (e) { emit({ type: 'thread.event', thread: tid, role: thread.role, kind: thread.kind, party: thread.party, ev: { type: 'turn.error', message: e.message } }); }
 }
 
@@ -140,7 +144,7 @@ route('POST', '/api/drop', async ({ req }) => {
 // a drop with progress: POST starts a job (it founds the company when it is done), GET answers where it is
 route('POST', '/api/drop/start', async ({ req }) => {
   const b = await body(req);
-  return { id: startDrop(b.website, { found: (draft) => foundCompany({ name: draft.name, website: draft.website, about: draft.about, slogan: draft.slogan, mission: draft.mission, brief: draft.brief, brand: draft.brand, crew: draft.team, projects: [], template: 'blank' }, { wait: true }) }) };
+  return { id: startDrop(b.website, { found: (draft) => foundCompany({ name: draft.name, website: draft.website, about: draft.about, slogan: draft.slogan, mission: draft.mission, brief: draft.brief, language: draft.language, brand: draft.brand, crew: draft.team, projects: [], template: 'blank' }, { wait: true }) }) };
 });
 route('GET', '/api/drop/:job/logo', ({ p, res }) => {
   const logo = dropLogo(p.job);
@@ -163,7 +167,7 @@ async function foundCompany(input, { wait = false } = {}) {
   return { id };
 }
 route('POST', '/api/companies', async ({ req }) => foundCompany(await body(req)));
-route('GET', '/api/companies/:id/company', ({ p }) => companyView(W(p)));
+route('GET', '/api/companies/:id/company', async ({ p }) => companyView(await legacyGenders(W(p))));
 // the office art of a company, graded toward its brand colors (office-art.mjs): office (the painted office) or desks
 route('GET', '/api/companies/:id/office/:asset', ({ p, res }) => {
   const ctx = W(p), png = officeArt(String(p.asset).replace(/\.png$/, ''), ctx.doc.brand?.colors ?? [], { home: HOME });
@@ -222,6 +226,20 @@ route('PUT', '/api/companies/:id/crew/:mid', async ({ p, req }) => {
   });
   companyChanged(p.id);
   return companyView(next);
+});
+// Close a company for good. The CEO has to type its name (the app asks); the team is stopped first, and the folders it worked in are not touched.
+route('DELETE', '/api/companies/:id', async ({ p, req }) => {
+  const ctx = W(p), b = await body(req, 10_000).catch(() => ({}));
+  if (String(b?.confirm ?? '').trim() !== String(ctx.doc.name ?? '').trim()) fail('type the company name to confirm', 400);
+  const threads = listThreads(ctx).map((t) => t.id);
+  for (const tid of threads) { stopParty(tid); stopTurn(tid); }
+  for (let i = 0; i < 40 && threads.some((tid) => isWorking(tid) || partyBusy(tid)); i++) await new Promise((r) => setTimeout(r, 100));
+  if (threads.some((tid) => isWorking(tid) || partyBusy(tid))) fail('the team is still working: stop it and try again', 409);
+  for (const m of ctx.crew) await browse.close(ctx, m.id).catch(() => {});
+  deleteCompany(p.id);
+  for (const ws of sockets.get(p.id) ?? []) { try { ws.close(); } catch { /* gone already */ } }
+  sockets.delete(p.id);
+  return { ok: true };
 });
 route('DELETE', '/api/companies/:id/crew/:mid', ({ p }) => {
   const ctx = W(p), m = ctx.member(p.mid);
@@ -354,16 +372,66 @@ route('DELETE', '/api/companies/:id/threads/:tid', ({ p }) => {
   return { ok: true };
 });
 route('POST', '/api/companies/:id/threads/:tid/messages', async ({ p, req }) => {
-  const { text, attachments } = await body(req);
+  const { text, attachments, voice } = await body(req);
   const ctx = W(p), thread = getThread(ctx, p.tid);
   if (isWorking(p.tid) || partyBusy(p.tid)) fail(thread.kind === 'party' ? 'the project is still working' : 'this teammate is still working', 409);
   const msg = String(text ?? '').trim(), files = resolveAttachments(ctx, p.tid, attachments);
   if (!msg && !files.length) fail('empty message');
   if (msg.length > 20000) fail('message too long', 413);
-  if (thread.kind === 'party') void runParty(ctx, p.tid, msg, files, emitTo(p.id)).catch((e) => emitTo(p.id)({ type: 'thread.event', thread: p.tid, role: thread.speaker, kind: thread.kind, party: thread.party, ev: { type: 'turn.error', message: e.message } }));
-  else void turn(ctx, p.tid, msg, files);
+  if (thread.kind === 'party') void runParty(ctx, p.tid, msg, files, emitTo(p.id), { voice: voice === true }).catch((e) => emitTo(p.id)({ type: 'thread.event', thread: p.tid, role: thread.speaker, kind: thread.kind, party: thread.party, ev: { type: 'turn.error', message: e.message } }));
+  else void turn(ctx, p.tid, msg, files, { voice: voice === true });
   return { ok: true };
 });
+/** The CEO speaks while the team is still answering: they are cut off (talking over someone), then the new words are heard. */
+async function interruptBusy(tid) {
+  if (!(isWorking(tid) || partyBusy(tid))) return;
+  stopParty(tid); stopTurn(tid);
+  for (let i = 0; i < 40 && (isWorking(tid) || partyBusy(tid)); i++) await new Promise((r) => setTimeout(r, 100));
+  if (isWorking(tid) || partyBusy(tid)) fail('the team is still answering', 409);
+}
+// talking with the team out loud (voice.mjs): a token for a speech socket, and the all-hands room
+route('GET', '/api/voice/token', async () => speechToken());
+route('GET', '/api/companies/:id/allhands', ({ p }) => { const { party, thread } = ensureAllHands(W(p)); return { party: party.id, thread: thread.id, members: party.members }; });
+// Everything said out loud goes through the mediator (mediator.mjs): a person (a NEW chat in their conversations), the team (the
+// all-hands room; nobody gathers), or a move for the team. `pinned` is a call started from a teammate's panel.
+const voiceSessions = new Map();                    // company id -> { target, thread, at }: the person the CEO is talking with now
+route('POST', '/api/companies/:id/voice/say', async ({ p, req }) => {
+  const ctx = W(p), b = await body(req), msg = String(b.text ?? '').trim();
+  if (!msg) fail('nothing was said');
+  if (msg.length > 2000) fail('too long', 413);
+  const { party, thread: room } = ensureAllHands(ctx), members = party.members, now = Date.now();
+  let s = voiceSessions.get(ctx.id);
+  if (s && now - s.at > IDLE_MS) s = undefined;                                        // the talk went quiet: it is over
+  const pinned = typeof b.pinned === 'string' && members.includes(b.pinned) ? b.pinned : null;
+  if (pinned && s?.target !== pinned) s = { target: pinned, thread: null, at: now };
+  const recent = lastLines(ctx, readEvents(ctx, s?.thread ?? room.id));
+  const near = b.near === null ? null : typeof b.near === 'string' ? b.near : undefined;       // the big talk button says who the CEO stands next to (null: nobody)
+  const d = await mediate(ctx, msg, members, { target: s?.target ?? null, recent, ...(pinned ? {} : { near }) });
+  if (d.action) { const lang = ACK[cleanLanguage(ctx.doc.language)] ?? ACK.en; if (s) { s.at = now; voiceSessions.set(ctx.id, s); } const one = d.action.who?.length === 1;                                            // one person was asked: they answer for themselves, in the singular
+    return { mode: 'action', action: d.action, ack: (one && lang[`${d.action.type}1`]) || lang[d.action.type], by: d.action.who?.[0] ?? null, via: d.via }; }
+  if (d.mode === 'person') {
+    const who = d.who[0]; let newChat = false;
+    if (!s || s.target !== who || !s.thread) {
+      // one voice chat per person per day: today's is picked up again, else a new one is made
+      const today = new Date().toDateString();
+      const t = listThreads(ctx, who, 'chat').find((x) => /^Voice chat/.test(x.title ?? '') && new Date(x.created_at).toDateString() === today)
+        ?? createThread(ctx, { role: who, kind: 'chat', title: `Voice chat · ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` });
+      s = { target: who, thread: t.id, at: now }; newChat = true;                          // (the chat shown is the one the talk goes to)
+    }
+    s.at = now;
+    await interruptBusy(s.thread);
+    void turn(ctx, s.thread, msg, [], { voice: true });
+    if (d.end) voiceSessions.delete(ctx.id); else voiceSessions.set(ctx.id, s);        // goodbye: it resets, the next talk is a new chat
+    emitTo(p.id)({ type: 'thread.event', thread: s.thread, role: who, kind: 'chat', ev: { type: 'voice.chat', newChat } });
+    return { mode: 'person', who: [who], thread: s.thread, newChat, end: d.end, via: d.via };
+  }
+  voiceSessions.delete(ctx.id);                                                         // turning to the team ends a talk with one person
+  const speakers = d.who.length ? d.who : await whoAnswers(ctx, msg, members, {});
+  await interruptBusy(room.id);
+  void runParty(ctx, room.id, msg, [], emitTo(p.id), { voice: true, speakers }).catch((e) => emitTo(p.id)({ type: 'thread.event', thread: room.id, role: speakers[0], kind: 'party', party: party.id, ev: { type: 'turn.error', message: e.message } }));
+  return { mode: 'team', who: speakers, thread: room.id, party: party.id, via: d.via };
+});
+route('POST', '/api/companies/:id/voice/end', ({ p }) => { voiceSessions.delete(p.id); return { ok: true }; });
 route('POST', '/api/companies/:id/threads/:tid/stop', ({ p }) => { stopParty(p.tid); stopTurn(p.tid); return { ok: true }; });
 async function sendFile(res, file, download = false) {
   res.writeHead(200, { 'content-type': file.type, 'content-disposition': `${download || !file.type.startsWith('image/') ? 'attachment' : 'inline'}; filename="attachment"; filename*=UTF-8''${encodeURIComponent(file.name)}`, 'cache-control': 'private, no-store', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'; sandbox" });

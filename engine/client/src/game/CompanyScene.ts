@@ -3,7 +3,7 @@
 // Phaser 4 (WebGL). Talks to React only through the store's event bus.
 import { nearestProp, standSpots, facing, clampQueue, type Pt } from './commands';
 import Phaser from 'phaser';
-import { emit, on } from '../store';
+import { emit, on, toast } from '../store';
 import { play } from '../audio/sfx';
 import { TEX, CHAR_TEX, BEE_SCALE } from './pixels';
 import { makeBuilding, makeMember, makePillar, makePoses, makeWorldArt } from './sprites';
@@ -92,6 +92,8 @@ export class CompanyScene extends Phaser.Scene {
   catTarget: Pt | null = null;
   catRest = 1800;
   catSleeping = false;
+  /** The long nap in its bed in the lounge: on the way, in the bed, and when the next zzz shows. */
+  catToBed = false; catOnBed = false; catZzz = 0;
   /** The cat's idle poses (its own sheet, packs/core/art/office/cat.png), the one it rests in, and until when it stretches. */
   catPoses = new Set<string>(); catPose = 'sit'; catStretchUntil = 0;
   /** The cat beside a teammate: about knee high. */
@@ -175,13 +177,13 @@ export class CompanyScene extends Phaser.Scene {
     const catStart = { x: cx * T + 24, y: cy * T + 18 };
     const catScale = this.catScale;
     this.cat = this.add.sprite(catStart.x, catStart.y, 'cat-down-1').setOrigin(0.5, 1).setScale(catScale).setDepth(catStart.y).setInteractive({ cursor: 'pointer' });
-    this.catDir = 'down'; this.catTarget = null; this.catRest = 1500; this.catSleeping = false;
+    this.catDir = 'down'; this.catTarget = null; this.catRest = 1500; this.catSleeping = false; this.catToBed = false; this.catOnBed = false;
     this.cat.on('pointerdown', (p: Phaser.Input.Pointer) => {
       if (!this.isOnCanvas(p) || !this.cat) return;
       play('ui.click');
       const lines = ['Purrrr… ♥', 'Meow! ♪', 'Mrrp?', '*stretches* ♥', 'Prrrr…'];
       const line = lines[this.catReaction++ % lines.length];
-      this.catSleeping = false; this.catStretchUntil = this.walkT + 1100;
+      this.catSleeping = false; this.catToBed = false; this.catOnBed = false; this.catStretchUntil = this.walkT + 1100;
       emit('speech', { role: 'cat', text: line, ms: 1800 });
       this.particles(this.cat.x, this.cat.y - 10, 0xff88aa, 7, 12);
       this.tweens.add({ targets: this.cat, y: this.cat.y - 4, duration: 110, yoyo: true, repeat: 1 });
@@ -377,7 +379,13 @@ export class CompanyScene extends Phaser.Scene {
       return img;
     };
     try {
-      const [bg, desks, chairs] = await Promise.all([load('office'), load('desks'), load('chairs').catch(() => null)]);
+      // the server may be busy or restarting when the page opens: the painted office is asked for again a few times before giving up
+      let got: [HTMLImageElement, HTMLImageElement, HTMLImageElement | null] | null = null;
+      for (let attempt = 0; !got; attempt++) {
+        try { got = await Promise.all([load('office'), load('desks'), load('chairs').catch(() => null)]); }
+        catch (e) { if (attempt >= 7 || !this.sys?.isActive?.()) throw e; await new Promise((r) => setTimeout(r, Math.min(4000, 400 * 2 ** attempt))); }
+      }
+      const [bg, desks, chairs] = got;
       if (!this.sys?.isActive?.()) return;
       for (const k of ['office-bg', 'office-desks', 'office-chairs']) if (this.textures.exists(k)) this.textures.remove(k);
       this.textures.addImage('office-bg', bg);
@@ -414,7 +422,7 @@ export class CompanyScene extends Phaser.Scene {
         });
         st.dirty = true;
       }
-    } catch (e) { console.warn('office art', e); }
+    } catch (e) { console.warn('office art', e); if (this.sys?.isActive?.()) toast({ kind: 'error', title: 'The office picture did not load', body: 'Reload the page to try again.' }); }
   }
   /** Where a desk's sprite goes (and its chair, cut from it): the art's cell for this desk, its scale and top-left corner. */
   deskArt(desk: any, slot: number) {
@@ -1151,6 +1159,14 @@ export class CompanyScene extends Phaser.Scene {
       if (d <= step || !this.walkable(this.cat.x + (dx / d) * step, this.cat.y + (dy / d) * step)) {
         if (d <= step) { this.cat.x = this.catTarget.x; this.cat.y = this.catTarget.y; }
         this.catTarget = null;
+        const bed = this.plan.cat_bed;
+        if (this.catToBed && bed) {
+          // it hops into the bed and settles for a long nap (about half a minute to a minute), breathing slowly
+          this.catToBed = false; this.catOnBed = true; this.catSleeping = true; this.catDir = 'down';
+          this.tweens.add({ targets: this.cat, x: bed.x * T, y: bed.y * T, duration: 420, ease: 'Sine.InOut' });
+          this.catRest = 30000 + Math.random() * 35000; this.catZzz = this.walkT + 3500;
+          emit('speech', { role: 'cat', text: 'zzz…', ms: 2200 });
+        }
       } else {
         this.cat.x += (dx / d) * step;
         this.cat.y += (dy / d) * step;
@@ -1162,9 +1178,24 @@ export class CompanyScene extends Phaser.Scene {
       }
     }
     this.catRest -= dt;
-    if (this.catRest <= 0) {
+    if (this.catOnBed) {
+      // napping in its bed: a soft zzz now and then; when it is rested it stretches and hops down
+      if (this.walkT > this.catZzz) { this.catZzz = this.walkT + 9000 + Math.random() * 5000; emit('speech', { role: 'cat', text: 'zzz…', ms: 2400 }); }
+      if (this.catRest <= 0) {
+        const bed = this.plan.cat_bed;
+        this.catOnBed = false; this.catSleeping = false; this.catStretchUntil = this.walkT + 1400;
+        if (bed) { this.catTarget = { x: bed.front.x * T, y: bed.front.y * T }; this.cat.x = bed.x * T; this.cat.y = bed.y * T; }
+        this.catRest = 4000;
+      }
+    } else if (this.catRest <= 0) {
       const roll = Math.random();
-      if (roll < 0.28) {
+      const bed = this.plan.cat_bed;
+      if (bed && roll < 0.22) {
+        // off to its bed in the lounge for a long nap
+        this.catSleeping = false; this.catToBed = true;
+        this.catTarget = { x: bed.front.x * T, y: bed.front.y * T };
+        this.catRest = 120000;                       // (set again when it lies down; this keeps it from deciding anything else on the way)
+      } else if (roll < 0.28 + 0.22) {
         this.catSleeping = true;
         this.catRest = 4500 + Math.random() * 4000;
         emit('speech', { role: 'cat', text: 'zzz…', ms: 2200 });

@@ -13,7 +13,13 @@ const close = () => setState({ modal: null, partyEdit: null });
 export function PartyHall() {
   const company = useStore((s) => s.company);
   const edit = useStore((s) => s.partyEdit);
-  const parties: any[] = company.parties ?? [];
+  const wid = useStore((s) => s.companyId)!;
+  const parties: any[] = (company.parties ?? []).filter((p: any) => !p.all_hands);        // projects only: the all-hands room has its own row
+  const openAllHands = async () => {
+    play('ui.open');
+    try { const r = await api(`/companies/${wid}/allhands`); setState({ modal: null, partyEdit: null, talkingTo: null, partyId: r.party }); }
+    catch (e: any) { toast({ kind: 'error', title: e.message }); }
+  };
   const open = (id: string) => { play('ui.open'); setState({ modal: null, partyEdit: null, talkingTo: null, partyId: id }); };
   const editing = edit === null ? null : edit === '' ? {} : parties.find((p) => p.id === edit) ?? null;
   return (
@@ -32,6 +38,13 @@ export function PartyHall() {
             <>
               <p className="muted">A project is a group of teammates with a goal, working together in one shared chat. Write in the chat and they join you, answer and hand work to each other until the job is done.</p>
               <div className="party-list">
+                <div className="party-item all-hands">
+                  <button type="button" className="party-open" aria-label="Open the all-hands chat" onClick={openAllHands}>
+                    <span className="party-title">All hands</span>
+                    <span className="party-goal muted">The whole team in one chat. Everything you say to them by voice lands here.</span>
+                  </button>
+                  <div className="row party-item-actions"><button className="btn small primary" onClick={openAllHands}>Open chat</button></div>
+                </div>
                 {parties.length === 0 && <p className="empty">No projects yet. Form one: give it a name, a goal and the members.</p>}
                 {parties.map((p) => (
                   <div key={p.id} className="party-item">
