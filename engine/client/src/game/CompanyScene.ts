@@ -6,7 +6,7 @@ import Phaser from 'phaser';
 import { emit, on } from '../store';
 import { play } from '../audio/sfx';
 import { TEX, CHAR_TEX, BEE_SCALE } from './pixels';
-import { makeBuilding, makeMember, makePillar, makeWorldArt } from './sprites';
+import { makeBuilding, makeMember, makePillar, makePoses, makeWorldArt } from './sprites';
 import { companionOf, generatedRevision, movementDirection, walkFrame, IDLE_FRAME, type Direction } from './pixels';
 import { homeGeometry, propGeometry } from './geometry';
 import { clearWalk, NavigationGrid, type RouteSearch } from './navigation';
@@ -71,6 +71,10 @@ export class CompanyScene extends Phaser.Scene {
   catTarget: Pt | null = null;
   catRest = 1800;
   catSleeping = false;
+  /** The cat's idle poses (its own sheet, packs/core/art/office/cat.png), the one it rests in, and until when it stretches. */
+  catPoses = new Set<string>(); catPose = 'sit'; catStretchUntil = 0;
+  /** The cat beside a teammate: about knee high. */
+  get catScale() { return this.charScale / CHAR_TEX * (this.catPoses.size ? 0.62 : 0.72); }
   catReaction = 0;
   browsing = new Set<string>();              // members whose browser is in use right now: a globe over their head
   asking = new Set<string>();                // members with a request for access: they walk to the CEO and wait
@@ -99,6 +103,7 @@ export class CompanyScene extends Phaser.Scene {
     this.companionLook = JSON.stringify(comp?.look ?? null);
     makeMember(this, 'companion', this.companionId);
     makeMember(this, 'cat', 'cat');
+    this.catPoses = makePoses(this, 'cat', 'cat', ['sit', 'loaf', 'sleep', 'stretch']);
     const fs = makeMember(this, 'ceo', 'ceo');
 
     const cx = plan.plaza.x, cy = plan.plaza.y;
@@ -145,7 +150,7 @@ export class CompanyScene extends Phaser.Scene {
 
     // office cat: roams the office, naps near desks, and reacts when petted
     const catStart = { x: cx * T + 24, y: cy * T + 18 };
-    const catScale = this.charScale / CHAR_TEX * 0.72;
+    const catScale = this.catScale;
     this.cat = this.add.sprite(catStart.x, catStart.y, 'cat-down-1').setOrigin(0.5, 1).setScale(catScale).setDepth(catStart.y).setInteractive({ cursor: 'pointer' });
     this.catDir = 'down'; this.catTarget = null; this.catRest = 1500; this.catSleeping = false;
     this.cat.on('pointerdown', (p: Phaser.Input.Pointer) => {
@@ -153,7 +158,7 @@ export class CompanyScene extends Phaser.Scene {
       play('ui.click');
       const lines = ['Purrrr… ♥', 'Meow! ♪', 'Mrrp?', '*stretches* ♥', 'Prrrr…'];
       const line = lines[this.catReaction++ % lines.length];
-      this.catSleeping = false;
+      this.catSleeping = false; this.catStretchUntil = this.walkT + 1100;
       emit('speech', { role: 'cat', text: line, ms: 1800 });
       this.particles(this.cat.x, this.cat.y - 10, 0xff88aa, 7, 12);
       this.tweens.add({ targets: this.cat, y: this.cat.y - 4, duration: 110, yoyo: true, repeat: 1 });
@@ -199,6 +204,8 @@ export class CompanyScene extends Phaser.Scene {
       on('gather', ({ ids }: { ids: string[] }) => this.callOver(ids, 'gather')),
       on('command', ({ role, commands }: { role: string; commands: any[] }) => this.runCommands(role, commands)),
       on('dismiss', ({ ids }: { ids?: string[] }) => this.sendHome(ids)),
+      // a project finished: whoever is still sitting at the meeting table goes back to their desk
+      on('meeting-over', ({ ids }: { ids: string[] }) => this.sendHome(ids.filter((id) => this.npcs.get(id)?.mode === 'gather'))),
     );
     const reportAnchors = () => {
       const camera = this.cameras.main;
@@ -623,7 +630,7 @@ export class CompanyScene extends Phaser.Scene {
     }
     return { x: n.home.x, y: n.home.y };
   }
-  /** Members come to the CEO ('summoned', they then follow) or to the town terminal ('gather'). */
+  /** Members come to the CEO ('summoned': they follow, unless they only came to ask something) or sit at the meeting table ('gather'). */
   callOver(ids: string[], mode: Mode) {
     for (const id of ids) {
       const n = this.npcs.get(id);
@@ -777,7 +784,12 @@ export class CompanyScene extends Phaser.Scene {
   /** A free spot around the CEO (summoned) or the terminal (gather), one per caller so nobody overlaps. */
   spotFor(n: Npc) {
     const seats = this.plan.meeting?.seats as Pt[] | undefined;
-    if (n.mode === 'gather' && seats?.length) { const s = seats[n.slot % seats.length]; return { x: s.x * T + 8, y: s.y * T + 12 }; }
+    if (n.mode === 'gather' && seats?.length) {
+      // around the meeting table, spread evenly for the size of the meeting (plan.meeting.layouts[k - 1] seats k people)
+      const group = [...this.npcs.values()].filter((o) => o.mode === 'gather').sort((a, b) => a.slot - b.slot), rank = Math.max(0, group.indexOf(n));
+      const s = (this.plan.meeting?.layouts as Pt[][] | undefined)?.[group.length - 1]?.[rank] ?? seats[rank % seats.length];
+      return { x: s.x * T + 8, y: s.y * T + 12 };
+    }
     const gather = n.mode === 'gather', c = gather ? this.terminal : { x: this.player.x, y: this.player.y };
     const ring = [0.8, 0.2, 1.2, 1.8, 0.5, 1.5, 1.0, 0.0], r = ((gather ? 34 : this.ceoMoving ? 22 : 25) + Math.floor(n.slot / ring.length) * 14) * this.space;
     // the first free spot of the ring, wider rings in a crowded or narrow place, and never where another teammate is headed
@@ -827,7 +839,8 @@ export class CompanyScene extends Phaser.Scene {
   /** The office cat wanders between desks and the lobby, curls up for naps, and trots over when petted. */
   tickCat(dt: number) {
     if (!this.cat) return;
-    const catScale = this.charScale / CHAR_TEX * 0.72;
+    const catScale = this.catScale;
+    if (this.catTarget && this.walkT < this.catStretchUntil) { this.cat.setScale(catScale).setTexture('cat-stretch').setDepth(this.cat.y); return; }     // a stretch first, then off it goes
     if (this.catTarget) {
       const dx = this.catTarget.x - this.cat.x, dy = this.catTarget.y - this.cat.y, d = Math.hypot(dx, dy);
       const step = 36 * dt / 1000;
@@ -850,7 +863,7 @@ export class CompanyScene extends Phaser.Scene {
         this.catRest = 4500 + Math.random() * 4000;
         emit('speech', { role: 'cat', text: 'zzz…', ms: 2200 });
       } else {
-        this.catSleeping = false;
+        this.catSleeping = false; this.catPose = Math.random() < 0.6 ? 'sit' : 'loaf';
         const spots: Pt[] = [{ x: this.terminal.x + 20, y: this.terminal.y + 10 }, { x: this.player.x + 18, y: this.player.y + 10 }];
         for (const n of this.npcs.values()) spots.push({ x: n.home.x + (Math.random() - 0.5) * 28, y: n.home.y + 8 });
         const pick = spots[Math.floor(Math.random() * spots.length)];
@@ -860,6 +873,13 @@ export class CompanyScene extends Phaser.Scene {
         }
         this.catRest = 2500 + Math.random() * 3500;
       }
+    }
+    if (this.catPoses.size) {
+      // resting: curled up asleep (breathing), sitting or lying as a loaf, a stretch when petted
+      const pose = this.walkT < this.catStretchUntil ? 'stretch' : this.catSleeping ? 'sleep' : this.catPose;
+      const breath = this.catSleeping ? 1 + Math.sin(this.walkT / 520) * 0.025 : 1;
+      this.cat.setScale(catScale, catScale * breath).setTexture(this.catPoses.has(pose) ? `cat-${pose}` : `cat-down-${IDLE_FRAME}`).setDepth(this.cat.y);
+      return;
     }
     const breath = this.catSleeping ? 0.86 + Math.sin(this.walkT / 420) * 0.03 : 1;
     this.cat.setScale(catScale * (this.catSleeping ? 1.08 : 1), catScale * breath).setTexture(`cat-${this.catDir}-${IDLE_FRAME}`).setDepth(this.cat.y);
@@ -961,7 +981,7 @@ export class CompanyScene extends Phaser.Scene {
       const dp = Phaser.Math.Distance.Between(this.player.x, this.player.y, n.sprite.x, n.sprite.y);
       const busy = n.working || (n.mode === 'home' && dp < 30 * sp && !n.homing);   // standing by the CEO, unless sent home
       if (n.queue?.length || n.mode === 'task') this.tickTask(n, dt);
-      if (n.mode === 'summoned' && (dp > 40 * sp || justStopped)) n.target = this.spotFor(n);
+      if (n.mode === 'summoned' && !n.askFrom && (dp > 40 * sp || justStopped)) n.target = this.spotFor(n);
       if (!n.target && n.mode === 'home' && !busy) { n.rest -= dt; if (n.rest <= 0) { n.target = this.wanderTarget(n); n.rest = 2500 + Math.random() * 4500; } }
       if (n.target && !(busy && n.mode === 'home')) {
         const speed = (n.mode === 'home' ? 26 : 62) * dt / 1000;
@@ -970,7 +990,10 @@ export class CompanyScene extends Phaser.Scene {
       if (n.homing && !n.target) n.homing = false;
       const mx = n.sprite.x - n.lastX, my = n.sprite.y - n.lastY;
       const walking = Math.hypot(mx, my) > 0.01;
-      n.dir = walking ? movementDirection(mx, my, n.dir) : dp < 30 * sp ? movementDirection(this.player.x - n.sprite.x, this.player.y - n.sprite.y, n.dir) : n.dir;
+      const table = n.mode === 'gather' && !n.target ? this.plan.meeting?.table : null;       // seated in a meeting: face the table
+      n.dir = walking ? movementDirection(mx, my, n.dir)
+        : table ? movementDirection((table.x + table.w / 2) * T - n.sprite.x, (table.y + table.h / 2) * T - n.sprite.y, n.dir)
+        : dp < 30 * sp ? movementDirection(this.player.x - n.sprite.x, this.player.y - n.sprite.y, n.dir) : n.dir;
       const f = n.working || walking ? walkFrame(this.walkT, 140) : IDLE_FRAME;
       n.frame = f; n.sprite.setTexture(`npc-${n.id}-${n.dir}-${f}`).setDepth(n.sprite.y);
       n.lastX = n.sprite.x; n.lastY = n.sprite.y;

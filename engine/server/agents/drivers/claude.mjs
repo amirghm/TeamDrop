@@ -70,7 +70,11 @@ export async function run({ bin = 'claude', system, prompt, images = [], session
         if (!text && m.result && !isError) text = m.result;
       }
     },
-  }); } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+  }); } catch (e) {
+    // the CLI says why it stopped in its result line (an expired sign-in, a spent budget), and exits with 1 and nothing on stderr
+    if (isError && errorText && !signal?.aborted) throw new Error(`claude: ${String(errorText).slice(0, 300)}`);
+    throw e;
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
   if (isError && !text) throw new Error(errorText ? `the agent stopped: ${String(errorText).slice(0, 200)}` : 'the agent reported an error');
   return { sessionId: sid, text, cost };
 }

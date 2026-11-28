@@ -62,6 +62,7 @@ export function Game({ wid, onExit }: { wid: string; onExit: () => void }) {
   // live events
   useEffect(() => {
     const refreshCompany = () => api(`/companies/${wid}/company`).then(async (w) => { await loadGenerated(w.art.atlas, (name) => artImage(name)); setState({ company: w }); emit('company', w); });
+    const meetings = new Map<string, string[]>();
     const close = connect(wid, (m) => {
       if (m.type === 'connection.restored') { setState((s) => ({ threadsVersion: s.threadsVersion + 1, live: {} })); void refreshCompany(); void loadOpenSignoffs(wid); }
       if (m.type === 'company') void refreshCompany().catch((e) => toast({ kind: 'error', title: e.message }));
@@ -75,7 +76,9 @@ export function Game({ wid, onExit }: { wid: string; onExit: () => void }) {
           return { live, activityNotes, threadsVersion: s.threadsVersion + 1 };
         });
       }
-      if (m.type === 'party.gather') emit('summon', { ids: m.members });
+      // a project's chat starts: its team meets around the meeting table; when it is done they go back to their desks
+      if (m.type === 'party.gather') { meetings.set(m.thread, m.members); emit('gather', { ids: m.members }); }
+      if (m.type === 'party.done') { const ids = meetings.get(m.thread) ?? m.members; meetings.delete(m.thread); setTimeout(() => emit('meeting-over', { ids }), 3500); }
       if (m.type === 'browser') handleBrowser(m);
       if (m.type === 'profile') setState(s => ({ company: s.company ? { ...s.company, profile: m.profile } : s.company }));
       if (m.type === 'signin') emit('signin', m);

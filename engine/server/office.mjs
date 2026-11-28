@@ -25,24 +25,19 @@ export const WALLS = [
   { kind: 'planter', x: 33, y: 12, w: 1, h: 3 },
 ];
 
-// Desks are not painted into the office: one is placed for every teammate (deskSlots), up to MAX_DESKS. A desk is 4x2
+// Desks are not painted into the office: one is placed for every teammate (deskSlots), up to MAX_DESKS. A desk is 4x3
 // tiles; its teammate sits on the chair just below it.
 export const MAX_DESKS = 12;
-const DESK_W = 4, DESK_H = 3, ROW_YS = { one: [20], two: [17, 24] }, SPAN = { from: 4, to: 44 };
-/** Where n desks go: one row for up to 4, two rows after that, spread evenly across the workspace. */
+const DESK_W = 4, DESK_H = 3, PER_ROW = 6, PITCH = 6, FIRST_X = 4, ROW_YS = { one: [20], two: [17, 24] };
+/** Where n desks go: side by side from the left (two tiles of aisle between neighbours), a second row after six. */
 export function deskSlots(n) {
   const count = Math.max(0, Math.min(MAX_DESKS, n | 0));
   if (!count) return [];
-  const rows = count <= 4 ? ROW_YS.one : ROW_YS.two;
-  const perRow = Math.ceil(count / rows.length), out = [];
-  rows.forEach((y, r) => {
-    const k = Math.min(perRow, count - r * perRow), pitch = (SPAN.to - SPAN.from) / k;
-    for (let i = 0; i < k; i++) {
-      const x = Math.round(SPAN.from + pitch * i + (pitch - DESK_W) / 2);
-      out.push({ x, y, w: DESK_W, h: DESK_H, seat: { x: x + 2, y: y + 3 } });
-    }
+  const rows = count <= PER_ROW ? ROW_YS.one : ROW_YS.two;
+  return Array.from({ length: count }, (_, i) => {
+    const x = FIRST_X + (i % PER_ROW) * PITCH, y = rows[Math.floor(i / PER_ROW)];
+    return { x, y, w: DESK_W, h: DESK_H, seat: { x: x + 2, y: y + 3 } };
   });
-  return out;
 }
 /** The guide's desks (tools/office-guide.mjs draws the full office of eight). */
 export const DESKS = deskSlots(8);
@@ -91,6 +86,11 @@ export const PLACES = {
 };
 // Seats around the meeting table (a project's members gather here) and in the lounge.
 export const MEETING_SEATS = [{ x: 5, y: 7 }, { x: 7, y: 7 }, { x: 9, y: 7 }, { x: 3, y: 9 }, { x: 11, y: 9 }, { x: 5, y: 11 }, { x: 7, y: 11 }, { x: 9, y: 11 }];
+// Which seats a meeting of k people takes (indexes into MEETING_SEATS: 0-2 the far side, 3 the left end, 4 the right end,
+// 5-7 the near side), so a small meeting sits evenly around the table instead of bunched at one end.
+const [T1, T2, T3, L, R, B1, B2, B3] = MEETING_SEATS.keys();
+export const MEETING_LAYOUTS = [[T2], [L, R], [L, T2, R], [T1, T3, B1, B3], [L, T1, T3, R, B2], [L, T1, T3, R, B1, B3], [L, T1, T2, T3, R, B1, B3], [L, T1, T2, T3, R, B1, B2, B3]]
+  .map((k) => k.map((i) => MEETING_SEATS[i]));
 export const LOUNGE_SEATS = [{ x: 37, y: 8 }, { x: 39, y: 8 }, { x: 41, y: 8 }, { x: 41, y: 10 }, { x: 38, y: 13 }];
 export const SPAWN = { x: 24, y: 12 };
 /** Where the VP (the assistant) waits for the CEO: behind the reception counter. */
@@ -123,7 +123,7 @@ export function officePlan({ agents = 0, seed = '' } = {}) {
     desks, slots: desks.map((d) => d.seat), doors: desks.map((d) => d.seat),
     props, ground_props: [],
     plaza: PLACES.lobby, lobby: PLACES.lobby, places: PLACES,
-    meeting: { table: FURNITURE.find((f) => f.id === 'meeting_table'), seats: MEETING_SEATS },
+    meeting: { table: FURNITURE.find((f) => f.id === 'meeting_table'), seats: MEETING_SEATS, layouts: MEETING_LAYOUTS },
     lounge: { seats: LOUNGE_SEATS },
     logo: FURNITURE.find((f) => f.id === 'logo_wall'),
     post: RECEPTION_POST, zoom: VIEW.zoom, char_scale: VIEW.char_scale,

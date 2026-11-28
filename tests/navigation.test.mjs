@@ -20,7 +20,7 @@ const stub = stubModule(`
   export const TEX = 1, CHAR_TEX = 1, BEE_SCALE = 1, IDLE_FRAME = 1, walkFrame = () => 0, BODY_FONT = 'sans-serif';
   let building;
   export const setBuilding = value => { building = value; };
-  export const makeBuilding = () => building, makeMember = () => {}, makePillar = () => {}, makeWorldArt = () => {};
+  export const makeBuilding = () => building, makeMember = () => {}, makePillar = () => {}, makePoses = () => new Set(), makeWorldArt = () => {};
   export const companionOf = () => {}, generatedRevision = () => {}, movementDirection = () => {}, officeImage = async () => {};
 `);
 const { setBuilding } = await import(stub);

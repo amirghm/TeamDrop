@@ -18,6 +18,16 @@ function canvasTexture(scene: Phaser.Scene, key: string, c: HTMLCanvasElement) {
 }
 const blank = (w = 1, h = 1) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
 
+/** Textures `${key}-${pose}` for the extra poses a sheet has for someone (the cat's sit, loaf, sleep, stretch); returns the ones it has. */
+export function makePoses(scene: Phaser.Scene, key: string, memberId: string, poses: string[]): Set<string> {
+  const have = new Set<string>();
+  for (const pose of poses) {
+    const c = generatedCanvas(`c_${artKey(memberId)}_${pose}`, TILE_PX * CHAR_TEX);
+    if (c) { canvasTexture(scene, `${key}-${pose}`, c); have.add(pose); }
+  }
+  return have;
+}
+
 /** Textures `${key}-${dir}-${frame}` (8 directions x WALK_FRAMES, see pixels.ts) from the member's walk cycle on the character sheet. */
 export function makeMember(scene: Phaser.Scene, key: string, memberId: string) {
   const gen = generatedCharacter(memberId, TILE_PX * CHAR_TEX);

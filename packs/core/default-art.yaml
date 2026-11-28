@@ -44,9 +44,13 @@ characters:
     - { id: agent_12,      for: agent }
     - { id: agent_13,      for: agent }
     - { id: agent_14,      for: agent }
-    - { id: cat,           for: cat,      note: "the office cat: roams the office, naps and meows when petted" }
 
 sheets:
+  cat:   # the office cat (tools/office-cat.mjs): walking toward the viewer, right, away (4 frames each), then its idle poses
+    file: art/office/cat.png
+    cols: 16
+    cells: [c_cat_down_0, c_cat_down_1, c_cat_down_2, c_cat_down_3, c_cat_right_0, c_cat_right_1, c_cat_right_2, c_cat_right_3,
+      c_cat_up_0, c_cat_up_1, c_cat_up_2, c_cat_up_3, c_cat_sit, c_cat_loaf, c_cat_sleep, c_cat_stretch]
   portraits:   # same character row order, arranged left-to-right on a separate 4x4 grid
     file: art/default/portraits.png
     cols: 4

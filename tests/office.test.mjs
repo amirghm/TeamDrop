@@ -47,6 +47,10 @@ test('the office plan has the shape the map reads, and every usable thing has an
   assert.equal(plan.ground.length, H); assert.ok(plan.ground.every((r) => r.length === W && /^[0X]+$/.test(r)));
   assert.equal(plan.desks.length, 5); assert.equal(plan.slots.length, 5);
   assert.ok(plan.meeting.table && plan.meeting.seats.length >= 6 && plan.logo);
+  // a meeting of k people takes k different seats around the table
+  plan.meeting.layouts.forEach((seats, i) => { assert.equal(seats.length, i + 1); assert.equal(new Set(seats.map((p) => `${p.x},${p.y}`)).size, i + 1); seats.forEach((p) => assert.ok(MEETING_SEATS.includes(p))); });
+  // desks sit side by side from the left
+  assert.deepEqual(deskSlots(3).map((d) => d.x), [4, 10, 16]);
   const interactions = loadPacks(packRoots(home)).byKind.game_commands.game_commands.interactions;
   for (const p of plan.props) assert.ok(interactions[p.t], `${p.t} has an action`);
 });
@@ -67,6 +71,8 @@ test('the brand grade turns colors toward the brand, keeps greys, leaves and lig
 test('the office art is served per company, graded toward its brand and cached', async (t) => {
   await startServer(t);
   assert.equal(deskCells().length, 8, 'eight desk sprites');
+  const cat = decodePng(fs.readFileSync(new URL('../packs/core/art/office/cat.png', import.meta.url)));
+  assert.deepEqual([cat.width / cat.height, cat.height], [16, 128], 'the cat: 12 walking frames and 4 idle poses');
   const plain = officeArt('office', []), graded = officeArt('office', ['#1c71ef', '#ffc043'], { home });
   assert.ok(plain && graded && !plain.equals(graded), 'a brand changes the office');
   assert.ok(fs.readdirSync(`${home}/cache/office`).length >= 1, 'cached');
