@@ -21,7 +21,7 @@ const T = 16;                 // tile size in texture pixels
 const ZOOM = 3;
 
 type Mode = 'home' | 'summoned' | 'gather' | 'task';
-type Npc = { homing?: boolean; askFrom?: Mode; mode: Mode; target: { x: number; y: number } | null; rest: number; slot: number; look: string; id: string; sprite: Phaser.GameObjects.Sprite; label: Phaser.GameObjects.Text; mark?: Phaser.GameObjects.Text; building: Phaser.GameObjects.Container; built: boolean; sign: Phaser.GameObjects.Text; home: { x: number; y: number }; data: any; frame: number; dir: Direction; lastX: number; lastY: number; working: boolean; queue?: any[]; wait?: number; base?: Mode; autoHome?: boolean; needs: Needs; seated?: boolean; idleErrand?: boolean };
+type Npc = { homing?: boolean; askFrom?: Mode; mode: Mode; target: { x: number; y: number } | null; rest: number; slot: number; look: string; id: string; sprite: Phaser.GameObjects.Sprite; label: Phaser.GameObjects.Text; mark?: Phaser.GameObjects.Text; building: Phaser.GameObjects.Container; built: boolean; sign: Phaser.GameObjects.Text; home: { x: number; y: number }; data: any; frame: number; dir: Direction; lastX: number; lastY: number; working: boolean; queue?: any[]; wait?: number; base?: Mode; autoHome?: boolean; needs: Needs; seated?: boolean; idleErrand?: boolean; lift?: number };
 
 export class CompanyScene extends Phaser.Scene {
   company: any;
@@ -67,6 +67,8 @@ export class CompanyScene extends Phaser.Scene {
   barriers = new SolidIndex(T);      // the same solids the CEO bumps into, for the team's walking and route search
   companionDir: Direction = 'down';
   helperShadow?: Phaser.GameObjects.Ellipse; helperLastX = 0; helperLean = 0; helperBobT = 0; followersKey = '';
+  /** The VP's own small life at the reception: when it next does something, and when it last greeted the CEO. */
+  vpRest = 4000; vpGreeted = false;
   cat?: Phaser.GameObjects.Sprite;
   catDir: Direction = 'down';
   catTarget: Pt | null = null;
@@ -283,26 +285,27 @@ export class CompanyScene extends Phaser.Scene {
     const brand = this.company.office?.brand?.[0] ?? pal.ink ?? '#1b1622';
     // the painted panel's white board (the plan's block covers its frame too)
     const left = logo.x * T + 3, top = logo.y * T + 1, right = (logo.x + logo.w) * T - 3, bottom = (logo.y + logo.h) * T - 1, mid = (top + bottom) / 2;
-    const badge = Math.min(34, bottom - top - 10), bx = left + 5 + badge / 2;
+    const badge = 24, bx = left + 9 + badge / 2;
     const tint = Phaser.Display.Color.HexStringToColor(brand).color;
     const plate = this.add.graphics().setDepth(3);
-    plate.fillStyle(tint, 1).fillRoundedRect(bx - badge / 2, mid - badge / 2, badge, badge, 5);
-    const initial = this.add.text(bx, mid, (c.name || '?').trim().charAt(0).toUpperCase(), { fontFamily: bodyFont(), fontSize: '20px', fontStyle: 'bold', color: '#ffffff', resolution: 4 }).setOrigin(0.5).setDepth(4);
-    // beside the badge, top to bottom: the name, the slogan (up to two lines), the website
-    const tx = bx + badge / 2 + 6, w = right - 4 - tx;
+    plate.fillStyle(tint, 1).fillRoundedRect(bx - badge / 2, mid - badge / 2, badge, badge, 4);
+    const initial = this.add.text(bx, mid, (c.name || '?').trim().charAt(0).toUpperCase(), { fontFamily: bodyFont(), fontSize: '14px', fontStyle: 'bold', color: '#ffffff', resolution: 4 }).setOrigin(0.5).setDepth(4);
+    // beside the badge, three lines centred on it: the name, the slogan (one line), the website
+    const tx = bx + badge / 2 + 7, w = right - 6 - tx;
     let host = '';
     if (c.website) { host = String(c.website); try { host = new URL(host).hostname; } catch { /* shown as it was entered */ } host = host.replace(/^www\./, ''); }
-    const name = this.add.text(tx, mid - 4, c.name, { fontFamily: bodyFont(), fontSize: '13px', fontStyle: 'bold', color: brand, resolution: 4 }).setOrigin(0, 1).setDepth(3);
+    const lines = 1 + (c.slogan ? 1 : 0) + (host ? 1 : 0), y0 = mid - (15 + (lines - 1) * 9) / 2;
+    const name = this.add.text(tx, y0, c.name, { fontFamily: bodyFont(), fontSize: '12px', fontStyle: 'bold', color: brand, resolution: 4 }).setOrigin(0, 0).setDepth(3);
     if (name.width > w) name.setScale(w / name.width);
-    const siteTop = host ? bottom - 9 : bottom - 2;
-    if (c.slogan) {
-      const s = this.add.text(tx, mid - 2, c.slogan, { fontFamily: bodyFont(), fontSize: '6px', color: '#5b5560', resolution: 6, wordWrap: { width: w }, maxLines: 2 }).setOrigin(0, 0).setDepth(3);
-      if (s.height > siteTop - (mid - 2)) s.setScale((siteTop - (mid - 2)) / s.height);
-    }
-    if (host) {
-      const site = this.add.text(tx, siteTop, host, { fontFamily: bodyFont(), fontSize: '6px', fontStyle: 'bold', color: brand, resolution: 6 }).setOrigin(0, 0).setDepth(3).setAlpha(0.85);
-      if (site.width > w) site.setScale(w / site.width);
-    }
+    // one line: shrunk to fit, down to a size that still reads, then cut short with an ellipsis
+    const oneLine = (t: Phaser.GameObjects.Text, text: string) => {
+      const k = Math.max(0.75, Math.min(1, w / t.width)); t.setScale(k);
+      let words = text.split(/\s+/);
+      while (t.width * k > w && words.length > 1) { words = words.slice(0, -1); t.setText(words.join(' ').replace(/[,.;:–-]+$/, '') + '…'); }
+    };
+    let y = y0 + 16;
+    if (c.slogan) { const sl = this.add.text(tx, y, c.slogan, { fontFamily: bodyFont(), fontSize: '6px', color: '#5b5560', resolution: 6 }).setOrigin(0, 0).setDepth(3); oneLine(sl, c.slogan); y += 9; }
+    if (host) { const site = this.add.text(tx, y, host, { fontFamily: bodyFont(), fontSize: '6px', fontStyle: 'bold', color: brand, resolution: 6 }).setOrigin(0, 0).setDepth(3).setAlpha(0.85); oneLine(site, host); }
     // the real logo, when the website has one: it takes the badge's place
     void companyLogo(c.id).then(async (blob) => {
       if (!blob || !this.sys?.isActive?.()) return;
@@ -312,7 +315,7 @@ export class CompanyScene extends Phaser.Scene {
       if (this.textures.exists('company-logo')) this.textures.remove('company-logo');
       this.textures.addImage('company-logo', img);
       const k = badge / Math.max(img.width, img.height);
-      plate.clear().fillStyle(0xffffff, 1).fillRoundedRect(bx - badge / 2, mid - badge / 2, badge, badge, 5);
+      plate.clear().fillStyle(0xffffff, 1).fillRoundedRect(bx - badge / 2, mid - badge / 2, badge, badge, 4);
       initial.destroy();
       this.add.image(bx, mid, 'company-logo').setScale(k).setDepth(4);
     });
@@ -331,6 +334,12 @@ export class CompanyScene extends Phaser.Scene {
       for (const k of ['office-bg', 'office-desks', 'office-chairs']) if (this.textures.exists(k)) this.textures.remove(k);
       this.textures.addImage('office-bg', bg);
       this.add.image(0, 0, 'office-bg').setOrigin(0).setDisplaySize(plan.w * T, plan.h * T).setDepth(0);
+      // the reception counter again, on top, sorted by its front edge: the VP standing behind it is hidden from the waist down
+      const f = plan.counter_front, px = bg.width / (plan.w * T);
+      if (f) {
+        this.textures.get('office-bg').add('counter-front', 0, f.x * T * px, f.y * T * px, f.w * T * px, f.h * T * px);
+        this.add.image(f.x * T, f.y * T, 'office-bg', 'counter-front').setOrigin(0).setScale(1 / px).setDepth((f.y + f.h) * T);
+      }
       const tex = this.textures.addImage('office-desks', desks)!;
       const cells: Array<{ x: number; y: number; w: number; h: number }> = this.company.office?.cells ?? [];
       cells.forEach((c, i) => tex.add(`desk-${i}`, 0, c.x, c.y, c.w, c.h));
@@ -358,16 +367,17 @@ export class CompanyScene extends Phaser.Scene {
   /** A teammate's desk: they sit on its chair (their home is the seat); the desk sprite arrives with the office art. */
   addDesk(c: any, desk: any, pal: any, i: number) {
     makeMember(this, `npc-${c.id}`, c.id);
-    // the seat: the chair's middle, a little under the top of its back (the back then covers the sitter's lower half)
+    // the seat: the chair's middle, under the top of its back (standing room, clear of the desk); a sitter is drawn `lift`
+    // higher, so the back covers them from the chest down and their head and shoulders show above it
     const art = this.deskArt(desk, i), chair = art?.cell.chair;
     const bx = chair ? art!.left + (chair.x + chair.w / 2) * art!.scale : desk.seat.x * T + 8;
-    const by = chair ? art!.top + (chair.y + chair.h * 0.72) * art!.scale : desk.seat.y * T + 12;
+    const by = chair ? art!.top + (chair.y + chair.h * 0.72) * art!.scale : desk.seat.y * T + 12, lift = chair ? chair.h * 0.3 * art!.scale : 0;
     const building = this.add.container(0, 0).setDepth(by - 1);
     const sign = this.add.text((desk.x + desk.w / 2) * T, desk.y * T - 8, '', this.labelStyle(pal, 6)).setOrigin(0.5).setDepth(9999);
     const sprite = this.add.sprite(bx, by, `npc-${c.id}-down-2`).setOrigin(0.5, 1).setScale(this.charScale / CHAR_TEX).setDepth(by).setInteractive({ cursor: 'pointer' });
     sprite.on('pointerdown', (p: Phaser.Input.Pointer) => { if (!this.isOnCanvas(p)) return; this.tryTalk(c.id); });
     const label = this.add.text(bx, by + 2, '', this.labelStyle(pal, 6)).setOrigin(0.5, 0).setDepth(9999);
-    this.npcs.set(c.id, { mode: 'home', target: null, rest: 1500 + (i * 977) % 3000, slot: i, id: c.id, look: JSON.stringify(c.look ?? null), sprite, label, building, built: true, sign, home: { x: bx, y: by }, data: c, frame: 2, dir: 'up', lastX: bx, lastY: by, working: false, needs: freshNeeds() });
+    this.npcs.set(c.id, { mode: 'home', target: null, rest: 1500 + (i * 977) % 3000, slot: i, id: c.id, look: JSON.stringify(c.look ?? null), sprite, label, building, built: true, sign, home: { x: bx, y: by }, data: c, frame: 2, dir: 'up', lastX: bx, lastY: by, working: false, needs: freshNeeds(), lift });
   }
 
   addHome(c: any, slot: { x: number; y: number }, pal: any, i: number) {
@@ -758,6 +768,8 @@ export class CompanyScene extends Phaser.Scene {
       case 'interact': { const s = this.propSpot(String(cmd.with), from); return s ? { target: s.stand, after: { do: '_act', anim: cmd.anim, ms: cmd.ms, face: s.prop } } : {}; }
       case '_act': this.faceToward(role, cmd.face); this.react(role, { anim: cmd.anim, ms: cmd.ms }); return { wait: Number(cmd.ms) || 2000 };
       case '_point': this.markAt(cmd.at.x, cmd.at.y); this.react(role, { anim: 'cheer' }); return { wait: 1600 };
+      case '_go': return cmd.at ? { target: { x: Number(cmd.at.x), y: Number(cmd.at.y) } } : {};
+      case '_face': if (role === this.companionId) this.companionDir = cmd.dir; else { const o = this.npcs.get(role); if (o) o.dir = cmd.dir; } return { wait: Number(cmd.ms) || 1200 };
       case '_reply': { const o = this.npcs.get(cmd.who); if (o) { this.balloon(cmd.who, String(cmd.text ?? ''), 2200); o.needs.social = Math.min(100, o.needs.social + 35); } return { wait: 1800 }; }
       case 'summon': this.callOver(cmd.who ?? [], 'summoned'); return { wait: 800 };
       case 'gather': this.callOver(cmd.who ?? [], 'gather'); return { wait: 800 };
@@ -892,6 +904,39 @@ export class CompanyScene extends Phaser.Scene {
     if (sh) { const lift = 1 - Math.min(1, (bob + 2) / 8) * 0.12; sh.setPosition(this.helper.x, this.helper.y + 21).setScale(lift).setAlpha(0.26 - bob * 0.015).setDepth(this.helper.y - 1); }
   }
 
+  /**
+   * The VP at the reception, between commands: it faces the lobby, greets the CEO who walks up, and now and then looks
+   * around, sips a coffee, reads through papers or walks along the counter and back.
+   */
+  tickReception(dt: number) {
+    const p = this.post!, near = Math.hypot(this.player.x - this.helper.x, this.player.y - this.helper.y) < 70 * this.space;
+    if (near) {
+      this.companionDir = facing({ x: this.helper.x, y: this.helper.y }, { x: this.player.x, y: this.player.y }, this.companionDir);
+      if (!this.vpGreeted) {
+        this.vpGreeted = true;
+        const name = this.company.company.name;
+        const lines = [`Welcome to ${name}!`, 'Hi boss! 👋', 'Good to see you!', 'The team is on it.', 'Need anything?'];
+        this.balloon(this.companionId, lines[Math.floor(Math.random() * lines.length)], 2200);
+      }
+      return;
+    }
+    if (Math.hypot(this.player.x - this.helper.x, this.player.y - this.helper.y) > 140 * this.space) this.vpGreeted = false;
+    this.companionDir = 'down';
+    this.vpRest -= dt;
+    if (this.vpRest > 0) return;
+    this.vpRest = 5000 + Math.random() * 7000;
+    const along = (dx: number) => ({ x: p.x + dx * T, y: p.y });
+    const pick = <X,>(xs: X[]) => xs[Math.floor(Math.random() * xs.length)];
+    const plans: any[][] = [
+      [{ do: '_face', dir: 'left', ms: 1400 }, { do: '_face', dir: 'right', ms: 1400 }],
+      [{ do: '_go', at: along(pick([-2.5, -1.5, 1.5, 2.5])) }, { do: '_face', dir: 'down', ms: 1600 }],
+      [{ do: 'emote', kind: 'think' }, { do: 'say', text: pick(['Hmm, the schedule…', 'Checking the inbox.', 'All quiet.']) }],
+      [{ do: 'say', text: '☕' }, { do: 'emote', kind: 'sniff' }],
+      [{ do: '_face', dir: 'up', ms: 1800 }, { do: '_face', dir: 'down', ms: 600 }],
+    ];
+    this.runCommands(this.companionId, pick(plans));
+  }
+
   /** The office cat wanders between desks and the lobby, curls up for naps, and trots over when petted. */
   tickCat(dt: number) {
     if (!this.cat) return;
@@ -907,7 +952,9 @@ export class CompanyScene extends Phaser.Scene {
         this.cat.x += (dx / d) * step;
         this.cat.y += (dy / d) * step;
         this.catDir = movementDirection(dx, dy, this.catDir);
-        this.cat.setScale(catScale, catScale).setTexture(`cat-${this.catDir}-${walkFrame(this.walkT, 110)}`).setDepth(this.cat.y);
+        // the sheet draws the right-facing walks; the left-facing ones are those mirrored
+        const left = this.catDir.includes('left'), dir = left ? this.catDir.replace('left', 'right') : this.catDir;
+        this.cat.setScale(catScale, catScale).setFlipX(left).setTexture(`cat-${dir}-${walkFrame(this.walkT, 110)}`).setDepth(this.cat.y);
         return;
       }
     }
@@ -934,7 +981,7 @@ export class CompanyScene extends Phaser.Scene {
       // resting: curled up asleep (breathing), sitting or lying as a loaf, a stretch when petted
       const pose = this.walkT < this.catStretchUntil ? 'stretch' : this.catSleeping ? 'sleep' : this.catPose;
       const breath = this.catSleeping ? 1 + Math.sin(this.walkT / 520) * 0.025 : 1;
-      this.cat.setScale(catScale, catScale * breath).setTexture(this.catPoses.has(pose) ? `cat-${pose}` : `cat-down-${IDLE_FRAME}`).setDepth(this.cat.y);
+      this.cat.setScale(catScale, catScale * breath).setFlipX(this.catDir.includes('left')).setTexture(this.catPoses.has(pose) ? `cat-${pose}` : `cat-down-${IDLE_FRAME}`).setDepth(this.cat.y);
       return;
     }
     const breath = this.catSleeping ? 0.86 + Math.sin(this.walkT / 420) * 0.03 : 1;
@@ -1010,7 +1057,10 @@ export class CompanyScene extends Phaser.Scene {
     const gap = moving ? 18 : 22;
     let tx = this.player.x + (this.playerDir === 'left' ? gap : -gap), ty = this.player.y - (floating ? 20 : moving ? 14 : 16);
     const post = this.post;
-    if (!this.helperTask && post) { tx = post.x; ty = post.y; if (Math.hypot(tx - this.helper.x, ty - this.helper.y) < 2) this.companionDir = 'down'; }
+    if (!this.helperTask && post) {
+      tx = post.x; ty = post.y;
+      if (Math.hypot(tx - this.helper.x, ty - this.helper.y) < 2) this.tickReception(dt);
+    }
     else if (!this.helperTask) {
       const size = (sprite: Phaser.GameObjects.Sprite, scale = 1) => ({ width: sprite.displayWidth || 16 * this.charScale * scale, height: sprite.displayHeight || 16 * this.charScale * scale });
       const occupied = [this.player, ...[...this.npcs.values()].map(n => n.sprite)].filter(s => s.visible !== false).map(s => ({ x: s.x, y: s.y, ...size(s) }));
@@ -1027,7 +1077,12 @@ export class CompanyScene extends Phaser.Scene {
       else { this.helperReturn = false; const ease = 1 - Math.exp(-dt / 160); this.helper.x += dx * ease; this.helper.y += dy * ease; }
     }
     if (floating) this.animateHelper(dt, following);
-    else this.helper.setTexture(`companion-${this.companionDir}-${following ? walkFrame(this.walkT, 140) : IDLE_FRAME}`).setDepth(this.helper.y);
+    else {
+      this.helper.setTexture(`companion-${this.companionDir}-${following ? walkFrame(this.walkT, 140) : IDLE_FRAME}`).setDepth(this.helper.y);
+      // behind the reception counter the VP stands right at it: drawn lower, so the counter's front hides its legs
+      const f = this.plan.counter_front, behind = f && post && this.helper.x > f.x * T && this.helper.x < (f.x + f.w) * T && this.helper.y < f.y * T && this.helper.y > post.y - 10;
+      this.helper.setOrigin(0.5, behind ? 1 - 15 / Math.max(1, this.helper.displayHeight) : 1);
+    }
     if (this.cat) this.tickCat(dt);
 
     // members potter about their homes, come when called, and face the CEO when close
@@ -1072,6 +1127,9 @@ export class CompanyScene extends Phaser.Scene {
       if (n.seated) n.dir = 'up';
       const f = n.seated ? (n.working ? walkFrame(this.walkT, 230) : IDLE_FRAME) : n.working || walking ? walkFrame(this.walkT, 140) : IDLE_FRAME;
       n.frame = f; n.sprite.setTexture(`npc-${n.id}-${n.dir}-${f}`).setDepth(n.sprite.y);
+      // seated: drawn higher on the chair; typing: the head nods a little with the keys
+      const up = n.seated ? (n.lift ?? 0) + (n.working && f % 2 ? 0.8 : 0) : 0;
+      n.sprite.setOrigin(0.5, 1 + up / Math.max(1, n.sprite.displayHeight));
       n.lastX = n.sprite.x; n.lastY = n.sprite.y;
       // followers walk in a tight group: their names would overlap, and the nearest one is named by the prompt;
       // at the terminal they spread out, so first names fit

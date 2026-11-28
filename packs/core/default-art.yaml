@@ -46,11 +46,13 @@ characters:
     - { id: agent_14,      for: agent }
 
 sheets:
-  cat:   # the office cat (tools/office-cat.mjs): walking toward the viewer, right, away (4 frames each), then its idle poses
+  cat:   # the office cat (tools/office-cat.mjs): walking toward the viewer, right, away (4 frames each), its idle poses,
+         # then walking down-right and up-right; the left-facing walks are these mirrored
     file: art/office/cat.png
-    cols: 16
+    cols: 24
     cells: [c_cat_down_0, c_cat_down_1, c_cat_down_2, c_cat_down_3, c_cat_right_0, c_cat_right_1, c_cat_right_2, c_cat_right_3,
-      c_cat_up_0, c_cat_up_1, c_cat_up_2, c_cat_up_3, c_cat_sit, c_cat_loaf, c_cat_sleep, c_cat_stretch]
+      c_cat_up_0, c_cat_up_1, c_cat_up_2, c_cat_up_3, c_cat_sit, c_cat_loaf, c_cat_sleep, c_cat_stretch,
+      c_cat_down_right_0, c_cat_down_right_1, c_cat_down_right_2, c_cat_down_right_3, c_cat_up_right_0, c_cat_up_right_1, c_cat_up_right_2, c_cat_up_right_3]
   portraits:   # same character row order, arranged left-to-right on a separate 4x4 grid
     file: art/default/portraits.png
     cols: 4

@@ -72,7 +72,10 @@ export async function run({ bin = 'claude', system, prompt, images = [], session
     },
   }); } catch (e) {
     // the CLI says why it stopped in its result line (an expired sign-in, a spent budget), and exits with 1 and nothing on stderr
-    if (isError && errorText && !signal?.aborted) throw new Error(`claude: ${String(errorText).slice(0, 300)}`);
+    if (isError && errorText && !signal?.aborted) {
+      if (/authenticat|oauth|log ?in|credential/i.test(errorText)) throw new Error('Claude Code is signed out on this computer: run `claude auth login` in a terminal, then send the message again.');
+      throw new Error(`claude: ${String(errorText).slice(0, 300)}`);
+    }
     throw e;
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
   if (isError && !text) throw new Error(errorText ? `the agent stopped: ${String(errorText).slice(0, 200)}` : 'the agent reported an error');

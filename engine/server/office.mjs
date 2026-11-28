@@ -93,6 +93,8 @@ export const MEETING_LAYOUTS = [[T2], [L, R], [L, T2, R], [T1, T3, B1, B3], [L, 
   .map((k) => k.map((i) => MEETING_SEATS[i]));
 export const LOUNGE_SEATS = [{ x: 37, y: 8 }, { x: 39, y: 8 }, { x: 41, y: 8 }, { x: 41, y: 10 }, { x: 38, y: 13 }];
 export const SPAWN = { x: 24, y: 12 };
+/** The reception counter as painted (its top and front, in tiles): drawn again over whoever stands behind it. */
+export const COUNTER_FRONT = { x: 20, y: 6.15, w: 8, h: 2.45 };
 /** Where the VP (the assistant) waits for the CEO: behind the reception counter. */
 export const RECEPTION_POST = PLACES.reception;
 /** How the office is shown: the camera zoom, and how tall a character is in tiles (it fits the painted furniture). */
@@ -125,7 +127,7 @@ export function officePlan({ agents = 0, seed = '' } = {}) {
     plaza: PLACES.lobby, lobby: PLACES.lobby, places: PLACES,
     meeting: { table: FURNITURE.find((f) => f.id === 'meeting_table'), seats: MEETING_SEATS, layouts: MEETING_LAYOUTS },
     lounge: { seats: LOUNGE_SEATS },
-    logo: FURNITURE.find((f) => f.id === 'logo_wall'),
+    logo: FURNITURE.find((f) => f.id === 'logo_wall'), counter_front: COUNTER_FRONT,
     post: RECEPTION_POST, zoom: VIEW.zoom, char_scale: VIEW.char_scale,
     spawn: SPAWN, particles: 'none',
   };

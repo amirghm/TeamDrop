@@ -178,7 +178,7 @@ test('followers stop only slightly farther away and interaction keeps its origin
   const savedDocument = globalThis.document; globalThis.document = { activeElement: null };
   t.after(() => { if (savedDocument === undefined) delete globalThis.document; else globalThis.document = savedDocument; });
   const scene = sceneWithHouse(); scene.homeRects = []; scene.companionForm = 'person';
-  const sprite = (x, y) => Object.assign(member(x, y).sprite, { displayHeight: 26, setVelocity() {}, setTexture() { return this; }, setDepth() { return this; } });
+  const sprite = (x, y) => Object.assign(member(x, y).sprite, { displayHeight: 26, setVelocity() {}, setTexture() { return this; }, setDepth() { return this; }, setOrigin() { return this; }, setFlipX() { return this; } });
   const text = () => ({ text: '', setPosition(x, y) { this.x = x; this.y = y; return this; }, setVisible() { return this; }, setText(value) { this.text = value; return this; } });
   scene.player = sprite(150, 150); scene.helper = sprite(150, 150); scene.prompt = text();
   scene.keys = Object.fromEntries(['A', 'LEFT', 'D', 'RIGHT', 'W', 'UP', 'S', 'DOWN'].map(k => [k, { isDown: false }]));
