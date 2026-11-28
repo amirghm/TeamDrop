@@ -49,7 +49,13 @@ export class CompanyScene extends Phaser.Scene {
   get charScale(): number { return Number(this.plan?.char_scale) || Number(this.company?.art?.scenery?.characters?.scale) || 1; }
   /** The office: where the VP waits for the CEO (behind the reception counter), in world pixels. */
   get post(): Pt | null { const p = this.plan?.post; return p ? { x: p.x * T + 8, y: p.y * T + 12 } : null; }
+  /** How far apart people stand and how near counts as "by the CEO": the spacing was made for tile-sized characters. */
+  get space(): number { return Math.max(1, 1 + (this.charScale - 1) * 0.75); }
   walkTo: { x: number; y: number } | null = null;
+  /** The CEO's clicked walk: the route's turns still to reach, and how long the CEO has been stuck on the way. */
+  walkPath: Pt[] = []; walkStuck = 0; playerNav?: NavigationGrid;
+  /** The VP walks routes like a teammate (moveMember), through this stand-in. */
+  helperWalker: { id: string; sprite: Phaser.GameObjects.Sprite; target: Pt | null } | null = null; helperRetry = 0;
   /** What the assistant is doing on a command (it leaves the CEO's side for it), and whether it is hurrying back. */
   helperTask: { queue: any[]; target: Pt | null; wait: number } | null = null; helperReturn = false;
   ceoMoving = false;
@@ -77,7 +83,7 @@ export class CompanyScene extends Phaser.Scene {
   create() {
     this.labelDirection = document.createElement('bdi');
     this.npcs.clear(); this.routes.clear(); this.unsub = []; this.near = null; this.walkTo = null; this.homeRects = []; this.barriers.clear(); this.helperTask = null; this.helperReturn = false;
-    this.navigation = undefined; this.routeJobs.clear(); this.failedRoutes.clear(); this.ceoMoving = false;
+    this.navigation = undefined; this.playerNav = undefined; this.walkPath = []; this.helperWalker = null; this.routeJobs.clear(); this.failedRoutes.clear(); this.ceoMoving = false;
     this.companionOffset = undefined;
     this.playerDir = this.companionDir = 'down';
     this.atlasRev = generatedRevision();
@@ -89,7 +95,7 @@ export class CompanyScene extends Phaser.Scene {
     const { groundScale } = office ? { groundScale: 1 } : makeWorldArt(this, plan, this.company.art);
     const comp = companionOf(this.company);
     this.companionId = comp?.id ?? 'companion';
-    this.companionForm = comp?.look?.form ?? 'person';
+    this.companionForm = office ? 'person' : comp?.look?.form ?? 'person';     // in the office the VP is a colleague on foot
     this.companionLook = JSON.stringify(comp?.look ?? null);
     makeMember(this, 'companion', this.companionId);
     makeMember(this, 'cat', 'cat');
@@ -172,7 +178,7 @@ export class CompanyScene extends Phaser.Scene {
       if (over.length) return;
       // Phaser also hears presses that start outside the canvas (HUD buttons, open dialogs): those must not move the player
       if (!this.isOnCanvas(p)) return;
-      this.walkTo = { x: p.worldX, y: p.worldY };
+      this.walkToward({ x: p.worldX, y: p.worldY });
     });
 
     this.unsub.push(
@@ -651,11 +657,12 @@ export class CompanyScene extends Phaser.Scene {
   /** Room to stand around a point: the first free spot of a ring, a different one for each member. */
   ringSpot(c: Pt, r: number, slot: number): Pt {
     const ring = [0.8, 0.2, 1.2, 1.8, 0.5, 1.5, 1.0, 0.0];
-    for (let k = 0; k < ring.length; k++) {
-      const a = Math.PI * ring[(slot + k) % ring.length], x = c.x + Math.cos(a) * r, y = c.y + Math.sin(a) * r * 0.65 + 6;
+    r *= this.space;
+    for (const grow of [1, 1.5, 2]) for (let k = 0; k < ring.length; k++) {
+      const a = Math.PI * ring[(slot + k) % ring.length], x = c.x + Math.cos(a) * r * grow, y = c.y + Math.sin(a) * r * grow * 0.65 + 6;
       if (this.walkable(x, y)) return { x, y };
     }
-    return { x: c.x, y: c.y + 8 };
+    return this.nearestStand({ x: c.x, y: c.y + 8 }) ?? { x: c.x, y: c.y + 8 };
   }
   propSpot(kind: string, from: Pt): { stand: Pt; prop: Pt } | null {
     const prop = nearestProp([...(this.plan.props ?? []), ...(this.plan.ground_props ?? [])], kind, from, T);
@@ -668,7 +675,7 @@ export class CompanyScene extends Phaser.Scene {
     switch (to?.kind) {
       case 'plaza': return this.plan.lobby ? this.ringSpot({ x: this.plan.lobby.x * T + 8, y: this.plan.lobby.y * T + 8 }, 26, slot) : this.ringSpot(this.terminal, 30, slot);
       case 'ceo': return this.ringSpot({ x: this.player.x, y: this.player.y }, 22, slot);
-      case 'home': { if (role === this.companionId) return this.ringSpot({ x: this.player.x, y: this.player.y }, 22, 0); const n = this.npcs.get(role); return n ? this.wanderTarget(n) : null; }
+      case 'home': { if (role === this.companionId) return this.post ?? this.ringSpot({ x: this.player.x, y: this.player.y }, 22, 0); const n = this.npcs.get(role); return n ? this.wanderTarget(n) : null; }
       case 'member': { const o = this.npcs.get(to.id); return o ? this.ringSpot({ x: o.home.x, y: o.home.y }, 16, slot) : null; }
       case 'prop': { const s = this.propSpot(String(to.ref), from); return s ? { ...s.stand, look: s.prop } : null; }
     }
@@ -730,18 +737,57 @@ export class CompanyScene extends Phaser.Scene {
     t.wait = r.wait ?? 0;
   }
 
+  /** The nearest point someone can stand on, searching outward from `p` (below it first: in front of a desk or a sofa). */
+  nearestStand(p: Pt, ok = (x: number, y: number) => this.walkable(x, y), reach = T * 4): Pt | null {
+    if (ok(p.x, p.y)) return p;
+    for (let r = 4; r <= reach; r += 4) for (const [dx, dy] of [[0, 1], [-1, 0], [1, 0], [0, -1], [-1, 1], [1, 1], [-1, -1], [1, -1]]) {
+      const x = p.x + dx * r, y = p.y + dy * r;
+      if (ok(x, y)) return { x, y };
+    }
+    return null;
+  }
+  /** Where the CEO's collision box fits: the feet point, with room for the box's width and the body above the feet. */
+  ceoFits(x: number, y: number) { return this.walkable(x - 2, y) && this.walkable(x + 2, y) && this.walkable(x - 2, y - 6) && this.walkable(x + 2, y - 6); }
+  /** A click: walk there around desks, sofas and walls (or to the nearest standing room, when the click lands on furniture). */
+  walkToward(p: Pt) {
+    const fits = (x: number, y: number) => this.ceoFits(x, y);
+    const goal = this.nearestStand(p, fits);
+    if (!goal) return;
+    this.playerNav ??= new NavigationGrid(fits, this.plan.w * T, this.plan.h * T);
+    const from = { x: this.player.x, y: this.player.y }, search = this.playerNav.search(from, goal);
+    let r = search.next(); while (!r.done) r = search.next();
+    this.walkPath = r.value ?? [goal]; this.walkStuck = 0; this.walkTo = goal;
+  }
+  /** The VP on foot: a teammate's routes and pace toward `to`. Returns whether it is walking. */
+  walkHelper(to: Pt, dist: number, errand: boolean, dt: number): boolean {
+    const w = this.helperWalker ??= { id: `vp:${this.companionId}`, sprite: this.helper, target: null };
+    if (dist <= 2) { w.target = null; if (this.helperReturn) this.helperReturn = false; return false; }
+    if (this.helperRetry > 0) { this.helperRetry -= dt; return false; }
+    if (!w.target || Math.hypot(w.target.x - to.x, w.target.y - to.y) > 4) w.target = { ...to };
+    const before = { x: this.helper.x, y: this.helper.y };
+    this.moveMember(w as unknown as Npc, (errand ? 62 : dist > 80 ? 90 : 62) * dt / 1000);
+    const mx = this.helper.x - before.x, my = this.helper.y - before.y, moved = Math.hypot(mx, my) > 0.01;
+    if (moved) this.companionDir = movementDirection(mx, my, this.companionDir);
+    if (!w.target && Math.hypot(to.x - this.helper.x, to.y - this.helper.y) > 2 && !this.routeJobs.has(w.id)) {
+      // no way there: skip the errand's walk (the next step runs where the VP stands), or try the post again in a moment
+      if (errand && this.helperTask) this.helperTask.target = null; else this.helperRetry = 1500;
+    }
+    return moved;
+  }
   /** A free spot around the CEO (summoned) or the terminal (gather), one per caller so nobody overlaps. */
   spotFor(n: Npc) {
     const seats = this.plan.meeting?.seats as Pt[] | undefined;
     if (n.mode === 'gather' && seats?.length) { const s = seats[n.slot % seats.length]; return { x: s.x * T + 8, y: s.y * T + 12 }; }
     const gather = n.mode === 'gather', c = gather ? this.terminal : { x: this.player.x, y: this.player.y };
-    const ring = [0.8, 0.2, 1.2, 1.8, 0.5, 1.5, 1.0, 0.0], r = (gather ? 34 : this.ceoMoving ? 22 : 25) + Math.floor(n.slot / ring.length) * 14;
-    for (let k = 0; k < ring.length; k++) {
+    const ring = [0.8, 0.2, 1.2, 1.8, 0.5, 1.5, 1.0, 0.0], r = ((gather ? 34 : this.ceoMoving ? 22 : 25) + Math.floor(n.slot / ring.length) * 14) * this.space;
+    // the first free spot of the ring, wider rings in a crowded or narrow place, and never where another teammate is headed
+    const claimed = [...this.npcs.values()].filter((o) => o !== n && o.target).map((o) => o.target!), gap = 13 * this.space;
+    for (const grow of [1, 1.4, 1.9]) for (let k = 0; k < ring.length; k++) {
       const a = Math.PI * ring[(n.slot + k) % ring.length];
-      const x = c.x + Math.cos(a) * r, y = c.y + Math.sin(a) * r * 0.65 + (gather ? 8 : 0);
-      if (this.walkable(x, y)) return { x, y };
+      const x = c.x + Math.cos(a) * r * grow, y = c.y + Math.sin(a) * r * grow * 0.65 + (gather ? 8 : 0);
+      if (this.walkable(x, y) && !claimed.some((o) => Math.hypot(o.x - x, (o.y - y) * 1.8) < gap)) return { x, y };
     }
-    return { x: c.x + (n.slot % 2 ? 1 : -1) * (14 + 10 * Math.floor(n.slot / 2)), y: c.y + 6 };
+    return this.nearestStand({ x: c.x + (n.slot % 2 ? 1 : -1) * (14 + 10 * Math.floor(n.slot / 2)) * this.space, y: c.y + 6 });
   }
 
   /** A home appears block by block: walls from the ground up, then the roof rows, then the details. */
@@ -821,7 +867,7 @@ export class CompanyScene extends Phaser.Scene {
 
   /** Soft collision: members never stand inside each other, the CEO or a walking companion. */
   separate() {
-    const MIN = 13, SQUASH = 1.8;               // feet are wide and flat: y distances count more
+    const MIN = 13 * this.space, SQUASH = 1.8;               // feet are wide and flat: y distances count more
     const movers = [...this.npcs.values()].filter((n) => n.sprite.visible !== false);
     const fixed: { x: number; y: number }[] = [{ x: this.player.x, y: this.player.y }];
     if (this.companionForm !== 'creature') fixed.push({ x: this.helper.x, y: this.helper.y });
@@ -857,16 +903,23 @@ export class CompanyScene extends Phaser.Scene {
     const k = this.keys;
     let vx = typing ? 0 : (k.A.isDown || k.LEFT.isDown ? -1 : 0) + (k.D.isDown || k.RIGHT.isDown ? 1 : 0);
     let vy = typing ? 0 : (k.W.isDown || k.UP.isDown ? -1 : 0) + (k.S.isDown || k.DOWN.isDown ? 1 : 0);
-    if (vx || vy) this.walkTo = null;
-    else if (this.walkTo) {
-      const dx = this.walkTo.x - this.player.x, dy = this.walkTo.y - this.player.y;
-      const stuck = (this.player.body as Phaser.Physics.Arcade.Body).blocked;
-      if (Math.hypot(dx, dy) < 3 || ((stuck.up || stuck.down) && Math.abs(dx) < 3) || ((stuck.left || stuck.right) && Math.abs(dy) < 3)) this.walkTo = null;
-      else { vx = Math.abs(dx) > 2 ? Math.sign(dx) : 0; vy = Math.abs(dy) > 2 ? Math.sign(dy) : 0; }
+    if (vx || vy) { this.walkTo = null; this.walkPath = []; }
+    else if (this.walkPath.length) {
+      // walk the route turn by turn; give up if something (a teammate, a wall) holds the CEO in place for a while
+      while (this.walkPath.length && Math.hypot(this.walkPath[0].x - this.player.x, this.walkPath[0].y - this.player.y) < 3) this.walkPath.shift();
+      const at = this.walkPath[0];
+      if (at) {
+        const dx = at.x - this.player.x, dy = at.y - this.player.y, d = Math.hypot(dx, dy);
+        vx = dx / d; vy = dy / d;
+        const body = this.player.body as Phaser.Physics.Arcade.Body, moved = Math.hypot(body.deltaX(), body.deltaY());
+        this.walkStuck = moved < 0.2 ? this.walkStuck + dt : 0;
+        if (this.walkStuck > 500) { this.walkPath = []; vx = vy = 0; this.walkStuck = 0; }
+      }
+      this.walkTo = this.walkPath[this.walkPath.length - 1] ?? null;
     }
     const len = Math.hypot(vx, vy) || 1;
     this.player.setVelocity((vx / len) * 80, (vy / len) * 80);
-    this.playerDir = movementDirection(vx, vy, this.playerDir);
+    this.playerDir = movementDirection(Math.abs(vx) < 0.35 ? 0 : vx, Math.abs(vy) < 0.35 ? 0 : vy, this.playerDir);
     this.walkT += dt;
     const moving = vx || vy;
     const justStopped = this.ceoMoving && !moving;
@@ -889,23 +942,26 @@ export class CompanyScene extends Phaser.Scene {
       tx = at.x; ty = at.y; this.companionOffset = { x: tx - this.player.x, y: ty - this.player.y };
     }
     if (errand) { tx = errand.x; ty = errand.y; } else if (this.helperTask) { tx = this.helper.x; ty = this.helper.y; }      // busy where it stands
-    const dx = tx - this.helper.x, dy = ty - this.helper.y, dist = Math.hypot(dx, dy), following = dist > 1;
-    if (following) {
+    const dx = tx - this.helper.x, dy = ty - this.helper.y, dist = Math.hypot(dx, dy);
+    let following = dist > 1;
+    if (!floating) following = this.walkHelper({ x: tx, y: ty }, dist, !!errand, dt);
+    else if (following) {
       this.companionDir = movementDirection(dx, dy, this.companionDir);
       if (errand || (this.helperReturn && dist > 24)) { const step = Math.min(dist, (errand ? 70 : 100) * dt / 1000); this.helper.x += dx / dist * step; this.helper.y += dy / dist * step; }
       else { this.helperReturn = false; const ease = 1 - Math.exp(-dt / 160); this.helper.x += dx * ease; this.helper.y += dy * ease; }
     }
     if (floating) this.animateHelper(dt, following);
-    else this.helper.setTexture(`companion-${this.companionDir}-${following ? walkFrame(this.walkT, 120) : IDLE_FRAME}`).setDepth(this.helper.y);
+    else this.helper.setTexture(`companion-${this.companionDir}-${following ? walkFrame(this.walkT, 140) : IDLE_FRAME}`).setDepth(this.helper.y);
     if (this.cat) this.tickCat(dt);
 
     // members potter about their homes, come when called, and face the CEO when close
-    let best: string | null = null, bestD = 26;
+    const sp = this.space;
+    let best: string | null = null, bestD = 26 * sp;
     for (const n of this.npcs.values()) {
       const dp = Phaser.Math.Distance.Between(this.player.x, this.player.y, n.sprite.x, n.sprite.y);
-      const busy = n.working || (n.mode === 'home' && dp < 30 && !n.homing);   // standing by the CEO, unless sent home
+      const busy = n.working || (n.mode === 'home' && dp < 30 * sp && !n.homing);   // standing by the CEO, unless sent home
       if (n.queue?.length || n.mode === 'task') this.tickTask(n, dt);
-      if (n.mode === 'summoned' && (dp > 40 || justStopped)) n.target = this.spotFor(n);
+      if (n.mode === 'summoned' && (dp > 40 * sp || justStopped)) n.target = this.spotFor(n);
       if (!n.target && n.mode === 'home' && !busy) { n.rest -= dt; if (n.rest <= 0) { n.target = this.wanderTarget(n); n.rest = 2500 + Math.random() * 4500; } }
       if (n.target && !(busy && n.mode === 'home')) {
         const speed = (n.mode === 'home' ? 26 : 62) * dt / 1000;
@@ -914,7 +970,7 @@ export class CompanyScene extends Phaser.Scene {
       if (n.homing && !n.target) n.homing = false;
       const mx = n.sprite.x - n.lastX, my = n.sprite.y - n.lastY;
       const walking = Math.hypot(mx, my) > 0.01;
-      n.dir = walking ? movementDirection(mx, my, n.dir) : dp < 30 ? movementDirection(this.player.x - n.sprite.x, this.player.y - n.sprite.y, n.dir) : n.dir;
+      n.dir = walking ? movementDirection(mx, my, n.dir) : dp < 30 * sp ? movementDirection(this.player.x - n.sprite.x, this.player.y - n.sprite.y, n.dir) : n.dir;
       const f = n.working || walking ? walkFrame(this.walkT, 140) : IDLE_FRAME;
       n.frame = f; n.sprite.setTexture(`npc-${n.id}-${n.dir}-${f}`).setDepth(n.sprite.y);
       n.lastX = n.sprite.x; n.lastY = n.sprite.y;
@@ -930,6 +986,11 @@ export class CompanyScene extends Phaser.Scene {
     this.separate();
     // Separation changes final positions: keep labels and draw order on those positions, not the previous frame's.
     for (const n of this.npcs.values()) { n.sprite.setDepth(n.sprite.y); n.label.setPosition(n.sprite.x, n.sprite.y + 2); n.lastX = n.sprite.x; n.lastY = n.sprite.y; }
+    const shown: Phaser.Geom.Rectangle[] = [], toCeo = (n: Npc) => Math.hypot(n.sprite.x - this.player.x, n.sprite.y - this.player.y);
+    for (const n of [...this.npcs.values()].filter((n) => n.label.visible).sort((a, b) => toCeo(a) - toCeo(b))) {
+      const b = n.label.getBounds();
+      if (shown.some((s) => Phaser.Geom.Rectangle.Overlaps(s, b))) n.label.setVisible(false); else shown.push(b);
+    }
     this.helper.setDepth(this.helper.y);
     const followers = [...this.npcs.values()].filter((n) => n.mode === 'summoned' || (n.mode === 'task' && n.base === 'summoned')).map((n) => n.id).join(',');
     if (followers !== this.followersKey) { this.followersKey = followers; emit('following', followers ? followers.split(',') : []); }

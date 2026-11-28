@@ -63,9 +63,9 @@ export const FURNITURE = [
   { kind: 'pictures', x: 35, y: 4, w: 9, h: 2 },
   { kind: 'sofa', x: 36, y: 6, w: 8, h: 2, id: 'sofa' },
   { kind: 'sofa', x: 42, y: 8, w: 2, h: 4 },
-  { kind: 'table', x: 38, y: 9, w: 3, h: 3, id: 'coffee_table' },
-  { kind: 'lamp', x: 34, y: 9, w: 2, h: 2 },
-  { kind: 'armchair', x: 35, y: 11, w: 3, h: 3 },
+  { kind: 'table', x: 38, y: 9, w: 3, h: 2, id: 'coffee_table' },
+  { kind: 'lamp', x: 34, y: 10, w: 2, h: 1 },          // only the lamp's foot: its shade hangs over the entrance
+  { kind: 'armchair', x: 35, y: 12, w: 3, h: 2 },
   { kind: 'catbed', x: 42, y: 12, w: 2, h: 2, id: 'cat_bed' },
   { kind: 'bar', x: 45, y: 7, w: 2, h: 7, id: 'coffee_bar' },
   { kind: 'plant', x: 45, y: 4, w: 2, h: 3 },
