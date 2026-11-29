@@ -15,5 +15,5 @@
 | **Desk** | A teammate's own working folder. |
 | **Locker** | A teammate's private place for secrets and saved sign-ins. Never shared. |
 | **Shared drive** | The company's shared folder. |
-| **Sign-off** | Your approval for access: a folder, a command or a site. Risky sign-offs also need a code sent to your phone. |
+| **Sign-off** | Your approval for access: a folder, a command or a site. |
 | **Lobby** | The open space in the middle of the office. |
