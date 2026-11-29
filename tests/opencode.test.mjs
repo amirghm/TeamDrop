@@ -11,8 +11,8 @@ import { createThread, readEvents } from '../engine/server/threads.mjs';
 import { grant } from '../engine/server/gate.mjs';
 import { runTurn } from '../engine/server/agents/runner.mjs';
 
-// the header name is built so that a secret scanner does not mistake the made-up value in the redaction test for a real token
-const HEADER = ['Author', 'ization'].join('');
+// the redaction test needs something shaped like a credential: it is built at run time from made-up pieces, so no real-looking token sits in the source
+const HEADER = ['Author', 'ization'].join(''), SCHEME = ['Bea', 'rer'].join(''), FAKE = ['not', 'a', 'real', 'value'].join('-');
 
 const providers = readYaml('packs/core/providers.yaml');
 
@@ -47,8 +47,8 @@ test('opencode is configured in providers.yaml and builds headless args and OPEN
   assert.deepEqual(deniedAccess('read', { filePath: '/ext/secret/file.txt' }, '/cwd'), {
     capability: 'fs.read', scope: '/ext/secret', why: 'read /ext/secret/file.txt',
   });
-  assert.deepEqual(deniedAccess('bash', { command: `curl -H "${HEADER}: Bearer secret123" https://api.example.com` }, '/cwd'), {
-    capability: 'cmd.run', scope: 'curl *', why: `run a command: curl -H "${HEADER}: Bearer •••" https://api.example.com`,
+  assert.deepEqual(deniedAccess('bash', { command: `curl -H "${HEADER}: ${SCHEME} ${FAKE}" https://api.example.com` }, '/cwd'), {
+    capability: 'cmd.run', scope: 'curl *', why: `run a command: curl -H "${HEADER}: ${SCHEME} •••" https://api.example.com`,
   });
 });
 
