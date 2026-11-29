@@ -145,7 +145,7 @@ export async function designCompany(site, { allowPrivate = false } = {}) {
   const key = process.env.GEMINI_API_KEY;
   if (!key) throw new DesignError('add GEMINI_API_KEY to the .env file to read websites', 503);
   // the model looks at the logo (its colors are the brand's) and at the share image (the feel of the site)
-  const [logo, share] = await Promise.all([fetchImage(site.logo, { allowPrivate }), site.image && site.image !== site.logo ? fetchImage(site.image, { allowPrivate }) : null]);
+  const [logo, share] = await Promise.all([site.logo_image ?? fetchImage(site.logo, { allowPrivate }), site.image && site.image !== site.logo ? fetchImage(site.image, { allowPrivate }) : null]);
   const logoColors = logo ? logoPalette(logo.data) : [], shareColors = share ? logoPalette(share.data) : [];
   const parts = [{ text: promptFor(site, logoColors, shareColors) }];
   if (logo) parts.push({ text: 'The site\'s logo or icon:' }, { inlineData: { mimeType: logo.mime, data: logo.data } });

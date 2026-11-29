@@ -51,7 +51,7 @@ async function run(job, url, found, allowPrivate) {
     const site = await readSite(url, { allowPrivate });
     ok('open', site.title || site.host);
     job.brand = { host: site.host, title: site.site_name || site.host.replace(/^www\./, '').split('.')[0].replace(/^./, (c) => c.toUpperCase()), colors: (site.colors?.brand ?? []).slice(0, 4).map((c) => c.hex), logo: site.logo };
-    job.logoImage = await fetchImage(site.logo, { allowPrivate });          // shown while the rest is built
+    job.logoImage = site.logo_image ?? await fetchImage(site.logo, { allowPrivate });          // shown while the rest is built
 
     if (tavilyConfigured() && !allowPrivate) {
       // a failed Tavily call only costs that step: the company is still built from what the page says
