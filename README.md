@@ -106,6 +106,7 @@ provided by Google DeepMind.
 | **Google DeepMind** | **Gemini** reads the brand's site (text and pictures) and designs the team. **Gemini Decision 1** routes what you say in about a quarter of a second. **Antigravity** is the default brain for teammates, on its Hydrogen and Neon models. |
 | **Tavily** | Maps and reads the brand's website, looks at the market, and gives teammates web search and cited research. |
 | **Gradium** | A voice for every teammate, and speech-to-text for you. |
+| **Aikido** | Scans the repository for vulnerable code, dependencies and leaked secrets. Its first report led to real fixes, listed in the technology page. |
 
 The full story, with the numbers we measured, is in [docs/TECHNOLOGY.md](docs/TECHNOLOGY.md).
 
