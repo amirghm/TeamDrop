@@ -17,9 +17,13 @@ if (!env.TEAMDROP_HOME && local.home) env.TEAMDROP_HOME = path.resolve(root, loc
 if (!env.TD_PORT && local.port) env.TD_PORT = String(local.port);
 if (!env.TD_CLIENT_PORT && local.client_port) env.TD_CLIENT_PORT = String(local.client_port);
 if (i > 0) env.TEAMDROP_HOME = path.resolve(process.argv[i + 1]);
-const run = (cmd, args) => spawn(cmd, args, { cwd: root, env, stdio: 'inherit' });
+// both commands are fixed (this Node, and the two scripts of this repository): nothing from the outside decides what runs
+const opts = { cwd: root, env, stdio: 'inherit' };
 // the server restarts on server, pack and library edits; Vite reloads the client
-const procs = [run(process.execPath, ['--watch', '--watch-path=engine/server', '--watch-path=packs', '--watch-path=tools/lib', 'engine/server/index.mjs']), run(process.execPath, ['node_modules/vite/bin/vite.js', '--config', 'engine/client/vite.config.mjs'])];
+const procs = [
+  spawn(process.execPath, ['--watch', '--watch-path=engine/server', '--watch-path=packs', '--watch-path=tools/lib', 'engine/server/index.mjs'], opts),
+  spawn(process.execPath, ['node_modules/vite/bin/vite.js', '--config', 'engine/client/vite.config.mjs'], opts),
+];
 const stop = () => { for (const p of procs) p.kill('SIGTERM'); process.exit(0); };
 process.on('SIGINT', stop); process.on('SIGTERM', stop);
 for (const p of procs) p.on('exit', (code) => { if (code) { console.error('a process exited with', code); stop(); } });

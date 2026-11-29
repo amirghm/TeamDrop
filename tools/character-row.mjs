@@ -11,7 +11,7 @@
 import fs from 'node:fs';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { decodePng, encodePng } from './lib/pngcodec.mjs';
+import { encodePng, readPng, readJson } from './lib/pngcodec.mjs';
 import { cutCell } from './redraw-art.mjs';
 
 const VIEWS = 4, FRAMES = 3;       // down, up, left, right x frame 0, 1, 2 (the order of the sheet's cells)
@@ -46,7 +46,7 @@ const jobName = (row, kind) => `char_${String(row).padStart(2, '0')}_${kind}.png
 
 /** One reference picture per character row: the 12 cells as a 4x4 grid (a row per view, a column per frame) on magenta. */
 export function plan(sheetFile, work, skip = [1]) {
-  const sheet = decodePng(fs.readFileSync(sheetFile)), cell = sheet.width / CHAR_COLS, g = GRID / 4;
+  const sheet = readPng(sheetFile), cell = sheet.width / CHAR_COLS, g = GRID / 4;
   fs.mkdirSync(work, { recursive: true });
   const rows = [];
   for (let r = 0; r < CHAR_ROWS; r++) {
@@ -83,7 +83,7 @@ function runJob(work, row) {
 }
 
 export async function run(work, concurrency = 3) {
-  const todo = JSON.parse(fs.readFileSync(`${work}/rows.json`, 'utf8')).filter((r) => !fs.existsSync(`${work}/${jobName(r, 'out')}`));
+  const todo = readJson(`${work}/rows.json`).filter((r) => !fs.existsSync(`${work}/${jobName(r, 'out')}`));
   console.log(`${todo.length} character(s) to draw`);
   let next = 0;
   await Promise.all(Array.from({ length: concurrency }, async () => { while (next < todo.length) { const r = todo[next++], t0 = Date.now(), ok = await runJob(work, r); console.log(`row ${r}: ${ok ? 'drawn' : 'FAILED'} in ${Math.round((Date.now() - t0) / 1000)}s`); } }));
@@ -91,12 +91,12 @@ export async function run(work, concurrency = 3) {
 
 /** Assemble the new sheet at `cell` px per cell from the old one, the redrawn rows and (optionally) a drawn companion. */
 export function build(oldFile, work, outFile, cell, buzzFile) {
-  const old = decodePng(fs.readFileSync(oldFile)), oc = old.width / CHAR_COLS, W = CHAR_COLS * cell, H = CHAR_ROWS * cell;
+  const old = readPng(oldFile), oc = old.width / CHAR_COLS, W = CHAR_COLS * cell, H = CHAR_ROWS * cell;
   const sheet = { width: W, height: H, data: Buffer.alloc(W * H * 4) };
   const report = [];
   for (let r = 0; r < CHAR_ROWS; r++) {
     const drawn = r === 1 && buzzFile ? buzzFile : `${work}/${jobName(r, 'out')}`;
-    if (fs.existsSync(drawn)) { placeRow(sheet, r, decodePng(fs.readFileSync(drawn)), cell); continue; }
+    if (fs.existsSync(drawn)) { placeRow(sheet, r, readPng(drawn), cell); continue; }
     report.push(`row ${r}: not redrawn, old art enlarged`);
     for (let y = 0; y < cell; y++) for (let x = 0; x < W; x++) old.data.copy(sheet.data, ((r * cell + y) * W + x) * 4, ((r * oc + Math.floor(y * oc / cell)) * old.width + Math.floor(x * oc / cell)) * 4, ((r * oc + Math.floor(y * oc / cell)) * old.width + Math.floor(x * oc / cell)) * 4 + 4);
   }
@@ -107,8 +107,8 @@ export function build(oldFile, work, outFile, cell, buzzFile) {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const [cmd, ...a] = process.argv.slice(2), flag = (n, d) => { const i = a.indexOf(n); return i >= 0 ? a[i + 1] : d; };
   if (cmd === 'row') {                                  // row <characters.png> <row> <drawn.png> [--cell 128]
-    const sheet = decodePng(fs.readFileSync(a[0]));
-    placeRow(sheet, +a[1], decodePng(fs.readFileSync(a[2])), +flag('--cell', 128));
+    const sheet = readPng(a[0]);
+    placeRow(sheet, +a[1], readPng(a[2]), +flag('--cell', 128));
     fs.writeFileSync(a[0], encodePng(sheet)); console.log(`row ${a[1]} of ${a[0]} replaced`);
   } else if (cmd === 'plan') plan(a[0], a[1]);          // plan <characters.png> <workdir>
   else if (cmd === 'run') await run(a[0], +flag('--jobs', 3));   // run <workdir> [--jobs 3]

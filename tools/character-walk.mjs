@@ -13,7 +13,7 @@
 import fs from 'node:fs';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { decodePng, encodePng } from './lib/pngcodec.mjs';
+import { encodePng, readPng } from './lib/pngcodec.mjs';
 import { cutCell } from './redraw-art.mjs';
 import { plan as planRefs } from './character-row.mjs';
 
@@ -84,7 +84,7 @@ export function build(work, outFile, cell = 256) {
   for (let r = 0; r < ROWS; r++) {
     const file = `${work}/${jobName(r, 'out')}`;
     if (!fs.existsSync(file)) { report.push(`row ${r}: NOT DRAWN`); continue; }
-    cutSheet(decodePng(fs.readFileSync(file)), cell).forEach((frames, v) => frames.forEach((px, f) => {
+    cutSheet(readPng(file), cell).forEach((frames, v) => frames.forEach((px, f) => {
       const col = v * FRAMES + f;
       for (let y = 0; y < cell; y++) px.copy(sheet.data, ((r * cell + y) * W + col * cell) * 4, y * cell * 4, (y + 1) * cell * 4);
     }));

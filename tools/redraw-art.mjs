@@ -14,7 +14,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { decodePng, encodePng } from './lib/pngcodec.mjs';
+import { encodePng, readPng, readJson } from './lib/pngcodec.mjs';
 import { loadPacks, packRoots } from './lib/packs.mjs';
 
 const SIZE = 1024;
@@ -83,7 +83,7 @@ const readSheet = (name) => {
 };
 
 function plan(sheetName, srcFile, work) {
-  const sheet = readSheet(sheetName), src = decodePng(fs.readFileSync(srcFile));
+  const sheet = readSheet(sheetName), src = readPng(srcFile);
   fs.mkdirSync(work, { recursive: true });
   const jobs = packJobs(groupCells(sheet.cells));
   for (const job of jobs) fs.writeFileSync(path.join(work, `job_${String(job.id).padStart(2, '0')}_ref.png`), encodePng(referenceImage(src, sheet.cols, job)));
@@ -111,7 +111,7 @@ function runJob(work, job) {
 }
 
 async function run(work, concurrency, only) {
-  const { jobs } = JSON.parse(fs.readFileSync(path.join(work, 'jobs.json'), 'utf8'));
+  const { jobs } = readJson(path.join(work, 'jobs.json'));
   const todo = jobs.filter((j) => (!only || only.includes(j.id)) && !fs.existsSync(path.join(work, jobFile(j, 'out'))));
   console.log(`${todo.length} job(s) to draw`);
   let next = 0;
@@ -190,7 +190,7 @@ const alphaOverlap = (cell, T, orig, sheetCols, idx) => {            // how well
 };
 
 function build(sheetName, srcFile, work, T) {
-  const sheet = readSheet(sheetName), orig = decodePng(fs.readFileSync(srcFile)), { jobs } = JSON.parse(fs.readFileSync(path.join(work, 'jobs.json'), 'utf8'));
+  const sheet = readSheet(sheetName), orig = readPng(srcFile), { jobs } = readJson(path.join(work, 'jobs.json'));
   const rows = Math.ceil(sheet.cells.length / sheet.cols), W = sheet.cols * T, H = rows * T, data = Buffer.alloc(W * H * 4);
   const oc = orig.width / sheet.cols, drawn = new Set(), report = [];
   const blit = (idx, cell) => { const x0 = (idx % sheet.cols) * T, y0 = Math.floor(idx / sheet.cols) * T; for (let y = 0; y < T; y++) cell.copy(data, ((y0 + y) * W + x0) * 4, y * T * 4, (y + 1) * T * 4); };
@@ -200,7 +200,7 @@ function build(sheetName, srcFile, work, T) {
   for (const job of jobs) {
     const file = path.join(work, jobFile(job, 'out'));
     if (!fs.existsSync(file)) continue;
-    const img = resizeTo1024(decodePng(fs.readFileSync(file)));
+    const img = resizeTo1024(readPng(file));
     for (const it of job.items) {
       const tile = it.name.startsWith('t_');
       if (KEEP_ORIGINAL_TILES.has(it.name)) continue;

@@ -4,12 +4,12 @@
 //   node tools/office-desks.mjs <painted.png> [cols=4] [rows=2]
 import fs from 'node:fs';
 import path from 'node:path';
-import { decodePng, encodePng } from './lib/pngcodec.mjs';
+import { encodePng, readPng } from './lib/pngcodec.mjs';
 import { ART_DIR } from '../engine/server/office-art.mjs';
 
 const [src, cols = 4, rows = 2] = process.argv.slice(2);
 if (!src) { console.error('usage: node tools/office-desks.mjs <painted.png> [cols] [rows]'); process.exit(1); }
-const img = decodePng(fs.readFileSync(src));
+const img = readPng(src);
 const { width: W, height: H, data } = img;
 // background: close to pure magenta (and the soft, pinkish edge pixels around the art)
 const isKey = (r, g, b) => r > 150 && b > 150 && g < 110 && Math.abs(r - b) < 90;
