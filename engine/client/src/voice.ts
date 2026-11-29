@@ -41,6 +41,8 @@ const utterances = new Set<Utterance>();
  * Utterances play one after the other (the `gate`). The speech service allows only two sessions at once (the microphone has one),
  * so a teammate's socket opens only when it is their turn to be heard; until then their sentences wait.
  */
+const SESSION_CHARS = 1000;                                 // text per speech session (the service refuses a session beyond about 1,200)
+
 class Utterance {
   private ws: WebSocket | null = null;
   private rate = 48000; private next = 0; private ready = false; private ended = false; private closed = false; private sent = false;
@@ -54,15 +56,17 @@ class Utterance {
     utterances.add(this);
     void gate.then(() => { if (this.closed) return; this.open = true; void this.connect(); });
   }
+  private dialing = false;
   private async connect() {
+    if (this.dialing || this.ws) return; this.dialing = true;
     try {
       const t = await fetchToken();                          // a token lives only a few seconds: fetched when it is used
       if (this.gen !== speakGen || this.closed) return this.finishIt();
-      const ws = this.ws = new WebSocket(socketUrl(t.tts, t.token)), ctx = player();
+      const ws = this.ws = new WebSocket(socketUrl(t.tts, t.token)), ctx = player(); this.dialing = false;
       const retry = () => { if (this.ws !== ws || this.tries >= 8) return false; this.tries++; this.ws = null; this.ready = false; try { ws.close(); } catch { /* closed */ } setTimeout(() => void this.connect(), 350); return true; };
       ws.onopen = () => ws.send(JSON.stringify({ type: 'setup', voice_id: this.voiceId, model_name: 'default', output_format: 'pcm' }));
       ws.onerror = () => { if (this.ws === ws) this.finishIt(new Error('the voice connection failed')); };
-      ws.onclose = () => { if (this.ws !== ws) return; this.ended = true; this.maybeFinish(ctx); };
+      ws.onclose = () => { if (this.ws !== ws) return; if (!this.endSent && this.carryOn(ws)) return; this.ended = true; this.maybeFinish(ctx); };
       ws.onmessage = (ev) => {
         const m = JSON.parse(String(ev.data));
         if (m.type === 'ready') { this.rate = Number(m.sample_rate) || 48000; this.ready = true; this.drain(); }
@@ -71,10 +75,10 @@ class Utterance {
           const buf = ctx.createBuffer(1, n, this.rate), ch = buf.getChannelData(0);
           for (let i = 0; i < n; i++) ch[i] = view.getInt16(i * 2, true) / 32768;
           if (this.open) this.play(ctx, buf); else this.held.push(buf);
-        } else if (m.type === 'end_of_stream') { this.ended = true; this.maybeFinish(ctx); }
-        else if (m.type === 'error') { if (/concurrency|expired/i.test(String(m.message)) && retry()) return; this.finishIt(new Error(String(m.message ?? 'the voice failed').split('\n')[0])); }
+        } else if (m.type === 'end_of_stream') { if (this.carryOn(ws)) return; this.ended = true; this.maybeFinish(ctx); }
+        else if (m.type === 'error') { if (/concurrency|expired/i.test(String(m.message)) && retry()) return; if (/too long/i.test(String(m.message)) && this.carryOn(ws)) return; this.finishIt(new Error(String(m.message ?? 'the voice failed').split('\n')[0])); }
       };
-    } catch (e: any) { this.finishIt(e); }
+    } catch (e: any) { this.dialing = false; this.finishIt(e); }
   }
   private play(ctx: AudioContext, buf: AudioBuffer) {
     const src = ctx.createBufferSource(); src.buffer = buf; src.connect(ctx.destination);
@@ -86,7 +90,36 @@ class Utterance {
     if (this.closed || !this.ended || !this.open || this.held.length) return;
     setTimeout(() => this.finishIt(), Math.max(0, (this.next - ctx.currentTime) * 1000) + 60);
   }
-  private drain() { if (!this.ready || !this.ws || this.ws.readyState !== 1) return; for (const q of this.queue.splice(0)) this.ws.send(JSON.stringify({ type: 'text', text: q })); if (this.ending) this.ws.send(JSON.stringify({ type: 'end_of_stream' })), this.ending = false; }
+  /**
+   * Send what is waiting. The speech service ends a session that has been given too much text ("Session is too long", about 1,200
+   * characters), so a long answer is spoken over several sessions: before the limit the current one is finished (`end_of_stream`, its
+   * audio still arrives) and the rest goes to a new one, whose audio is scheduled right after, so the listener hears one voice.
+   */
+  private drain() {
+    if (this.closed || this.endSent) return;
+    if (!this.ws) {                                          // the session ended on its own: a new one carries on with what is left
+      if (this.open && this.queue.length) void this.connect();
+      else if (this.open && this.ending) { this.ending = false; this.endSent = true; this.ended = true; this.maybeFinish(player()); }
+      return;
+    }
+    if (!this.ready || this.ws.readyState !== 1 || this.rotating) return;
+    while (this.queue.length) {
+      const q = this.queue[0];
+      if (this.chars > 0 && this.chars + q.length > SESSION_CHARS) { this.rotating = true; this.ws.send(JSON.stringify({ type: 'end_of_stream' })); return; }
+      this.queue.shift(); this.chars += q.length; this.ws.send(JSON.stringify({ type: 'text', text: q }));
+    }
+    if (this.ending) { this.ws.send(JSON.stringify({ type: 'end_of_stream' })); this.ending = false; this.endSent = true; }
+  }
+  /** The current session is over (rotated, or cut by the service): a new one takes the rest, unless the answer is complete. */
+  private carryOn(ws: WebSocket): boolean {
+    if (this.ws !== ws || this.closed || this.endSent) return false;
+    if (!this.rotating && ++this.tries > 8) return false;       // a planned rotation is free; a cut session counts as a try
+    this.rotating = false; this.ws = null; this.ready = false; this.chars = 0;
+    try { ws.close(); } catch { /* closed */ }
+    this.drain();
+    return true;
+  }
+  private rotating = false; private endSent = false; private chars = 0;
   private ending = false;
   /** A complete sentence to say (sent at once when the socket is ready, else as soon as it is). */
   push(sentence: string) { if (!sentence.trim() || this.closed) return; this.queue.push(sentence); this.drain(); }
@@ -232,7 +265,7 @@ function answers(thread: string, kind: 'person' | 'team', gen: number, first: st
       if (!l) { l = { u: utterance(who.speech.id), buf: '', said: '', closed: false, who: who.name }; lives.set(role, l); l.u.done.catch((e) => set({ error: String(e?.message ?? e) })); set({ phase: 'speaking' }); }
       return l;
     };
-    const say = (l: Live, sentences: string[]) => { for (const x of sentences) { for (const piece of spokenText(x)) { if (l.said.length > 900) break; l.u.push(piece); l.said += (l.said ? ' ' : '') + piece; } } set({ saying: { who: l.who, text: l.said } }); };
+    const say = (l: Live, sentences: string[]) => { for (const x of sentences) { for (const piece of spokenText(x)) { if (l.said.length > 1500) break; l.u.push(piece); l.said += (l.said ? ' ' : '') + piece; } } set({ saying: { who: l.who, text: l.said } }); };
     if (kind === 'person' && first) liveFor(first);                      // the socket opens now, while the answer is being written
     offs.push(on('thread-ev', (m: any) => {
       if (gen !== session || m.thread !== thread || !m.role) return;
