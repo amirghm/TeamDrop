@@ -7,6 +7,7 @@ import { emit, setState, toast, useStore } from '../store';
 import { play } from '../audio/sfx';
 import { Portrait } from './Portrait';
 import { useConfirm } from './ConfirmDialog';
+import { openAllHandsRoom } from './allHands';
 
 const close = () => setState({ modal: null, partyEdit: null });
 
@@ -15,11 +16,7 @@ export function PartyHall() {
   const edit = useStore((s) => s.partyEdit);
   const wid = useStore((s) => s.companyId)!;
   const parties: any[] = (company.parties ?? []).filter((p: any) => !p.all_hands);        // projects only: the all-hands room has its own row
-  const openAllHands = async () => {
-    play('ui.open');
-    try { const r = await api(`/companies/${wid}/allhands`); setState({ modal: null, partyEdit: null, talkingTo: null, partyId: r.party }); }
-    catch (e: any) { toast({ kind: 'error', title: e.message }); }
-  };
+  const openAllHands = () => void openAllHandsRoom();
   const open = (id: string) => { play('ui.open'); setState({ modal: null, partyEdit: null, talkingTo: null, partyId: id }); };
   const editing = edit === null ? null : edit === '' ? {} : parties.find((p) => p.id === edit) ?? null;
   return (

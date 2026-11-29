@@ -3,6 +3,7 @@
 import { api } from '../api';
 import { play } from '../audio/sfx';
 import { memberOf, setState, toast, useStore } from '../store';
+import { openAllHandsRoom } from './allHands';
 import { sendNow, startAllHands, stop, toggleMute, useVoice } from '../voice';
 import type { VoiceState } from '../voice';
 
@@ -56,8 +57,7 @@ export function VoiceDock() {
   const openChat = async () => {
     play('ui.open');
     if (who) { setState({ modal: null, partyEdit: null, partyId: null, talkingTo: who.id }); return; }
-    try { const r = await api(`/companies/${wid}/allhands`); setState({ modal: null, talkingTo: null, partyEdit: null, partyId: r.party }); }
-    catch (e: any) { toast({ kind: 'error', title: e.message }); }
+    await openAllHandsRoom();
   };
   return (
     <div className="voice-dock" onPointerDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()}>

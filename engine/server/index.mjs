@@ -391,7 +391,12 @@ async function interruptBusy(tid) {
 }
 // talking with the team out loud (voice.mjs): a token for a speech socket, and the all-hands room
 route('GET', '/api/voice/token', async () => speechToken());
-route('GET', '/api/companies/:id/allhands', ({ p }) => { const { party, thread } = ensureAllHands(W(p)); return { party: party.id, thread: thread.id, members: party.members }; });
+route('GET', '/api/companies/:id/allhands', ({ p }) => {
+  const ctx = W(p), had = listParties(ctx).some((x) => x.all_hands);
+  const { party, thread } = ensureAllHands(ctx);
+  if (!had) companyChanged(p.id);                                  // the room is new: everyone's company view gets it
+  return { party: party.id, thread: thread.id, members: party.members };
+});
 // Everything said out loud goes through the mediator (mediator.mjs): a person (a NEW chat in their conversations), the team (the
 // all-hands room; nobody gathers), or a move for the team. `pinned` is a call started from a teammate's panel.
 const voiceSessions = new Map();                    // company id -> { target, thread, at }: the person the CEO is talking with now
@@ -399,7 +404,9 @@ route('POST', '/api/companies/:id/voice/say', async ({ p, req }) => {
   const ctx = W(p), b = await body(req), msg = String(b.text ?? '').trim();
   if (!msg) fail('nothing was said');
   if (msg.length > 2000) fail('too long', 413);
+  const hadRoom = listParties(ctx).some((x) => x.all_hands);
   const { party, thread: room } = ensureAllHands(ctx), members = party.members, now = Date.now();
+  if (!hadRoom) companyChanged(p.id);
   let s = voiceSessions.get(ctx.id);
   if (s && now - s.at > IDLE_MS) s = undefined;                                        // the talk went quiet: it is over
   const pinned = typeof b.pinned === 'string' && members.includes(b.pinned) ? b.pinned : null;
@@ -430,6 +437,18 @@ route('POST', '/api/companies/:id/voice/say', async ({ p, req }) => {
   await interruptBusy(room.id);
   void runParty(ctx, room.id, msg, [], emitTo(p.id), { voice: true, speakers }).catch((e) => emitTo(p.id)({ type: 'thread.event', thread: room.id, role: speakers[0], kind: 'party', party: party.id, ev: { type: 'turn.error', message: e.message } }));
   return { mode: 'team', who: speakers, thread: room.id, party: party.id, via: d.via };
+});
+// The first day: each teammate's introduction is also written into the all-hands chat (once), as they say it out loud.
+route('POST', '/api/companies/:id/allhands/intro', async ({ p, req }) => {
+  const b = await body(req), ctx = W(p), role = String(b.role ?? ''), m = ctx.member(role);
+  if (!m || m.role !== 'agent' || !String(m.intro ?? '').trim()) return { ok: false };
+  const had = listParties(ctx).some((x) => x.all_hands), { party, thread } = ensureAllHands(ctx);
+  if (!had) companyChanged(p.id);
+  if (!readEvents(ctx, thread.id).some((e) => e.type === 'agent.text' && e.role === role && e.meta?.intro)) {
+    appendEvent(ctx, thread.id, { type: 'agent.text', role, text: String(m.intro).trim(), meta: { intro: true }, steps: [] });
+    emitTo(p.id)({ type: 'thread.event', thread: thread.id, role, kind: 'party', party: party.id, ev: { type: 'intro', role } });
+  }
+  return { ok: true };
 });
 route('POST', '/api/companies/:id/voice/end', ({ p }) => { voiceSessions.delete(p.id); return { ok: true }; });
 route('POST', '/api/companies/:id/threads/:tid/stop', ({ p }) => { stopParty(p.tid); stopTurn(p.tid); return { ok: true }; });

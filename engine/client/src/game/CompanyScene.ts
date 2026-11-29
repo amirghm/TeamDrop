@@ -28,7 +28,7 @@ const LANE = new Set(['coffee_bar', 'fish_tank']);
 const inLane = (p: { x: number; y: number }) => p.x > 694 && p.x < 730 && p.y > 40 && p.y < 212;
 
 type Mode = 'home' | 'summoned' | 'gather' | 'task';
-type Npc = { homing?: boolean; askFrom?: Mode; mode: Mode; target: { x: number; y: number } | null; rest: number; slot: number; look: string; id: string; sprite: Phaser.GameObjects.Sprite; label: Phaser.GameObjects.Text; mark?: Phaser.GameObjects.Text; building: Phaser.GameObjects.Container; built: boolean; sign: Phaser.GameObjects.Text; home: { x: number; y: number }; data: any; frame: number; dir: Direction; lastX: number; lastY: number; working: boolean; queue?: any[]; wait?: number; base?: Mode; autoHome?: boolean; needs: Needs; seated?: boolean; idleErrand?: boolean; lift?: number; seat?: Pt; sofa?: number; lastActivity?: string; lookUntil?: number; lookDir?: Direction; greetAt?: number; stuckT?: number; chk?: Pt; chkT?: number; ghostUntil?: number; sideUntil?: number; sideVec?: Pt };
+type Npc = { breakAt?: 'lounge'; homing?: boolean; askFrom?: Mode; mode: Mode; target: { x: number; y: number } | null; rest: number; slot: number; look: string; id: string; sprite: Phaser.GameObjects.Sprite; label: Phaser.GameObjects.Text; mark?: Phaser.GameObjects.Text; building: Phaser.GameObjects.Container; built: boolean; sign: Phaser.GameObjects.Text; home: { x: number; y: number }; data: any; frame: number; dir: Direction; lastX: number; lastY: number; working: boolean; queue?: any[]; wait?: number; base?: Mode; autoHome?: boolean; needs: Needs; seated?: boolean; idleErrand?: boolean; lift?: number; seat?: Pt; sofa?: number; lastActivity?: string; lookUntil?: number; lookDir?: Direction; greetAt?: number; stuckT?: number; chk?: Pt; chkT?: number; ghostUntil?: number; sideUntil?: number; sideVec?: Pt };
 
 export class CompanyScene extends Phaser.Scene {
   company: any;
@@ -771,8 +771,9 @@ export class CompanyScene extends Phaser.Scene {
       if (Math.random() < 0.22) {
         const breaks: Pt[] = [...(this.plan.lounge?.seats ?? []), this.plan.places?.coffee_bar, this.plan.places?.fish_tank, this.plan.places?.bookshelf].filter(Boolean);
         const b = breaks[Math.floor(Math.random() * breaks.length)];
-        if (b) { const spot = this.ringSpot({ x: b.x * T + 8, y: b.y * T + 8 }, 6, n.slot); if (this.walkable(spot.x, spot.y)) return spot; }
+        if (b) { const spot = this.ringSpot({ x: b.x * T + 8, y: b.y * T + 8 }, 6, n.slot); if (this.walkable(spot.x, spot.y)) { n.breakAt = (this.plan.lounge?.seats ?? []).includes(b) ? 'lounge' : undefined; return spot; } }
       }
+      n.breakAt = undefined;
       return { x: n.home.x, y: n.home.y };
     }
     for (let k = 0; k < 8; k++) {
@@ -1262,6 +1263,8 @@ export class CompanyScene extends Phaser.Scene {
         const b = movers[j];
         let dx = a.sprite.x - b.sprite.x, dy = (a.sprite.y - b.sprite.y) * SQUASH, d = Math.hypot(dx, dy);
         if (d >= MIN) continue;
+        // someone already sitting at the meeting table does not block the way: the narrow strip behind the table is passable for whoever is still walking to a seat
+        if ((a.mode === 'gather' && !a.target && b.target) || (b.mode === 'gather' && !b.target && a.target)) continue;
         if (d < 0.01) { dx = 1; dy = 0; d = 1; }                                   // exactly stacked: split sideways
         const ux = dx / d, uy = dy / d, over = MIN - d;
         const ia = [...this.npcs.keys()].indexOf(a.id), ib = [...this.npcs.keys()].indexOf(b.id), ra = this.resistance(a, ia), rb = this.resistance(b, ib);
@@ -1420,6 +1423,9 @@ export class CompanyScene extends Phaser.Scene {
       // in the office a working teammate sits on the chair, facing the screens and typing; idle at the desk they face the room
       const onSofa = n.sofa !== undefined && !n.target;      // a nudge from a neighbour does not turn them away from the room
       n.seated = office && n.mode === 'home' && !n.target && !walking && atSeat;
+      // taking a break by the lounge sofa on their own: standing in front of its cushions or the coffee table they face the room, not the sofa
+      const atLounge = office && n.breakAt === 'lounge' && n.mode === 'home' && !walking && !n.target && !n.seated && !onSofa;
+      if (atLounge) n.dir = 'down';
       if (onSofa) n.dir = 'down';                     // resting by the sofa: standing in front of it, facing us (the sofa behind them)
       else if (n.seated) n.dir = 'up';
       else if (office && atDesk && !walking && dp >= 30 * sp && n.mode === 'home') n.dir = (n.lookUntil ?? 0) > this.walkT && n.lookDir ? n.lookDir : 'down';

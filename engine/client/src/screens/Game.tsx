@@ -39,7 +39,7 @@ export function Game({ wid, onExit }: { wid: string; onExit: () => void }) {
 
   // load the company, then start Phaser once the art and fonts are ready
   useEffect(() => {
-    let game: Phaser.Game | null = null, dead = false;
+    let game: Phaser.Game | null = null, dead = false, offIntro: (() => void) | null = null;
     (async () => {
       try {
         const w = await api(`/companies/${wid}/company`);
@@ -48,7 +48,7 @@ export function Game({ wid, onExit }: { wid: string; onExit: () => void }) {
         setState({ companyId: wid, company: w, talkingTo: null, modal: null, partyId: null, partyEdit: null, live: {}, browsers: {}, activityNotes: {}, openSignoffs: [], request: null });
         void loadOpenSignoffs(wid);
         // a company that was just dropped: the team introduces itself out loud, once
-        try { if (sessionStorage.getItem('td.intro') === wid) { sessionStorage.removeItem('td.intro'); setTimeout(() => void introduce(wid), 1500); } } catch { /* storage unavailable */ }                    // requests for access that were waiting before this window opened
+        try { if (sessionStorage.getItem('td.intro') === wid) { sessionStorage.removeItem('td.intro'); offIntro = on('scene-ready', () => { offIntro?.(); setTimeout(() => void introduce(wid), 1200); }); } } catch { /* storage unavailable */ }       // once the office is on screen, so the team can walk over                    // requests for access that were waiting before this window opened
         // what each member's browser last showed (a window opened after they stopped browsing)
         for (const c of w.crew) api(`/companies/${wid}/browser/${c.id}`).then((f) => { if (!dead && f?.image) handleBrowser({ ...f, role: c.id, active: false }); }).catch(() => {});
         applyUiTheme(brandPalette(w.company?.brand?.colors, w.theme.palette));
@@ -65,7 +65,7 @@ export function Game({ wid, onExit }: { wid: string; onExit: () => void }) {
         if (import.meta.env.DEV) (window as any).__tdGame = game;
       } catch (e: any) { setErr(e.message); }
     })();
-    return () => { dead = true; game?.destroy(true); resetUiTheme(); stopVoice(); };
+    return () => { dead = true; offIntro?.(); game?.destroy(true); resetUiTheme(); stopVoice(); };
   }, [wid]);
 
   // walkie-talkie: hold Space to talk (it starts the call), let go to send; Space over a teammate who is talking interrupts them

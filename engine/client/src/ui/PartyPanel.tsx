@@ -9,6 +9,8 @@ import { Portrait } from './Portrait';
 import { ThreadView } from './Thread';
 import { ThreadTabs, useChatThreads } from './ThreadTabs';
 import { PendingRequests } from './Requests';
+import { useEffect } from 'react';
+import { reloadCompany } from './allHands';
 import { startAllHands, stop as stopVoice, useVoice } from '../voice';
 
 /** `hidden`: a member's chat is open on top; the room stays mounted so its chat, scroll and draft are there to come back to. */
@@ -21,6 +23,7 @@ export function PartyPanel({ id, hidden }: { id: string; hidden?: boolean }) {
   const chats = useChatThreads(wid, path, path, {});
   const active = chats.active?.id;
   const voice = useVoice(), talking = voice.mode !== 'off';
+  useEffect(() => { if (!party) void reloadCompany(wid).catch(() => {}); }, [party, wid]);       // a room that is not in the loaded company yet: load it
   if (!party) return null;
   const speaking = active && live[active]?.working ? memberOf(live[active].role)?.name : null;
   return (

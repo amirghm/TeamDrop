@@ -382,11 +382,18 @@ export async function introduce(wid: string) {
   const dot = crew.find((c) => c.role === 'companion');
   if (dot?.speech && (company.language ?? 'en') === 'en') lines.push({ who: dot, text: `Welcome to ${company.name}! I am ${dot.name}, your assistant. Let me introduce the team.` });
   for (const m of crew) if (m.role === 'agent' && m.speech && m.intro) lines.push({ who: m, text: m.intro });
+  // the first day: the whole team comes over to the CEO while they say who they are, so they can be seen, then they go back to their desks
+  const team = crew.filter((c) => c.role === 'agent').map((c) => c.id);
+  if (team.length) emit('summon', { ids: team });
   try {
     for (const l of lines) {
       if (gen !== session) return;
       set({ phase: 'speaking', saying: { who: l.who.name, text: spokenText(l.text).join(' ') } });
+      if (l.who.role === 'agent') void api(`/companies/${wid}/allhands/intro`, { body: { role: l.who.id } }).catch(() => {});       // and it is written in the all-hands chat
       await speak(l.text, l.who.speech.id);
     }
-  } finally { if (gen === session) set({ phase: 'idle', saying: null }); }
+  } finally {
+    if (gen === session) set({ phase: 'idle', saying: null });
+    if (team.length) setTimeout(() => emit('dismiss', { ids: team }), 2500);
+  }
 }
