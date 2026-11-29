@@ -246,15 +246,22 @@ export class CompanyScene extends Phaser.Scene {
       const camera = this.cameras.main;
       const positions: Record<string, { x: number; y: number; feet: number }> = {};
       const sx = this.scale.displaySize.width / this.scale.gameSize.width, sy = this.scale.displaySize.height / this.scale.gameSize.height;
-      const anchor = (role: string, sprite: Phaser.GameObjects.Sprite) => {
+      const anchor = (role: string, sprite: Phaser.GameObjects.Sprite, above?: number) => {
         if (!sprite?.visible) return;
-        const point = camera.matrixCombined.transformPoint(sprite.x, sprite.y - sprite.displayHeight - 3);
+        // a balloon sits over the head; for someone seated at a desk that is over their monitors, so it goes above the screens instead (`above` is their top)
+        const point = camera.matrixCombined.transformPoint(sprite.x, Math.min(sprite.y - sprite.displayHeight - 3, above ?? Infinity));
         const foot = camera.matrixCombined.transformPoint(sprite.x, sprite.y - sprite.displayHeight * 0.07);   // the sheet keeps a little empty floor under the feet
         positions[role] = { x: point.x * sx, y: point.y * sy, feet: foot.y * sy };
       };
       anchor(this.companionId, this.helper);
       if (this.cat) anchor('cat', this.cat);
-      for (const member of this.npcs.values()) anchor(member.id, member.sprite);
+      for (const member of this.npcs.values()) {
+        // at their own desk (seated or standing beside the chair), the balloon goes above the monitors, so the screens stay visible
+        const screens = this.deskScreens.get(member.id)?.slots ?? [], top = screens.length ? Math.min(...screens.map((x) => x.img.y)) : 0;
+        const left = screens.length ? Math.min(...screens.map((x) => x.img.x)) : 0, right = screens.length ? Math.max(...screens.map((x) => x.img.x + x.img.displayWidth)) : 0;
+        const atDesk = screens.length > 0 && member.sprite.y > top && member.sprite.x > left - 30 && member.sprite.x < right + 30;
+        anchor(member.id, member.sprite, atDesk ? top - 6 : undefined);
+      }
       emit('agent-anchors', { width: this.scale.displaySize.width, height: this.scale.displaySize.height, positions });
     };
     this.game.events.on('postrender', reportAnchors);
