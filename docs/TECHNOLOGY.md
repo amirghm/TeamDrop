@@ -118,6 +118,26 @@ single-use token for each speech socket, so the key is never in the page.
 - **Many speakers.** Gradium allows two speech sessions at once and the microphone needs one. Teammates therefore speak in turn, and
   a teammate's socket opens only when it is their turn.
 
+## Aikido
+
+We connected the repository to Aikido and scanned it on the last morning before the deadline. The first report had four open findings
+(three High, one Low) plus two that Aikido ignored on its own. We fixed what could be fixed in code:
+
+| Finding | What we changed |
+| --- | --- |
+| XSS risk in the file previews (`previews.ts`) | Untrusted HTML is now parsed with `DOMParser`, which is inert, instead of being written into a template. We checked in a browser that scripts, event handlers, `javascript:` links and iframes are dropped and nothing runs. The preview also stays inside a sandboxed iframe with a CSP that allows no scripts. |
+| Command injection (`dev.mjs`) | The two commands the dev script starts are written out in full. Nothing from the outside decides what runs. |
+| File inclusion in the art tools | Every file named on a command line is read through one checked helper: a regular file, the expected extension and a size limit. |
+| Prototype pollution (`site.mjs`) | A page's meta name can never be `__proto__`, `constructor` or `prototype`. |
+| A bearer token in a test | It was a made-up value in a redaction test. The test no longer looks like a real token to a scanner. |
+
+After the fixes the rescan showed three findings, all Low: the same file-read warning in the offline art tools, `child_process` in
+the dev script, and the preview parser. These are what is left, and why we think they are safe:
+
+- the art tools are scripts you run by hand to redraw the office; they are not part of the running app, and their inputs are files you name yourself;
+- `dev.mjs` starts only this Node and two scripts from this repository;
+- the preview parser works on an inert document and its output goes into a sandboxed, scriptless iframe.
+
 ## The rest of the stack
 
 | | |
@@ -140,7 +160,7 @@ The point of a harness is that you can trust what runs inside it. See `packs/cor
 - A teammate's private place (its locker) holds secrets by name. The teammate sees the name; the engine swaps in the value when
   the command runs and hides it in the output.
 - The server listens on `127.0.0.1` only, and every call needs a per-launch token.
-- Keys live in `.env` on your computer and are never committed. Dependencies are audited (`npm audit` reports none), and the tests
+- Keys live in `.env` on your computer and are never committed. Dependencies are audited (`npm audit` reports none) and the code is scanned by Aikido, and the tests
   cover the sign-off rules, the router, the brand colors, the logo finder and more.
 
 ## Run it with your own keys
