@@ -3,6 +3,7 @@
 // text, the logo or icon, and the colors the site really uses.
 // Only public http(s) sites: localhost, private networks and link-local addresses are refused, on every redirect too.
 import { decodePng } from '../../tools/lib/pngcodec.mjs';
+import { icoToPng, isIco } from './ico.mjs';
 import dns from 'node:dns/promises';
 import net from 'node:net';
 
@@ -154,11 +155,39 @@ export function logoPalette(base64, n = 4) {
 export async function fetchImage(url, { allowPrivate = false, maxBytes = 3_000_000 } = {}) {
   if (!url) return null;
   try {
-    const r = await get(url, { maxBytes, allowPrivate, accept: 'image/png,image/jpeg,image/webp,image/gif' });
+    const r = await get(url, { maxBytes, allowPrivate, accept: 'image/png,image/jpeg,image/webp,image/gif,image/x-icon,image/*;q=0.5' });
+    if (r.cut) return null;
+    if (isIco(r.bytes)) { const png = icoToPng(r.bytes); return png ? { mime: 'image/png', data: png.toString('base64') } : null; }       // a favicon: its biggest picture, as PNG
     const mime = r.type.split(';')[0].trim().toLowerCase();
-    if (r.cut || !/^image\/(png|jpeg|webp|gif)$/.test(mime)) return null;
+    if (!/^image\/(png|jpeg|webp|gif)$/.test(mime)) return null;
     return { mime, data: r.bytes.toString('base64') };
   } catch { return null; }
+}
+
+/**
+ * Where a site's logo may be, best first: its icons (the biggest apple-touch-icon, then PNG icons, then .ico), then the logo its page names
+ * (og:logo, schema.org), then the well-known file names. SVG is left out: it cannot be drawn on the lobby wall.
+ */
+export function logoCandidates({ html, links, meta, abs, origin }) {
+  const sizeOf = (l) => { const m = /(\d+)x(\d+)/.exec(l.sizes); return m ? Math.min(+m[1], +m[2]) : 0; };
+  const icons = links.filter((l) => /icon/.test(l.rel) && !l.rel.includes('mask') && l.href && !/svg/.test(l.type) && !/\.svg(\?|$)/i.test(l.href))
+    .map((l) => ({ url: abs(l.href), score: (l.rel.includes('apple-touch-icon') ? 1000 : /png/.test(l.type) || /\.png(\?|$)/i.test(l.href) ? 500 : 200) + sizeOf(l) }))
+    .filter((c) => c.url).sort((a, b) => b.score - a.score).map((c) => c.url);
+  const named = [abs(meta['og:logo'])];
+  for (const [, body] of html.matchAll(/<script\b[^>]*application\/ld\+json[^>]*>([\s\S]*?)<\/script>/gi)) {
+    for (const [, u] of body.matchAll(/"logo"\s*:\s*(?:"([^"]+)"|\{[^}]*?"url"\s*:\s*"([^"]+)")/g).map((m) => [m[0], m[1] ?? m[2]])) named.push(abs(u));
+  }
+  const wellKnown = ['/apple-touch-icon.png', '/favicon.ico', '/favicon.png'].map((p) => `${origin}${p}`);
+  const ok = (u) => u && !/\.svg(\?|$)/i.test(u), list = [...new Set([...icons, ...named, ...wellKnown].filter(ok))].slice(0, 7);
+  list.declared = list.find((u) => [...icons, ...named].includes(u)) ?? null;        // the first one the page itself names (the answer when none can be read)
+  return list;
+}
+
+/** The first candidate that really is a picture we can use: { url, image: { mime, data } } or null. They are fetched together, the order decides. */
+export async function pickLogo(urls, { allowPrivate = false } = {}) {
+  const images = await Promise.all(urls.map((u) => fetchImage(u, { allowPrivate, maxBytes: 1_500_000 })));
+  const i = images.findIndex(Boolean);
+  return i < 0 ? null : { url: urls[i], image: images[i] };
 }
 
 /**
@@ -172,8 +201,7 @@ export async function readSite(raw, { allowPrivate = false } = {}) {
   const html = page.body;
   const meta = metas(html);
   const abs = (href) => { try { return href ? new URL(href, page.url).href : null; } catch { return null; } };
-  const links = [...html.matchAll(/<link\b[^>]*>/gi)].map(([tag]) => ({ rel: (attr(tag, 'rel') ?? '').toLowerCase(), href: attr(tag, 'href') }));
-  const icon = links.find((l) => l.rel.includes('apple-touch-icon')) ?? links.find((l) => /\bicon\b/.test(l.rel));
+  const links = [...html.matchAll(/<link\b[^>]*>/gi)].map(([tag]) => ({ rel: (attr(tag, 'rel') ?? '').toLowerCase(), href: attr(tag, 'href'), sizes: attr(tag, 'sizes') ?? '', type: (attr(tag, 'type') ?? '').toLowerCase() }));
   const headings = [...html.matchAll(/<h([12])\b[^>]*>([\s\S]*?)<\/h\1>/gi)].map((m) => squash(m[2].replace(/<[^>]+>/g, ' '))).filter((h) => h && h.length < 160).slice(0, 12);
   // the site's own colors: inline <style>, style="" attributes, and its first stylesheets on the same site
   let css = [...html.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi)].map((m) => m[1]).join('\n') + '\n' + [...html.matchAll(/\bstyle\s*=\s*"([^"]*)"/gi)].map((m) => m[1]).join('\n');
@@ -182,6 +210,8 @@ export async function readSite(raw, { allowPrivate = false } = {}) {
   const own = (h) => new URL(h).hostname.replace(/^www\./, '').endsWith(host.replace(/^www\./, ''));
   const sheets = links.filter((l) => l.rel.includes('stylesheet')).map((l) => abs(l.href)).filter((h) => h && /^https?:/i.test(h)).sort((a, b) => Number(own(b)) - Number(own(a))).slice(0, 3);       // the site's own first
   for (const href of sheets) { try { css += '\n' + (await get(href, { maxBytes: CSS_BYTES, allowPrivate, accept: 'text/css' })).body; } catch { /* a stylesheet that does not load only loses some colors */ } }
+  const candidates = logoCandidates({ html, links, meta, abs, origin: new URL(page.url).origin });
+  const logo = await pickLogo(candidates, { allowPrivate });
   const theme = meta['theme-color'] && /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(meta['theme-color']) ? hex6(meta['theme-color']) : null;
   return {
     url: page.url, host,
@@ -190,7 +220,7 @@ export async function readSite(raw, { allowPrivate = false } = {}) {
     site_name: meta['og:site_name'] ?? meta['application-name'] ?? '',
     headings,
     text: visibleText(html),
-    logo: abs(meta['og:logo']) ?? abs(icon?.href) ?? null,
+    logo: logo?.url ?? candidates.declared ?? null, logo_image: logo?.image ?? null,
     image: abs(meta['og:image'] ?? meta['twitter:image']) ?? null,
     theme_color: theme,
     colors: cssColors(css),
