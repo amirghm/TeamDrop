@@ -67,13 +67,13 @@ export function tableRows(text: string, delimiter = ',', maxRows = 101): string[
 
 export const PREVIEW_CSP = "default-src 'none'; script-src 'none'; style-src 'unsafe-inline'; img-src data: blob:; font-src data: blob:; media-src data: blob:; connect-src 'none'; frame-src 'none'; object-src 'none'; form-action 'none'; base-uri 'none'";
 
-/** Parse in an inert template, then isolate the result in a scriptless, opaque-origin iframe. */
+/** Parse in an inert document (DOMParser: scripts do not run, nothing loads), then isolate the result in a scriptless, opaque-origin iframe. */
 export async function previewDocument(source: string, resource?: (reference: string, stylesheet?: boolean) => Promise<string | null>) {
-  const template = document.createElement('template'); template.innerHTML = source;
-  template.content.querySelectorAll('script, base, meta, iframe, object, embed').forEach(element => element.remove());
+  const parsed = new DOMParser().parseFromString(source, 'text/html');
+  parsed.querySelectorAll('script, base, meta, iframe, object, embed').forEach(element => element.remove());
   let loaded = 0;
   const load = async (reference: string, stylesheet = false) => resource && loaded++ < 24 ? resource(reference, stylesheet).catch(() => null) : null;
-  for (const element of template.content.querySelectorAll('*')) {
+  for (const element of parsed.querySelectorAll('*')) {
     for (const attribute of [...element.attributes]) {
       if (/^on/i.test(attribute.name) || ['srcdoc', 'srcset', 'action', 'formaction', 'ping', 'target', 'autofocus'].includes(attribute.name.toLowerCase())) element.removeAttribute(attribute.name);
     }
@@ -94,5 +94,5 @@ export async function previewDocument(source: string, resource?: (reference: str
       }
     }
   }
-  return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${PREVIEW_CSP}"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:16px;font-family:system-ui,sans-serif;overflow-wrap:anywhere}img,video,svg{max-width:100%}</style></head><body>${template.innerHTML}</body></html>`;
+  return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${PREVIEW_CSP}"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:16px;font-family:system-ui,sans-serif;overflow-wrap:anywhere}img,video,svg{max-width:100%}</style></head><body>${parsed.head.innerHTML}${parsed.body.innerHTML}</body></html>`;
 }

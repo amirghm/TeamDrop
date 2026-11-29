@@ -2,12 +2,12 @@
 // Turn the drawn app icon (a 1024 px picture whose corners are flat magenta) into the transparent icons the app uses.
 //   node tools/icon-build.mjs <icon_raw.png> <outdir>     writes icon.png (512), icon-192.png and icon-64.png
 import fs from 'node:fs';
-import { decodePng, encodePng } from './lib/pngcodec.mjs';
+import { encodePng, readPng } from './lib/pngcodec.mjs';
 
 const isKey = (d, i) => d[i] > 190 && d[i + 2] > 190 && d[i + 1] < 110;       // magenta, and not the warm pinks of the faces
 
 export function build(file, outDir) {
-  const img = decodePng(fs.readFileSync(file)), { width: W, height: H, data: d } = img;
+  const img = readPng(file), { width: W, height: H, data: d } = img;
   // only the magenta touching the border is background (flood fill from the edges)
   const seen = new Uint8Array(W * H), stack = [];
   const push = (x, y) => { if (x < 0 || y < 0 || x >= W || y >= H) return; const p = y * W + x; if (!seen[p] && isKey(d, p * 4)) { seen[p] = 1; stack.push(p); } };

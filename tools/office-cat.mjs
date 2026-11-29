@@ -7,7 +7,7 @@
 //   node tools/office-cat.mjs <painted.png> [diagonal.png] [--cell 128]
 import fs from 'node:fs';
 import path from 'node:path';
-import { decodePng, encodePng } from './lib/pngcodec.mjs';
+import { encodePng, readPng } from './lib/pngcodec.mjs';
 import { ART_DIR } from '../engine/server/office-art.mjs';
 
 const args = process.argv.slice(2), at = args.indexOf('--cell'), CELL = at >= 0 ? Number(args.splice(at, 2)[1]) : 128;
@@ -18,7 +18,7 @@ const isKey = (r, g, b) => r > 150 && b > 150 && g < 110 && Math.abs(r - b) < 90
 
 /** One painting: magenta keyed out, and each pose's box. `walkRows`: how many rows are walk cycles (they share an anchor). */
 function poses(file, cols, rows, walkRows) {
-  const img = decodePng(fs.readFileSync(file)), { width: W, height: H, data } = img;
+  const img = readPng(file), { width: W, height: H, data } = img;
   for (let i = 0; i < W * H * 4; i += 4) if (isKey(data[i], data[i + 1], data[i + 2])) data[i + 3] = 0;
   for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) {     // pull the magenta spill out of the edge pixels
     const i = (y * W + x) * 4;

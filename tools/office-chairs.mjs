@@ -6,11 +6,11 @@
 //   node tools/office-chairs.mjs
 import fs from 'node:fs';
 import path from 'node:path';
-import { decodePng, encodePng } from './lib/pngcodec.mjs';
+import { encodePng, readPng, readJson } from './lib/pngcodec.mjs';
 import { ART_DIR } from '../engine/server/office-art.mjs';
 
-const img = decodePng(fs.readFileSync(path.join(ART_DIR, 'desks.png')));
-const meta = JSON.parse(fs.readFileSync(path.join(ART_DIR, 'desks.json'), 'utf8'));
+const img = readPng(path.join(ART_DIR, 'desks.png'));
+const meta = readJson(path.join(ART_DIR, 'desks.json'));
 const { width: W, data } = img;
 const out = { width: img.width, height: img.height, data: Buffer.alloc(data.length) };
 const chairy = (r, g, b) => { const hi = Math.max(r, g, b), lo = Math.min(r, g, b); return hi < 70 || (hi - lo) / hi < 0.3; };

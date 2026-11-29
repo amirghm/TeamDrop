@@ -8,7 +8,7 @@
 import fs from 'node:fs';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { decodePng, encodePng } from './lib/pngcodec.mjs';
+import { encodePng, readPng } from './lib/pngcodec.mjs';
 import { cutCell } from './redraw-art.mjs';
 
 const GRID = 1024, CELLS = 16, COLS = 4, PER = 4;      // 16 portraits, four jobs of 2x2
@@ -30,7 +30,7 @@ function blitCell(dst, cx, cy, src, sw, sh, fit) {
 }
 
 export function plan(portraitsFile, charactersFile, work) {
-  const p = decodePng(fs.readFileSync(portraitsFile)), pc = p.width / COLS, ch = decodePng(fs.readFileSync(charactersFile)), cc = ch.width / 12;
+  const p = readPng(portraitsFile), pc = p.width / COLS, ch = readPng(charactersFile), cc = ch.width / 12;
   fs.mkdirSync(work, { recursive: true });
   for (let j = 0; j < CELLS / PER; j++) {
     const d = Buffer.alloc(GRID * GRID * 4); fillMagenta(d);
@@ -74,13 +74,13 @@ export async function run(work, concurrency = 4) {
 }
 
 export function build(oldFile, work, outFile, cell = 512) {
-  const old = decodePng(fs.readFileSync(oldFile)), oc = old.width / COLS, W = COLS * cell, H = COLS * cell;
+  const old = readPng(oldFile), oc = old.width / COLS, W = COLS * cell, H = COLS * cell;
   const sheet = { width: W, height: H, data: Buffer.alloc(W * H * 4) };
   for (let idx = 0; idx < CELLS; idx++) {
     const j = Math.floor(idx / PER), k = idx % PER, cx = idx % COLS * cell, cy = Math.floor(idx / COLS) * cell, file = `${work}/${jobName(j, 'out')}`;
     let px;
     if (fs.existsSync(file)) {
-      const drawn = decodePng(fs.readFileSync(file)), g = drawn.width / 2, x0 = (k % 2) * g, y0 = Math.floor(k / 2) * g;
+      const drawn = readPng(file), g = drawn.width / 2, x0 = (k % 2) * g, y0 = Math.floor(k / 2) * g;
       px = cutCell(drawn, { x0, y0, x1: x0 + g, y1: y0 + g }, cell, false);
     } else {
       console.log(`portrait ${idx}: not redrawn, old art enlarged`);

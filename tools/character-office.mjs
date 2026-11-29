@@ -9,7 +9,7 @@
 import fs from 'node:fs';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { decodePng, encodePng } from './lib/pngcodec.mjs';
+import { encodePng, readPng } from './lib/pngcodec.mjs';
 import { cutSheet, FRAMES } from './character-walk.mjs';
 
 const DIRS = 5;
@@ -46,7 +46,7 @@ No grid lines, no text, no shadows, no ground; each character is centred in its 
 Save the picture into the current folder as ${out(row)} (copy the generated file there), then reply with that file name only.`;
 
 export function plan(sheetFile, work, cell = 128) {
-  const sheet = decodePng(fs.readFileSync(sheetFile)), S = 256, W = S * DIRS;
+  const sheet = readPng(sheetFile), S = 256, W = S * DIRS;
   fs.mkdirSync(work, { recursive: true });
   for (const r of Object.keys(LOOKS).map(Number)) {
     const d = Buffer.alloc(W * S * 4); for (let i = 0; i < W * S; i++) { d[i * 4] = 255; d[i * 4 + 2] = 255; d[i * 4 + 3] = 255; }
@@ -80,10 +80,10 @@ export async function run(work, concurrency = 3, only = null) {
 
 /** Put every drawn row into a copy of the sheet; the rows not drawn stay as they are. */
 export function build(sheetFile, work, outFile, cell = 128) {
-  const sheet = decodePng(fs.readFileSync(sheetFile)), W = sheet.width;
+  const sheet = readPng(sheetFile), W = sheet.width;
   for (const r of Object.keys(LOOKS).map(Number)) {
     const file = `${work}/${out(r)}`; if (!fs.existsSync(file)) { console.log(`row ${r}: not drawn, kept`); continue; }
-    cutSheet(decodePng(fs.readFileSync(file)), cell).forEach((frames, v) => frames.forEach((px, f) => {
+    cutSheet(readPng(file), cell).forEach((frames, v) => frames.forEach((px, f) => {
       const col = v * FRAMES + f;
       for (let y = 0; y < cell; y++) px.copy(sheet.data, ((r * cell + y) * W + col * cell) * 4, y * cell * 4, (y + 1) * cell * 4);
     }));

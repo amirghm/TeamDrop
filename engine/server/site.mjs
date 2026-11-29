@@ -75,7 +75,7 @@ function metas(html) {
   for (const [tag] of html.matchAll(/<meta\b[^>]*>/gi)) {
     const key = (attr(tag, 'property') ?? attr(tag, 'name') ?? attr(tag, 'itemprop') ?? '').toLowerCase();
     const content = attr(tag, 'content');
-    if (key && content && !(key in out)) out[key] = squash(content).slice(0, 500);
+    if (key && content && !(key in out) && !/^(__proto__|constructor|prototype)$/.test(key)) out[key] = squash(content).slice(0, 500);
   }
   return out;
 }

@@ -8,7 +8,7 @@
 import fs from 'node:fs';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { decodePng, encodePng } from './lib/pngcodec.mjs';
+import { encodePng, readPng } from './lib/pngcodec.mjs';
 import { build } from './portrait-sheet.mjs';
 import { LOOKS } from './character-office.mjs';
 
@@ -24,7 +24,7 @@ const put = (d, cx, cy, src, sw, sh, size, fit) => {
 };
 
 export function plan(portraitsFile, charactersFile, work) {
-  const p = decodePng(fs.readFileSync(portraitsFile)), pc = p.width / COLS, ch = decodePng(fs.readFileSync(charactersFile)), cc = 128, H = GRID / 2;
+  const p = readPng(portraitsFile), pc = p.width / COLS, ch = readPng(charactersFile), cc = 128, H = GRID / 2;
   fs.mkdirSync(work, { recursive: true });
   for (let j = 0; j < 4; j++) {
     const a = magenta(), b = magenta();

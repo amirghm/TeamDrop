@@ -1,4 +1,6 @@
 // A tiny PNG codec (8-bit RGB or RGBA, not interlaced) for the art tools: no dependencies.
+import fs from 'node:fs';
+import path from 'node:path';
 import zlib from 'node:zlib';
 
 const SIG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
@@ -53,3 +55,20 @@ export function encodePng({ width, height, data }, { level = 9 } = {}) {
   const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(width, 0); ihdr.writeUInt32BE(height, 4); ihdr[8] = 8; ihdr[9] = 6;
   return Buffer.concat([SIG, chunk('IHDR', ihdr), chunk('IDAT', zlib.deflateSync(raw, { level })), chunk('IEND', Buffer.alloc(0))]);
 }
+
+const MAX_FILE = 64 * 1024 * 1024;
+
+/** The one way the art tools read a file named on their command line: it must be a regular file of the expected kind and of a sane size. */
+export function readChecked(file, ext) {
+  const abs = path.resolve(String(file));
+  if (path.extname(abs).toLowerCase() !== ext) throw new Error(`expected a ${ext} file: ${file}`);
+  const st = fs.statSync(abs);
+  if (!st.isFile() || st.size > MAX_FILE) throw new Error(`not a usable ${ext} file: ${file}`);
+  return fs.readFileSync(abs);
+}
+
+/** Read and decode a PNG file. */
+export const readPng = (file) => decodePng(readChecked(file, '.png'));
+
+/** Read a JSON file. */
+export const readJson = (file) => JSON.parse(readChecked(file, '.json').toString('utf8'));
