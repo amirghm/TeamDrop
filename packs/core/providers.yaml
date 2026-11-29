@@ -27,7 +27,7 @@ providers:
     models:
       source: command
       command: [agy, models]
-      tiers: { fast: gemini-3.8-flash-medium, balanced: gemini-4-argon-medium, deep: gemini-4-hydrogen-high }
+      tiers: { fast: gemini-3.8-flash-medium, balanced: gemini-4-hydrogen-medium, deep: gemini-4-neon-medium }       # hydrogen for the team, neon for the CTO and the secretary (see agents/runner.mjs: brainOf)
 
   opencode:
     label: OpenCode

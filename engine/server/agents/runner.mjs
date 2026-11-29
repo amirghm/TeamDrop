@@ -43,7 +43,9 @@ export function brainOf(ctx, id) {
   if (!b?.provider || b.provider === 'none') return { provider: 'none', driver: 'scripted', label: 'no brain' };
   const p = ctx.providers[b.provider];
   const inst = (ctx.doc.providers ?? []).find((x) => x.id === b.provider && (!b.name || x.name === b.name)) ?? {};
-  const tier = m.model_tier ?? 'balanced';
+  // On Antigravity the team runs on Hydrogen (the balanced tier) and the CTO and the secretary on Neon (the deep one); other brains keep one tier for all
+  const lead = b.provider === 'antigravity' && (m.role === 'companion' || /\bcto\b|chief technology/i.test(m.job ?? ''));
+  const tier = m.model_tier ?? (lead ? 'deep' : 'balanced');
   const driver = Object.keys(p?.drivers ?? {})[0] ?? 'cli', spec = p?.drivers?.[driver] ?? {};
   // `bin`: the command a CLI driver runs, the first word of its `detect` (a pack can give a full path when it is not on the PATH)
   return { provider: b.provider, driver, spec, bin: spec.detect?.[0] ? String(spec.detect[0]) : undefined, model: b.model || inst.models?.[tier] || p?.models?.tiers?.[tier], cfg: (({ key, missing }) => ({ ...inst, api_key: key ?? undefined, key_missing: missing ?? undefined }))(keyFor(ctx, inst)), label: p?.label ?? b.provider };

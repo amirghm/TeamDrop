@@ -6,9 +6,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { readYaml } from '../tools/lib/packs.mjs';
 import { argsFor, run } from '../engine/server/agents/drivers/antigravity.mjs';
-import { home, makeCompany } from './helpers/company.mjs';
+import { home, makeCompany, saveCompany } from './helpers/company.mjs';
 import { createThread, readEvents } from '../engine/server/threads.mjs';
-import { runTurn } from '../engine/server/agents/runner.mjs';
+import { runTurn, brainOf } from '../engine/server/agents/runner.mjs';
 
 const providers = readYaml('packs/core/providers.yaml');
 
@@ -208,4 +208,15 @@ for (const line of ${JSON.stringify(stream)}) console.log(JSON.stringify(line));
   ]);
   assert.equal(events[1].output, 'Example Domain');
   assert.equal(events[3].output, 'not found');
+});
+
+test('on Antigravity the team runs on Hydrogen, the CTO and the secretary on Neon; an explicit model wins; other brains are not changed', () => {
+  const ctx = makeCompany({ name: 'Tiers Co', brain: { provider: 'antigravity' }, crew: [{ name: 'Dev', job: 'CTO' }, { name: 'Mia', job: 'CMO' }, { name: 'Pat', job: 'Chief Technology Officer' }] });
+  const [dev, mia, pat] = ['dev', 'mia', 'pat'];
+  assert.equal(brainOf(ctx, dev).model, 'gemini-4-neon-medium');
+  assert.equal(brainOf(ctx, pat).model, 'gemini-4-neon-medium');
+  assert.equal(brainOf(ctx, mia).model, 'gemini-4-hydrogen-medium');
+  assert.equal(brainOf(ctx, ctx.companionId).model, 'gemini-4-neon-medium', 'the secretary');
+  const set = saveCompany(ctx, (d) => { d.crew.find((c) => c.id === mia).brain = { provider: 'antigravity', model: 'gemini-4-carbon-low' }; });
+  assert.equal(brainOf(set, mia).model, 'gemini-4-carbon-low');
 });
