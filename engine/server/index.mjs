@@ -45,7 +45,11 @@ const VERSION = JSON.parse(fs.readFileSync(path.join(REPO, 'package.json'), 'utf
 // ---------- helpers ----------
 const sockets = new Map(); // companyId -> Set<ws>
 const emitTo = (id) => (msg) => { for (const ws of sockets.get(id) ?? []) if (ws.readyState === 1) ws.send(JSON.stringify(msg)); };
-const json = (res, code, body) => { res.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store' }); res.end(JSON.stringify(body)); };
+// The page may not be framed (no clickjacking of the sign-off buttons), runs only its own scripts, and talks only to this server and the voice service.
+const PAGE_CSP = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' blob: data:; "
+  + "connect-src 'self' wss://api.gradium.ai; worker-src 'self' blob:; frame-src 'self' blob: data: about:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
+const SAFE = { 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'cross-origin-resource-policy': 'same-origin', 'permissions-policy': 'camera=(), geolocation=(), payment=(), usb=()' };
+const json = (res, code, body) => { res.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store', ...SAFE }); res.end(JSON.stringify(body)); };
 const fail = (msg, status = 400) => { throw Object.assign(new Error(msg), { status }); };
 async function body(req, limit = 1e6) {
   let s = '';
@@ -597,12 +601,12 @@ function serveStatic(req, res) {
   if (!fs.existsSync(DIST)) { res.writeHead(200, { 'content-type': 'text/plain' }); return res.end('Client not built. Run "npm run dev" (development) or "npm run build".'); }
   const url = decodeURIComponent(new URL(req.url, 'http://x').pathname);
   let file = path.join(DIST, url);
-  if (!file.startsWith(DIST) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) file = path.join(DIST, 'index.html');
+  if (path.relative(DIST, file).startsWith('..') || !fs.existsSync(file) || fs.statSync(file).isDirectory()) file = path.join(DIST, 'index.html');
   const ext = path.extname(file);
   const type = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.woff': 'font/woff', '.json': 'application/json' }[ext] ?? 'application/octet-stream';
   let data = fs.readFileSync(file);
   if (ext === '.html') data = Buffer.from(String(data).replace('</head>', `<meta name="td-token" content="${TOKEN}"></head>`));
-  res.writeHead(200, { 'content-type': type, 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer' });
+  res.writeHead(200, { 'content-type': type, ...SAFE, ...(ext === '.html' ? { 'content-security-policy': PAGE_CSP, 'x-frame-options': 'DENY', 'cache-control': 'no-store' } : {}) });
   res.end(data);
 }
 

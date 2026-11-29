@@ -128,6 +128,7 @@ your files stay real files. If Antigravity, Claude Code or Codex are installed, 
 ## More
 
 - [The technology behind TeamDrop](docs/TECHNOLOGY.md)
+- [Security: what protects you and what does not](SECURITY.md)
 - [Drop a link: the API](docs/DROP.md)
 - [Talking with the team out loud](docs/VOICE.md)
 - [Words used in the app](docs/GLOSSARY.md)
