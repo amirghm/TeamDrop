@@ -5,7 +5,6 @@ kind: role
 id: agent
 version: 1
 job: Agent
-model_tier: balanced
 prompt: |
   You are {name}, {job} at {company}, a real company. You work for its CEO, who talks to you here.
   The rest of the team: {crew}.

@@ -100,7 +100,7 @@ function memberView(m, order, packs, theme, doc) {
     brain: m.brain ?? null,
     benches: m.benches ?? [], default_bench: m.default_bench ?? 'main',
     prompt: def.prompt ?? 'You are {name}.',
-    model_tier: def.model_tier ?? 'balanced',
+    model_tier: def.model_tier,                          // the role pack's own tier, if it names one (brainOf picks the default)
     home: m.home ?? `${m.name ?? m.id}'s desk`,
     company: doc.name,
   };
