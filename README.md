@@ -35,11 +35,9 @@ Copy `.env.example` to `.env` and add your keys first.
 
 | | |
 | --- | --- |
-| **Gemini** | Reads the brand's site and designs the team. Also a brain for teammates. |
-| **Tavily** | Maps and reads the brand's website. |
-| **Gradium** | A voice for every teammate. |
-| **Vonage** | A one-time code on the CEO's phone before a risky sign-off. |
-| **Aikido** | Security scanning of the whole repository. |
+| **Google DeepMind** | Gemini reads the brand's site and designs the team; Decision 1 routes what you say; Antigravity is the default brain for teammates (Neon for the CTO and the secretary, Hydrogen for the rest). |
+| **Tavily** | Maps and reads the brand's website, looks at the market, and gives teammates web search and research. |
+| **Gradium** | A voice for every teammate, and speech-to-text for you: talk to the team, or hold Space to talk. |
 
 Words used in the app: [docs/GLOSSARY.md](docs/GLOSSARY.md).
 
