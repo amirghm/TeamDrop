@@ -24,6 +24,7 @@ import net from 'node:net';
 import dns from 'node:dns/promises';
 import crypto from 'node:crypto';
 import { grantsOf } from './gate.mjs';
+import { isPrivateAddress } from './netguard.mjs';
 import { BROWSER_TOOLS, isBrowserTool } from './browser-tools.mjs';
 import { vaultDir } from './house.mjs';
 import { captureSignInStorage } from './signin-storage.mjs';
@@ -69,12 +70,7 @@ async function chrome() {
 }
 
 // ---------- the rules ----------
-const PRIVATE_V4 = [/^10\./, /^127\./, /^169\.254\./, /^172\.(1[6-9]|2\d|3[01])\./, /^192\.168\./, /^0\./, /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./];
-export function privateIp(ip) {
-  if (net.isIPv4(ip)) return PRIVATE_V4.some((r) => r.test(ip));
-  if (net.isIPv6(ip)) { const x = ip.toLowerCase(); return x === '::1' || x === '::' || x.startsWith('fe80') || x.startsWith('fc') || x.startsWith('fd') || (x.startsWith('::ffff:') && privateIp(x.slice(7))); }
-  return false;
-}
+export const privateIp = isPrivateAddress;
 const dnsCache = new Map();    // host -> { at, priv }
 /** True for localhost, internal names, private addresses, and names that resolve to them. */
 export async function isPrivateHost(host) {

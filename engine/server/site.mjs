@@ -5,7 +5,11 @@
 import { decodePng } from '../../tools/lib/pngcodec.mjs';
 import { icoToPng, isIco } from './ico.mjs';
 import dns from 'node:dns/promises';
+import http from 'node:http';
+import https from 'node:https';
 import net from 'node:net';
+import zlib from 'node:zlib';
+import { isPrivateAddress, publicLookup } from './netguard.mjs';
 
 const PAGE_BYTES = 1_500_000, CSS_BYTES = 400_000, TEXT_CHARS = 12_000, TIMEOUT_MS = 12_000, MAX_REDIRECTS = 5;
 const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130 Safari/537.36 TeamDrop';
@@ -23,16 +27,7 @@ export function siteUrl(raw) {
   return u.href;
 }
 
-/** Addresses a public website never lives at. */
-export function isPrivateAddress(ip) {
-  if (net.isIPv4(ip)) {
-    const [a, b] = ip.split('.').map(Number);
-    return a === 10 || a === 127 || a === 0 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127) || a >= 224;
-  }
-  const v = ip.toLowerCase();
-  if (v.startsWith('::ffff:')) return isPrivateAddress(v.slice(7));
-  return v === '::' || v === '::1' || v.startsWith('fc') || v.startsWith('fd') || v.startsWith('fe80') || v.startsWith('ff');
-}
+export { isPrivateAddress };
 
 async function checkHost(hostname, allowPrivate) {
   if (allowPrivate) return;
@@ -42,6 +37,23 @@ async function checkHost(hostname, allowPrivate) {
   if (!addrs.length || addrs.some((a) => isPrivateAddress(a.address))) throw new SiteError('that address is not a public website');
 }
 
+/**
+ * One GET without following redirects. For public sites the connection uses `publicLookup`: the address that was checked is the
+ * address that is connected to. Resolves { status, headers, stream } with the body already decompressed.
+ */
+function open(url, { accept, allowPrivate }) {
+  return new Promise((resolve, reject) => {
+    const u = new URL(url), lib = u.protocol === 'https:' ? https : http;
+    const req = lib.request(u, { method: 'GET', headers: { 'user-agent': UA, accept, 'accept-encoding': 'gzip, deflate, br' }, ...(allowPrivate ? {} : { lookup: publicLookup }), signal: AbortSignal.timeout(TIMEOUT_MS) }, (res) => {
+      const enc = String(res.headers['content-encoding'] ?? '').toLowerCase();
+      const stream = enc === 'gzip' ? res.pipe(zlib.createGunzip()) : enc === 'br' ? res.pipe(zlib.createBrotliDecompress()) : enc === 'deflate' ? res.pipe(zlib.createInflate()) : res;
+      resolve({ status: res.statusCode ?? 0, headers: res.headers, stream, close: () => { res.destroy(); stream.destroy(); } });
+    });
+    req.on('error', reject);
+    req.end();
+  });
+}
+
 /** GET with a size cap, a timeout and a check of every redirect. Resolves { url, type, body }. */
 async function get(url, { maxBytes, allowPrivate, accept }) {
   let at = url;
@@ -49,14 +61,17 @@ async function get(url, { maxBytes, allowPrivate, accept }) {
     const u = new URL(at);
     if (!/^https?:$/.test(u.protocol)) throw new SiteError('the website redirected somewhere that is not a website');
     await checkHost(u.hostname, allowPrivate);
-    const res = await fetch(at, { redirect: 'manual', signal: AbortSignal.timeout(TIMEOUT_MS), headers: { 'user-agent': UA, accept } })
-      .catch((e) => { throw new SiteError(e.name === 'TimeoutError' ? 'the website took too long to answer' : `could not reach the website (${e.cause?.code ?? e.message})`); });
-    if (res.status >= 300 && res.status < 400 && res.headers.get('location')) { at = new URL(res.headers.get('location'), at).href; continue; }
-    if (!res.ok) throw new SiteError(`the website answered ${res.status}`);
+    const res = await open(at, { accept, allowPrivate })
+      .catch((e) => { throw new SiteError(e.code === 'EPRIVATE' ? 'that address is not a public website' : e.name === 'TimeoutError' || e.name === 'AbortError' ? 'the website took too long to answer' : `could not reach the website (${e.code ?? e.message})`); });
+    const location = res.headers.location;
+    if (res.status >= 300 && res.status < 400 && location) { res.close(); at = new URL(location, at).href; continue; }
+    if (res.status < 200 || res.status >= 300) { res.close(); throw new SiteError(`the website answered ${res.status}`); }
     const chunks = []; let size = 0;
-    for await (const chunk of res.body ?? []) { size += chunk.length; if (size > maxBytes) break; chunks.push(chunk); }
+    try { for await (const chunk of res.stream) { size += chunk.length; if (size > maxBytes) break; chunks.push(chunk); } }
+    catch (e) { if (!size) throw new SiteError(`could not read the website (${e.code ?? e.message})`); }          // a body cut short still gives what arrived
+    finally { res.close(); }
     const bytes = Buffer.concat(chunks);
-    return { url: at, type: res.headers.get('content-type') ?? '', bytes, body: bytes.toString('utf8'), cut: size > maxBytes };
+    return { url: at, type: String(res.headers['content-type'] ?? ''), bytes, body: bytes.toString('utf8'), cut: size > maxBytes };
   }
   throw new SiteError('the website redirected too many times');
 }
