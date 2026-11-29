@@ -643,7 +643,7 @@ select.field.small { padding-right: 26px; }
 .drop-actions .btn.big { flex: 1; }
 .drop-logo { display: block; margin: 0 auto 4px; width: 72px; height: 72px; object-fit: contain; padding: 6px; background: #fff; border: 2px solid var(--ink); border-radius: 10px; animation: pop .3s ease-out both; }
 /* the job and the model of a teammate: one line each, cut with an ellipsis (the full text is the tooltip) */
-.cp-job .job-tag, .cp-meta > .brain { display: block; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; }
+.cp-job .job-tag, .cp-meta > .brain { display: block; width: fit-content; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; }
 .cp-meta { flex-wrap: nowrap; min-width: 0; } .cp-meta > .brain { min-width: 0; }
 .cp-meta > .brain { font-size: 12px; }
 
