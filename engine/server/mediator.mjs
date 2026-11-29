@@ -7,6 +7,8 @@
 // Rules answer first (a name, "everyone", goodbye, a move), so most sentences cost no model call; the rest go to a small fast Gemini
 // model (GEMINI_ROUTER_MODEL in .env, default the quickest measured: gemini-3.1-flash-lite) with the last few lines of the conversation.
 import { askJson } from './designer.mjs';
+
+const API = 'https://generativelanguage.googleapis.com/v1beta';
 import { nameCalled } from './voice.mjs';
 
 /** The small fast model that routes what is said (GEMINI_ROUTER_MODEL in .env). */
@@ -56,7 +58,12 @@ export async function mediate(ctx, text, members, { target = null, recent = [], 
   if (near !== undefined) return near && members.includes(near) ? out({ mode: 'person', who: [near], via: 'near' }) : out({ mode: 'team', who: [], via: 'far' });
   if (target && words(t) <= 3) return out({ mode: 'person', who: [target] });            // "yes", "go on", "why?": the same person
 
-  // the rest needs understanding: a small fast model, given the roster and the last lines
+  // the rest needs understanding. Gemini Decision 1 (GEMINI_ROUTER_MODEL=gemini-decision-1) answers typed questions with probabilities and writes no text;
+  // any other model is asked for JSON
+  if (/decision/i.test(ROUTER_MODEL())) {
+    try { return out({ ...(await decide(ctx, t, members, { target, recent })), via: 'decision' }); }
+    catch { return out({ mode: target ? 'person' : 'team', who: [target ?? members[0]], via: 'fallback' }); }
+  }
   const people = members.map((id) => { const m = ctx.member(id); return `${id}: ${m.name}, ${m.job || 'teammate'}. ${(m.function || '').slice(0, 140)}`; }).join('\n');
   try {
     const r = await askJson({
@@ -71,6 +78,27 @@ export async function mediate(ctx, text, members, { target = null, recent = [], 
   } catch {
     return out({ mode: target ? 'person' : 'team', who: [target ?? members[0]], via: 'fallback' });
   }
+}
+/**
+ * Gemini Decision 1 (the Decisions API): no text is written, each typed question comes back as a probability.
+ * One call: "is this a follow-up to the person the CEO is talking with?" (yes/no) and "whose position owns this?" (a choice among the teammates).
+ */
+export async function decide(ctx, text, members, { target = null, recent = [] } = {}) {
+  const key = process.env.GEMINI_API_KEY;
+  if (!key) throw new Error('no GEMINI_API_KEY');
+  const owners = Object.fromEntries(members.map((id) => { const m = ctx.member(id); return [id, `${m.name}, ${m.job || 'teammate'}. ${(m.function || '').slice(0, 140)}`]; }));
+  const partner = target ? ctx.member(target)?.name ?? target : null;
+  const questions = {
+    owner: { type: 'choice', instructions: 'Whose position owns what the CEO is saying or asking about now?', criteria: owners },
+    ...(target ? { follow_up: { type: 'noul', instructions: `Is the CEO's new sentence a follow-up to their conversation with ${partner} (the same topic, a short reply, or an answer to ${partner}'s question), and not a new topic?`, criteria: { true_description: `It continues the conversation with ${partner}.`, false_description: 'It is a new topic or a general question.' } } } : {}),
+  };
+  const input = `Conversation partner: ${partner ?? 'none'}\nLast lines:\n${recent.slice(-4).join('\n') || '(none)'}\n\nThe CEO now says: "${text.slice(0, 500)}"`;
+  const res = await fetch(`${API}/decisions`, { method: 'POST', headers: { 'x-goog-api-key': key, 'content-type': 'application/json' }, signal: AbortSignal.timeout(6000), body: JSON.stringify({ model: ROUTER_MODEL(), input, questions }) });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data?.error?.message ?? `HTTP ${res.status}`);
+  const owner = members.includes(data.answers?.owner?.choice) ? data.answers.owner.choice : members[0];
+  if (target && (data.answers?.follow_up?.noul ?? 0) >= 0.5) return { mode: 'person', who: [target] };
+  return { mode: 'team', who: [owner] };
 }
 const out2 = (v) => (Array.isArray(v) ? v.map(String) : []);
 
