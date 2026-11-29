@@ -138,6 +138,8 @@ the dev script, and the preview parser. These are what is left, and why we think
 - `dev.mjs` starts only this Node and two scripts from this repository;
 - the preview parser works on an inert document and its output goes into a sandboxed, scriptless iframe.
 
+The file-read findings that remain on purpose, each with its reason, are listed in [SECURITY.md](../SECURITY.md#findings-we-reviewed-and-chose-to-keep).
+
 ## The rest of the stack
 
 | | |

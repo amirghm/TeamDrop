@@ -34,5 +34,22 @@ We would rather say this than have you find it:
 
 ## Scanning
 
-The repository is scanned with Aikido (code, dependencies and secrets). Its findings and what we did about each are in
+The repository is scanned with Aikido (code, dependencies and secrets). What it found and what we changed is in
 [docs/TECHNOLOGY.md](docs/TECHNOLOGY.md#aikido).
+
+### Findings we reviewed and chose to keep
+
+Aikido's "potential file inclusion via reading file" rule fires whenever a path reaches a file read. We looked at each one. They are
+marked as ignored in Aikido with these reasons:
+
+| Where | Why it is safe |
+| --- | --- |
+| `engine/server/index.mjs` (sending an attachment) | This is the feature where you attach a file from your computer to a chat. You pick the file, it is resolved to its real path, checked against the never-list when it is added and again when it is sent, and only the launch token can add one. |
+| `engine/server/index.mjs` (serving the built client) | The request path is cleaned from the root (`/../../x` becomes `/x`) and null bytes are removed. We tried plain, encoded and null-byte traversal against a production build: every attempt got the app page and no other file. |
+| `engine/server/parties.mjs` (listing projects) | It reads the JSON files in one company's own `parties` folder. The company id is checked by a strict pattern, and a project id can only be plain characters where it becomes a file name. |
+| `engine/server/threads.mjs` (reading a chat) | The same: the company id is checked, and a chat id can only be plain characters where it becomes a file name. Routes do not decode `..%2f`, and a `/` can never be part of an id. |
+| `engine/server/art.mjs` (three reads) | The paths come from the app's own art packs, not from a request. |
+| `tools/character-row.mjs` | An offline art script run by hand. It writes a log next to its own work folder. |
+
+Also, an old commit has a made-up value in a redaction test that looked like a bearer token. It is not a credential, the current
+test builds its value at run time, and history is not rewritten on `main`.
