@@ -23,3 +23,9 @@ test('the logo palette is measured from the pixels: the big saturated colors, no
   assert.ok(!palette.some((c) => c.hex === '#808080'), 'greys are left out');
   assert.deepEqual(logoPalette('not a png'), [], 'an unreadable logo gives nothing, not an error');
 });
+
+test('malformed or untrusted input is ignored: 4-digit hex, transparent or out-of-range rgb, framework variables, huge PNG headers', () => {
+  assert.deepEqual(cssBrandVars(':root{--brand:#ff00aabb;--primary:rgba(255,0,0,0);--accent:rgb(300,0,0);--bs-primary:#0d6efd;--brand-2:#3366ff}'), [{ name: 'brand-2', hex: '#3366ff' }]);
+  const bomb = Buffer.alloc(40); Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(bomb); bomb.writeUInt32BE(30000, 16); bomb.writeUInt32BE(30000, 20);
+  assert.deepEqual(logoPalette(bomb.toString('base64')), [], 'a header claiming 900 million pixels is not decoded');
+});

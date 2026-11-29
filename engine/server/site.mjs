@@ -112,9 +112,12 @@ export function cssColors(css) {
 /** Colors the stylesheet gives brand-like names (--brand, --primary, --accent…): far better evidence than how often a hex appears. */
 export function cssBrandVars(css) {
   const out = [], seen = new Set();
-  for (const [, name, val] of String(css).matchAll(/--([\w-]{2,40})\s*:\s*(#[0-9a-f]{3,6}\b|rgba?\(\s*\d{1,3}[\s,]+\d{1,3}[\s,]+\d{1,3})/gi)) {
+  for (const [, name, val] of String(css).matchAll(/--([\w-]{2,40})\s*:\s*(#(?:[0-9a-f]{6}|[0-9a-f]{3})(?![0-9a-z])|rgba?\(\s*\d{1,3}[\s,]+\d{1,3}[\s,]+\d{1,3}(?:[\s,/]+[\d.]+%?)?\s*\))/gi)) {
     if (!/brand|primary|accent|theme|main/i.test(name) || /error|danger|success|warn|border|text|bg|background|surface|shadow|hover|disabled/i.test(name)) continue;
-    const m = /rgba?\(\s*(\d+)[\s,]+(\d+)[\s,]+(\d+)/i.exec(val), hex = m ? toHex(+m[1], +m[2], +m[3]) : hex6(val);
+    if (/^(bs|fa|wp|tw|mdc|mat|ion|swiper|pswp)-/i.test(name)) continue;                                  // a framework's own variables are not the brand's
+    const m = /rgba?\(\s*(\d+)[\s,]+(\d+)[\s,]+(\d+)(?:[\s,/]+([\d.]+)(%?))?/i.exec(val);
+    if (m && (+m[1] > 255 || +m[2] > 255 || +m[3] > 255 || (m[4] !== undefined && parseFloat(m[4]) / (m[5] ? 100 : 1) < 0.5))) continue;   // out of range, or mostly transparent
+    const hex = m ? toHex(+m[1], +m[2], +m[3]) : hex6(val);
     if (saturation(hex) > 0.18 && !seen.has(hex)) { seen.add(hex); out.push({ name, hex }); }
   }
   return out.slice(0, 6);
@@ -123,7 +126,9 @@ export function cssBrandVars(css) {
 /** The dominant saturated colors measured from the pixels of a PNG logo (base64): [{ hex, share }], biggest first; [] when it cannot be read. */
 export function logoPalette(base64, n = 4) {
   try {
-    const { width, height, data } = decodePng(Buffer.from(base64, 'base64'));
+    const bytes = Buffer.from(base64, 'base64');
+    if (bytes.length < 33 || bytes.readUInt32BE(16) * bytes.readUInt32BE(20) > 4_000_000) return [];       // a small file can inflate to gigabytes: read the size first
+    const { width, height, data } = decodePng(bytes);
     const bins = new Map(); let total = 0;
     const step = Math.max(1, Math.floor(Math.sqrt((width * height) / 20000)));
     for (let y = 0; y < height; y += step) for (let x = 0; x < width; x += step) {
@@ -174,7 +179,8 @@ export async function readSite(raw, { allowPrivate = false } = {}) {
   let css = [...html.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi)].map((m) => m[1]).join('\n') + '\n' + [...html.matchAll(/\bstyle\s*=\s*"([^"]*)"/gi)].map((m) => m[1]).join('\n');
   const host = new URL(page.url).hostname;
   // its stylesheets, also from the site's CDN (most sites serve CSS from another host); the fetch itself refuses private addresses
-  const sheets = links.filter((l) => l.rel.includes('stylesheet')).map((l) => abs(l.href)).filter((h) => h && /^https?:/i.test(h)).slice(0, 3);
+  const own = (h) => new URL(h).hostname.replace(/^www\./, '').endsWith(host.replace(/^www\./, ''));
+  const sheets = links.filter((l) => l.rel.includes('stylesheet')).map((l) => abs(l.href)).filter((h) => h && /^https?:/i.test(h)).sort((a, b) => Number(own(b)) - Number(own(a))).slice(0, 3);       // the site's own first
   for (const href of sheets) { try { css += '\n' + (await get(href, { maxBytes: CSS_BYTES, allowPrivate, accept: 'text/css' })).body; } catch { /* a stylesheet that does not load only loses some colors */ } }
   const theme = meta['theme-color'] && /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(meta['theme-color']) ? hex6(meta['theme-color']) : null;
   return {

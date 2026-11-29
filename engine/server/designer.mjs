@@ -55,7 +55,7 @@ act on (its products and plans, customers, differentiators, rivals, facts and nu
 "function" as their concrete mission for THIS company (what they own) and their "objectives" as measurable goals that follow from the
 brief (its products, customers, rivals and priorities), never a generic job description.`;
 
-function promptFor(site, logoColors = []) {
+function promptFor(site, logoColors = [], shareColors = []) {
   const colors = site.colors?.brand?.map((c) => `${c.hex} (used ${c.count}x)`).join(', ') || 'none found';
   return [
     `Website: ${site.url}`,
@@ -65,6 +65,7 @@ function promptFor(site, logoColors = []) {
     site.headings?.length && `Headings: ${site.headings.join(' | ')}`,
     site.theme_color && `Theme color: ${site.theme_color}`,
     logoColors.length && `Dominant colors measured from the logo's pixels: ${logoColors.map((c) => `${c.hex} (${Math.round(c.share * 100)}% of the logo)`).join(', ')}`,
+    shareColors.length && `Dominant colors measured from the share image's pixels (it may be a photo or artwork, so weigh them against the logo): ${shareColors.map((c) => `${c.hex} (${Math.round(c.share * 100)}%)`).join(', ')}`,
     site.brand_vars?.length && `Brand-named CSS variables: ${site.brand_vars.map((v) => `--${v.name}: ${v.hex}`).join(', ')}`,
     `Colors in its CSS, most used first (noisy, includes UI and status colors): ${colors}`,
     `Page text:\n${site.text || '(no text)'}`,
@@ -125,10 +126,10 @@ export function cleanDesign(out, site) {
   }
   if (!team.length) throw new DesignError('Gemini did not suggest a team');
   let colors = (Array.isArray(out?.colors) ? out.colors : []).map((c) => String(c).trim().toLowerCase()).filter((c) => HEX.test(c));
-  if (!colors.length) colors = [...(site.logo_colors ?? []).map((c) => c.hex), site.theme_color, ...(site.brand_vars ?? []).map((v) => v.hex), ...(site.colors?.brand ?? []).map((c) => c.hex)].filter((c) => c && saturation(c) > 0.18);
+  if (!colors.length) colors = [...(site.logo_colors ?? []).map((c) => c.hex), site.theme_color, ...(site.share_colors ?? []).slice(0, 2).map((c) => c.hex), ...(site.brand_vars ?? []).map((v) => v.hex), ...(site.colors?.brand ?? []).map((c) => c.hex)].filter((c) => c && saturation(c) > 0.18);
   // the main color has to be one the logo really has: when the model's first pick is far from every measured logo color, the logo's own leads
   const near = (a, b) => [1, 3, 5].reduce((sum, k) => sum + Math.abs(parseInt(a.slice(k, k + 2), 16) - parseInt(b.slice(k, k + 2), 16)), 0) < 120;
-  const measured = site.logo_colors ?? [];
+  const measured = (site.logo_colors ?? []).filter((m) => m.share >= 0.08);       // a few stray pixels of a favicon do not decide the brand
   if (colors.length && measured.length && !measured.some((m) => near(m.hex, colors[0]))) colors = [measured[0].hex, ...colors];
   return {
     website: site.url,
@@ -144,11 +145,9 @@ export async function designCompany(site, { allowPrivate = false } = {}) {
   const key = process.env.GEMINI_API_KEY;
   if (!key) throw new DesignError('add GEMINI_API_KEY to the .env file to read websites', 503);
   // the model looks at the logo (its colors are the brand's) and at the share image (the feel of the site)
-  const logo = await fetchImage(site.logo, { allowPrivate });
-  const share = site.image && site.image !== site.logo ? await fetchImage(site.image, { allowPrivate }) : null;
-  const logoColors = logo ? logoPalette(logo.data) : [];
-  site.logo_colors = logoColors;
-  const parts = [{ text: promptFor(site, logoColors) }];
+  const [logo, share] = await Promise.all([fetchImage(site.logo, { allowPrivate }), site.image && site.image !== site.logo ? fetchImage(site.image, { allowPrivate }) : null]);
+  const logoColors = logo ? logoPalette(logo.data) : [], shareColors = share ? logoPalette(share.data) : [];
+  const parts = [{ text: promptFor(site, logoColors, shareColors) }];
   if (logo) parts.push({ text: 'The site\'s logo or icon:' }, { inlineData: { mimeType: logo.mime, data: logo.data } });
   if (share) parts.push({ text: 'The site\'s share image:' }, { inlineData: { mimeType: share.mime, data: share.data } });
   const image = logo ?? share;
@@ -161,7 +160,7 @@ export async function designCompany(site, { allowPrivate = false } = {}) {
         contents: [{ role: 'user', parts }],
         generationConfig: { responseMimeType: 'application/json', responseSchema: SCHEMA, temperature: 0.6 },
       });
-      return { ...cleanDesign(out, site), model, looked_at_image: !!image };
+      return { ...cleanDesign(out, { ...site, logo_colors: logoColors, share_colors: shareColors }), model, looked_at_image: !!image };
     } catch (e) { last = e; if (e?.status === 401 || e?.status === 503) throw e; }
   }
   throw last;
