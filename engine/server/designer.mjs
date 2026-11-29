@@ -1,7 +1,7 @@
 // Gemini turns what was read from a company's website into a company: its profile (name, what it does, slogan,
 // mission, brand voice and colors), and a management team that fits the business. No starter projects: the meetings stay empty until the CEO starts one.
 // It reads the page text and looks at the site's share image or logo (multimodal), and answers in a fixed JSON schema.
-import { fetchImage, saturation } from './site.mjs';
+import { fetchImage, saturation, logoPalette } from './site.mjs';
 import { cleanGender, cleanLanguage } from './voices.mjs';
 
 const API = 'https://generativelanguage.googleapis.com/v1beta';
@@ -49,13 +49,13 @@ for names and the slogan, and write everything else in English. The team is the 
 business needs most, chosen from COO (operations, fulfilment, delivery), CFO (money, pricing, funding), CPO (product),
 CCO (customers, support, success), CRO (sales, revenue, partnerships), CDO (design, brand), CISO (security), or a
 "Head of …" title when no C-title fits. Pick by what THIS business does (a tea shop needs a COO for fulfilment and a CCO
-for customers, a developer tool needs a CTO, a CPO and a Head of Developer Relations). Each owns one area; no overlaps. Pick brand colors from the site's colors and images, not greys.
+for customers, a developer tool needs a CTO, a CPO and a Head of Developer Relations). Each owns one area; no overlaps. Brand colors: look at the logo and the share image and name the colors you really see there (the main brand color first). The measured logo colors and the brand-named CSS variables are strong evidence; the list of most-used CSS colors is noisy (it includes status colors such as success greens and error reds, charts and third-party widgets), so use it only when the logo gives nothing, and never pick a color just because it is frequent. No greys, no white, no black.
 Every teammate must know the company exactly: write the "brief" as a complete, factual briefing that someone joining tomorrow could
 act on (its products and plans, customers, differentiators, rivals, facts and numbers from the pages). Write each teammate's
 "function" as their concrete mission for THIS company (what they own) and their "objectives" as measurable goals that follow from the
 brief (its products, customers, rivals and priorities), never a generic job description.`;
 
-function promptFor(site) {
+function promptFor(site, logoColors = []) {
   const colors = site.colors?.brand?.map((c) => `${c.hex} (used ${c.count}x)`).join(', ') || 'none found';
   return [
     `Website: ${site.url}`,
@@ -64,7 +64,9 @@ function promptFor(site) {
     site.description && `Description: ${site.description}`,
     site.headings?.length && `Headings: ${site.headings.join(' | ')}`,
     site.theme_color && `Theme color: ${site.theme_color}`,
-    `Colors in its CSS, most used first: ${colors}`,
+    logoColors.length && `Dominant colors measured from the logo's pixels: ${logoColors.map((c) => `${c.hex} (${Math.round(c.share * 100)}% of the logo)`).join(', ')}`,
+    site.brand_vars?.length && `Brand-named CSS variables: ${site.brand_vars.map((v) => `--${v.name}: ${v.hex}`).join(', ')}`,
+    `Colors in its CSS, most used first (noisy, includes UI and status colors): ${colors}`,
     `Page text:\n${site.text || '(no text)'}`,
     ...(site.pages ?? []).map((pg) => `Another page of the site (${pg.url}):\n${pg.text}`),
     site.market && `The market around it (a web search, may be imperfect):\n${site.market.summary}${site.market.sources.length ? '\nSources: ' + site.market.sources.map((x) => x.title).join(' | ') : ''}`,
@@ -123,7 +125,11 @@ export function cleanDesign(out, site) {
   }
   if (!team.length) throw new DesignError('Gemini did not suggest a team');
   let colors = (Array.isArray(out?.colors) ? out.colors : []).map((c) => String(c).trim().toLowerCase()).filter((c) => HEX.test(c));
-  if (!colors.length) colors = [site.theme_color, ...(site.colors?.brand ?? []).map((c) => c.hex)].filter((c) => c && saturation(c) > 0.18);
+  if (!colors.length) colors = [...(site.logo_colors ?? []).map((c) => c.hex), site.theme_color, ...(site.brand_vars ?? []).map((v) => v.hex), ...(site.colors?.brand ?? []).map((c) => c.hex)].filter((c) => c && saturation(c) > 0.18);
+  // the main color has to be one the logo really has: when the model's first pick is far from every measured logo color, the logo's own leads
+  const near = (a, b) => [1, 3, 5].reduce((sum, k) => sum + Math.abs(parseInt(a.slice(k, k + 2), 16) - parseInt(b.slice(k, k + 2), 16)), 0) < 120;
+  const measured = site.logo_colors ?? [];
+  if (colors.length && measured.length && !measured.some((m) => near(m.hex, colors[0]))) colors = [measured[0].hex, ...colors];
   return {
     website: site.url,
     name: clip(out?.name, 60) || clip(site.site_name, 60) || clip(site.title, 60) || site.host,
@@ -137,9 +143,15 @@ export function cleanDesign(out, site) {
 export async function designCompany(site, { allowPrivate = false } = {}) {
   const key = process.env.GEMINI_API_KEY;
   if (!key) throw new DesignError('add GEMINI_API_KEY to the .env file to read websites', 503);
-  const parts = [{ text: promptFor(site) }];
-  const image = await fetchImage(site.image ?? site.logo, { allowPrivate });
-  if (image) parts.push({ text: 'The site\'s share image or logo:' }, { inlineData: { mimeType: image.mime, data: image.data } });
+  // the model looks at the logo (its colors are the brand's) and at the share image (the feel of the site)
+  const logo = await fetchImage(site.logo, { allowPrivate });
+  const share = site.image && site.image !== site.logo ? await fetchImage(site.image, { allowPrivate }) : null;
+  const logoColors = logo ? logoPalette(logo.data) : [];
+  site.logo_colors = logoColors;
+  const parts = [{ text: promptFor(site, logoColors) }];
+  if (logo) parts.push({ text: 'The site\'s logo or icon:' }, { inlineData: { mimeType: logo.mime, data: logo.data } });
+  if (share) parts.push({ text: 'The site\'s share image:' }, { inlineData: { mimeType: share.mime, data: share.data } });
+  const image = logo ?? share;
   // a model now and then answers with no usable team (or half a JSON): one more try before giving up
   let last;
   for (let attempt = 0; attempt < 2; attempt++) {

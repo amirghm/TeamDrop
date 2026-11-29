@@ -2,6 +2,7 @@
 // stylesheets), and pulls out what a model needs to understand the company: title, descriptions, headings, visible
 // text, the logo or icon, and the colors the site really uses.
 // Only public http(s) sites: localhost, private networks and link-local addresses are refused, on every redirect too.
+import { decodePng } from '../../tools/lib/pngcodec.mjs';
 import dns from 'node:dns/promises';
 import net from 'node:net';
 
@@ -108,6 +109,42 @@ export function cssColors(css) {
   return { brand: all.filter((c) => saturation(c.hex) > 0.18).slice(0, 12), neutral: all.filter((c) => saturation(c.hex) <= 0.18).slice(0, 6) };
 }
 
+/** Colors the stylesheet gives brand-like names (--brand, --primary, --accent…): far better evidence than how often a hex appears. */
+export function cssBrandVars(css) {
+  const out = [], seen = new Set();
+  for (const [, name, val] of String(css).matchAll(/--([\w-]{2,40})\s*:\s*(#[0-9a-f]{3,6}\b|rgba?\(\s*\d{1,3}[\s,]+\d{1,3}[\s,]+\d{1,3})/gi)) {
+    if (!/brand|primary|accent|theme|main/i.test(name) || /error|danger|success|warn|border|text|bg|background|surface|shadow|hover|disabled/i.test(name)) continue;
+    const m = /rgba?\(\s*(\d+)[\s,]+(\d+)[\s,]+(\d+)/i.exec(val), hex = m ? toHex(+m[1], +m[2], +m[3]) : hex6(val);
+    if (saturation(hex) > 0.18 && !seen.has(hex)) { seen.add(hex); out.push({ name, hex }); }
+  }
+  return out.slice(0, 6);
+}
+
+/** The dominant saturated colors measured from the pixels of a PNG logo (base64): [{ hex, share }], biggest first; [] when it cannot be read. */
+export function logoPalette(base64, n = 4) {
+  try {
+    const { width, height, data } = decodePng(Buffer.from(base64, 'base64'));
+    const bins = new Map(); let total = 0;
+    const step = Math.max(1, Math.floor(Math.sqrt((width * height) / 20000)));
+    for (let y = 0; y < height; y += step) for (let x = 0; x < width; x += step) {
+      const i = (y * width + x) * 4;
+      if (data[i + 3] < 200) continue;                                      // transparent: not part of the logo
+      total++;
+      const key = ((data[i] >> 4) << 8) | ((data[i + 1] >> 4) << 4) | (data[i + 2] >> 4);
+      const b = bins.get(key) ?? { r: 0, g: 0, b: 0, n: 0 }; b.r += data[i]; b.g += data[i + 1]; b.b += data[i + 2]; b.n++; bins.set(key, b);
+    }
+    if (!total) return [];
+    const colors = [...bins.values()].map((b) => ({ hex: toHex(b.r / b.n, b.g / b.n, b.b / b.n), share: b.n / total })).filter((c) => saturation(c.hex) > 0.25).sort((a, b) => b.share - a.share);
+    const picked = [];
+    for (const c of colors) {                                               // near neighbours are one color
+      const d = (h1, h2) => [1, 3, 5].reduce((sum, k) => sum + Math.abs(parseInt(h1.slice(k, k + 2), 16) - parseInt(h2.slice(k, k + 2), 16)), 0);
+      if (picked.every((p) => d(p.hex, c.hex) > 90)) picked.push({ hex: c.hex, share: Math.round(c.share * 100) / 100 });
+      if (picked.length === n) break;
+    }
+    return picked.filter((c) => c.share >= 0.02);
+  } catch { return []; }
+}
+
 /** A picture from the site (its share image or logo) for a model to look at: { mime, data (base64) } or null. */
 export async function fetchImage(url, { allowPrivate = false, maxBytes = 3_000_000 } = {}) {
   if (!url) return null;
@@ -136,7 +173,8 @@ export async function readSite(raw, { allowPrivate = false } = {}) {
   // the site's own colors: inline <style>, style="" attributes, and its first stylesheets on the same site
   let css = [...html.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi)].map((m) => m[1]).join('\n') + '\n' + [...html.matchAll(/\bstyle\s*=\s*"([^"]*)"/gi)].map((m) => m[1]).join('\n');
   const host = new URL(page.url).hostname;
-  const sheets = links.filter((l) => l.rel.includes('stylesheet')).map((l) => abs(l.href)).filter((h) => h && new URL(h).hostname.replace(/^www\./, '').endsWith(host.replace(/^www\./, ''))).slice(0, 2);
+  // its stylesheets, also from the site's CDN (most sites serve CSS from another host); the fetch itself refuses private addresses
+  const sheets = links.filter((l) => l.rel.includes('stylesheet')).map((l) => abs(l.href)).filter((h) => h && /^https?:/i.test(h)).slice(0, 3);
   for (const href of sheets) { try { css += '\n' + (await get(href, { maxBytes: CSS_BYTES, allowPrivate, accept: 'text/css' })).body; } catch { /* a stylesheet that does not load only loses some colors */ } }
   const theme = meta['theme-color'] && /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(meta['theme-color']) ? hex6(meta['theme-color']) : null;
   return {
@@ -150,5 +188,6 @@ export async function readSite(raw, { allowPrivate = false } = {}) {
     image: abs(meta['og:image'] ?? meta['twitter:image']) ?? null,
     theme_color: theme,
     colors: cssColors(css),
+    brand_vars: cssBrandVars(css),
   };
 }
