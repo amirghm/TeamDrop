@@ -44,7 +44,7 @@ async function checkHost(hostname, allowPrivate) {
 function open(url, { accept, allowPrivate }) {
   return new Promise((resolve, reject) => {
     const u = new URL(url), lib = u.protocol === 'https:' ? https : http;
-    const req = lib.request(u, { method: 'GET', headers: { 'user-agent': UA, accept, 'accept-encoding': 'gzip, deflate, br' }, ...(allowPrivate ? {} : { lookup: publicLookup }), signal: AbortSignal.timeout(TIMEOUT_MS) }, (res) => {
+    const req = lib.request(u, { method: 'GET', headers: { 'user-agent': UA, accept, 'accept-language': 'en-US,en;q=0.9', 'accept-encoding': 'gzip, deflate, br' }, ...(allowPrivate ? {} : { lookup: publicLookup }), signal: AbortSignal.timeout(TIMEOUT_MS) }, (res) => {
       const enc = String(res.headers['content-encoding'] ?? '').toLowerCase();
       const stream = enc === 'gzip' ? res.pipe(zlib.createGunzip()) : enc === 'br' ? res.pipe(zlib.createBrotliDecompress()) : enc === 'deflate' ? res.pipe(zlib.createInflate()) : res;
       resolve({ status: res.statusCode ?? 0, headers: res.headers, stream, close: () => { res.destroy(); stream.destroy(); } });

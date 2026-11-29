@@ -150,6 +150,7 @@ export function catchUp(turns, maxChars = 12000) {
 }
 
 async function speak(ctx, thread, text, emit, signal, attachments, role, inRoom, voice = false) {
+  const turnStart = Date.now();                       // an "allow once" given after this is for the next turn
   const threadId = thread.id;
   const brain = brainOf(ctx, role);
   const reactions = ctx.interactions.reactions ?? {};
@@ -296,7 +297,7 @@ async function speak(ctx, thread, text, emit, signal, attachments, role, inRoom,
     return { ok: false, error: err.message };
   } finally {
     web?.release();                                  // the bridge's token ends with the turn
-    consumeOnce(ctx, role);                          // "allow once" ends with this turn
+    consumeOnce(ctx, role, turnStart);               // "allow once" ends with this turn (a grant given during it is for the next one)
   }
 }
 
