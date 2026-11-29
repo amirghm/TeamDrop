@@ -7,6 +7,9 @@ import os from 'node:os';
 import { home, makeCompany, saveCompany } from './helpers/company.mjs';
 import { startServer, call, newCompany } from './helpers/server.mjs';
 
+// the world art sheets are still kept out of the repository (see .gitignore), so these two need a checkout that has them
+const NO_ART = fs.existsSync(path.resolve('packs/core/art/default/world.png')) ? false : 'the world art sheets are not in the repository';
+
 const { atlasFor } = await import('../engine/server/art.mjs');
 const { projectOf } = await import('../engine/server/benches.mjs');
 const { runTurn } = await import('../engine/server/agents/runner.mjs');
@@ -18,7 +21,7 @@ test('a new company: its folder, its team, ids that never clash', () => {
   assert.deepEqual(ctx.crew.map((c) => [c.id, c.role]), [['dot', 'companion'], ['ada', 'agent'], ['ada-2', 'agent']], 'nameless members are skipped');
 });
 
-test('every teammate has sprites on the default sheets', () => {
+test('every teammate has sprites on the default sheets', { skip: NO_ART }, () => {
   const ctx = makeCompany({ crew: [{ name: 'Ada', avatar: 'agent_5' }, { name: 'Bo' }] });
   const atlas = atlasFor(ctx);
   const frames = Object.assign({}, ...atlas.sheets.map((s) => s.frames));
@@ -37,7 +40,7 @@ test('every teammate has sprites on the default sheets', () => {
   assert.ok(frames.t_ground_0 && frames.p_tree_0_0 && frames.i_trophy, 'tiles, props and icons');
 });
 
-test('the team API: add, edit, brain, remove; the assistant stays', async (t) => {
+test('the team API: add, edit, brain, remove; the assistant stays', { skip: NO_ART }, async (t) => {
   await startServer(t);
   const { root } = await newCompany();
   const ws = fs.mkdtempSync(path.join(os.tmpdir(), 'td-add-ws-')); t.after(() => fs.rmSync(ws, { recursive: true, force: true }));
