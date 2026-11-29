@@ -5,6 +5,8 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 
 const dirOf = (ctx) => path.join(ctx.dir, 'threads');
+/** An id becomes part of a file name here, so it can only be plain characters: never a path. */
+const safe = (id) => { if (!/^[A-Za-z0-9][A-Za-z0-9_-]{0,80}$/.test(String(id))) throw Object.assign(new Error('bad id'), { status: 400 }); return String(id); };
 const indexFile = (ctx) => path.join(dirOf(ctx), 'index.json');
 
 function readIndex(ctx) {
@@ -41,8 +43,8 @@ export function deleteThread(ctx, id) {
     thread.deleting = true;
     writeIndex(ctx, list);
   }
-  fs.rmSync(path.join(dirOf(ctx), `${id}.jsonl`), { force: true });
-  fs.rmSync(path.join(dirOf(ctx), `${id}.files`), { recursive: true, force: true });
+  fs.rmSync(path.join(dirOf(ctx), `${safe(id)}.jsonl`), { force: true });
+  fs.rmSync(path.join(dirOf(ctx), `${safe(id)}.files`), { recursive: true, force: true });
   writeIndex(ctx, list.filter((t) => t.id !== id));
 }
 export function createThread(ctx, { role, kind = 'chat', title, ...extra }) {
@@ -62,11 +64,11 @@ export function updateThread(ctx, id, patch) {
 export function appendEvent(ctx, id, ev) {
   fs.mkdirSync(dirOf(ctx), { recursive: true });
   const line = { at: new Date().toISOString(), ...ev };
-  fs.appendFileSync(path.join(dirOf(ctx), `${id}.jsonl`), JSON.stringify(line) + '\n');
+  fs.appendFileSync(path.join(dirOf(ctx), `${safe(id)}.jsonl`), JSON.stringify(line) + '\n');
   return line;
 }
 export function readEvents(ctx, id) {
-  const f = path.join(dirOf(ctx), `${id}.jsonl`);
+  const f = path.join(dirOf(ctx), `${safe(id)}.jsonl`);
   if (!fs.existsSync(f)) return [];
   return fs.readFileSync(f, 'utf8').split('\n').filter(Boolean).flatMap((l) => { try { return [JSON.parse(l)]; } catch { return []; } });
 }

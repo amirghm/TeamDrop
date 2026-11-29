@@ -19,7 +19,9 @@ import { publicFiles } from './attachments.mjs';
 import { ensureShared, sharedDir, listShared, syncAttachments } from './party-files.mjs';
 
 const dirOf = (ctx) => path.join(ctx.dir, 'parties');
-const fileOf = (ctx, id) => path.join(dirOf(ctx), `${id}.json`);
+/** An id becomes part of a file name here, so it can only be plain characters: never a path. */
+const safeId = (id) => { if (!/^[A-Za-z0-9][A-Za-z0-9_-]{0,80}$/.test(String(id))) throw Object.assign(new Error('bad id'), { status: 400 }); return String(id); };
+const fileOf = (ctx, id) => path.join(dirOf(ctx), `${safeId(id)}.json`);
 const bad = (msg, status = 400) => { throw Object.assign(new Error(msg), { status }); };
 const str = (v, n) => (typeof v === 'string' ? v.trim().slice(0, n) : '');
 export const MAX_MEMBERS = 12;

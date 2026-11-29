@@ -599,9 +599,10 @@ route('POST', '/api/companies/:id/parties/:pid/chats', async ({ p, req }) => cre
 // ---------- server ----------
 function serveStatic(req, res) {
   if (!fs.existsSync(DIST)) { res.writeHead(200, { 'content-type': 'text/plain' }); return res.end('Client not built. Run "npm run dev" (development) or "npm run build".'); }
-  const url = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+  // the request path is cleaned from the root ("/../../x" becomes "/x"), so it can never leave the built client
+  const url = path.posix.normalize('/' + decodeURIComponent(new URL(req.url, 'http://x').pathname).replace(/\0/g, ''));
   let file = path.join(DIST, url);
-  if (path.relative(DIST, file).startsWith('..') || !fs.existsSync(file) || fs.statSync(file).isDirectory()) file = path.join(DIST, 'index.html');
+  if (!fs.existsSync(file) || fs.statSync(file).isDirectory()) file = path.join(DIST, 'index.html');
   const ext = path.extname(file);
   const type = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.woff': 'font/woff', '.json': 'application/json' }[ext] ?? 'application/octet-stream';
   let data = fs.readFileSync(file);
