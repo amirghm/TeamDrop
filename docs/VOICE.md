@@ -11,8 +11,9 @@ Everything runs on Gradium; the API key stays on the server (`GRADIUM_API_KEY` i
   the answer is read out by the teammate's voice. The browser opens the speech sockets itself with a single-use token from
   `GET /api/voice/token`.
 - **The mediator** (`engine/server/mediator.mjs`, `POST /api/companies/:id/voice/say`): every spoken sentence goes through it. Rules answer
-  first (a name, "everyone", goodbye, a move: a few ms); the rest goes to a small fast model, `GEMINI_ROUTER_MODEL` in `.env` (default
-  `gemini-3.1-flash-lite`, about 0.8 s; `gemini-4-hydrogen` measured 1.7 to 5 s). The same model picks who answers the team. It decides:
+  first (a name, "everyone", goodbye, a move: a few ms); the rest goes to `GEMINI_ROUTER_MODEL` in `.env`: **Gemini Decision 1**
+  (`gemini-decision-1`, the Decisions API: typed questions in, probabilities out, no text; about 0.26 s, 22 of 24 on our routing set) or any
+  generateContent model (`gemini-3.1-flash-lite` about 0.56 s and leaned to "person"; `gemini-3.8-flash` about 4.7 s; `gemini-4-hydrogen` 1.7 to 5 s). The same model picks who answers the team. It decides:
   **a person** (their answer goes into a NEW chat "Voice chat · time" in their conversations; follow-ups stay with them; goodbye, turning to the
   team, or 2.5 minutes of quiet resets it), **the team** (the all-hands room; the right teammate answers; nobody gathers anywhere), or **a move**
   ("come to me", "go to the meeting room", "go to the sofa", "back to your desks": only then does the team move, and the assistant says so).

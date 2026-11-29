@@ -57,3 +57,27 @@ test('with the big talk button, standing next to a teammate sends the words to t
   assert.equal((await mediate(ctx, 'Maya, come here', members, { near: null })).action.type, 'summon', 'and a move');
   assert.equal((await mediate(ctx, 'yes go on', members, { target: 'maya' })).who[0], 'maya', 'no position (a call from a panel): the talk simply goes on');
 });
+
+test('Gemini Decision 1 as the router: typed questions in, probabilities out, no text', async () => {
+  const realFetch = globalThis.fetch, oldModel = process.env.GEMINI_ROUTER_MODEL, oldKey = process.env.GEMINI_API_KEY;
+  process.env.GEMINI_ROUTER_MODEL = 'gemini-decision-1'; process.env.GEMINI_API_KEY = 'test-key';
+  let sent;
+  globalThis.fetch = async (url, init) => { sent = { url: String(url), body: JSON.parse(init.body) }; return new Response(JSON.stringify({ answers: { owner: { choice: 'priya', confidence: 0.9 }, follow_up: { noul: sent.body.questions.follow_up ? 0.2 : 0 } } }), { status: 200 }); };
+  try {
+    const team = await mediate(ctx, 'What is our runway looking like?', members, {});
+    assert.equal(team.via, 'decision'); assert.equal(team.mode, 'team'); assert.deepEqual(team.who, ['priya']);
+    assert.match(sent.url, /\/v1beta\/decisions$/); assert.equal(sent.body.model, 'gemini-decision-1');
+    assert.ok(!sent.body.questions.follow_up, 'no follow-up question when nobody is being talked with');
+    assert.deepEqual(Object.keys(sent.body.questions.owner.criteria), members, 'every teammate is an option');
+    const topic = await mediate(ctx, 'What about the taxes for next quarter then', members, { target: 'maya', recent: ['Maya: hi'] });
+    assert.equal(topic.mode, 'team', 'a low follow-up probability means a new topic');
+    globalThis.fetch = async () => new Response(JSON.stringify({ answers: { owner: { choice: 'liam' }, follow_up: { noul: 0.9 } } }), { status: 200 });
+    assert.equal((await mediate(ctx, 'and what about the second one', members, { target: 'maya', recent: [] })).who[0], 'maya', 'a high one keeps the same person');
+    globalThis.fetch = async () => new Response('{}', { status: 500 });
+    assert.equal((await mediate(ctx, 'something new entirely', members, {})).via, 'fallback', 'a failing service falls back, never throws');
+  } finally {
+    globalThis.fetch = realFetch;
+    if (oldModel === undefined) delete process.env.GEMINI_ROUTER_MODEL; else process.env.GEMINI_ROUTER_MODEL = oldModel;
+    if (oldKey === undefined) delete process.env.GEMINI_API_KEY; else process.env.GEMINI_API_KEY = oldKey;
+  }
+});
