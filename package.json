@@ -27,7 +27,7 @@
     "react-markdown": "^10.1.0",
     "rehype-highlight": "^7.0.2",
     "remark-gfm": "^4.0.1",
-    "ws": "^8.18.0",
+    "ws": "^8.23.2",
     "yaml": "2.9.1"
   },
   "devDependencies": {
